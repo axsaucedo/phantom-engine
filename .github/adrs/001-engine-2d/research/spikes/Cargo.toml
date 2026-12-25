@@ -39,5 +39,9 @@ path = "stage/main.rs"
 name = "cost"
 path = "cost/main.rs"
 
+[[bin]]
+name = "play"
+path = "play/main.rs"
+
 [profile.release]
 debug = 1 # so that a profiler can name the slow function
