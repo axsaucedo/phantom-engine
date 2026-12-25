@@ -18,7 +18,8 @@ type Texture = Retained<ProtocolObject<dyn MTLTexture>>;
 type Plan = Retained<ProtocolObject<dyn MTLRenderPipelineState>>;
 
 /// One effect over a part of the picture. The rect and the mouse are x, y (and w, h) in pixels from the top left, as the pane has them.
-/// The code sees its own rect turned as Shadertoy has it: fragCoord and iMouse count from the bottom left of the whole picture.
+/// The code sees them turned as Shadertoy has it: fragCoord and iMouse count from the bottom left of the whole picture.
+/// iChannel0 is what the pass before left, iChannel1 the picture before all passes. textureLod reads both made smaller by 2, 4, 8 and so on.
 pub struct Pass<'a> {
     pub code: &'a str,
     pub rect: (f32, f32, f32, f32),
@@ -31,16 +32,39 @@ pub struct Gpu {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
     queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
     size: (usize, usize),
-    /// The picture so far, and what the next pass is drawn into.
-    now: Texture,
-    next: Texture,
+    /// The picture before all passes, and two that the passes read and write in turn.
+    pictures: [Texture; 3],
+    /// What tiny-skia draws once for shapes to show, such as letters.
+    letters: Texture,
     /// For pictures that do not start at a page.
     inward: Buffer,
     outward: Buffer,
-    plans: HashMap<String, Plan>,
+    /// Each effect by its text, and whether a frame of it was seen to be cheap enough.
+    plans: HashMap<String, (Plan, bool)>,
+    shapes: Option<[Plan; 2]>,
+    list: Option<Buffer>,
     /// Milliseconds of the last run: laying the picture ready, the card at work, waiting for it in all, and copying back.
     pub ms: [f32; 4],
 }
+
+/// Something the card draws itself: where, and numbers that say what. The first of `what` is its kind, see shapes.metal.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Shape {
+    pub rect: [f32; 4],
+    pub a: [f32; 4],
+    pub b: [f32; 4],
+    pub what: [f32; 4],
+}
+
+/// Where a frame begins: a picture that was drawn elsewhere, or shapes from back to front.
+pub enum Base<'a> {
+    Picture(&'a [u8]),
+    Shapes(&'a [Shape]),
+}
+
+/// An effect that needs longer for a frame is refused, in milliseconds. While the card is at it, all windows of the Mac wait.
+pub const MOST: f32 = 200.0;
 
 /// What GLSL has and Metal has not, or under another name.
 const WORDS: &str = "#include <metal_stdlib>
@@ -59,9 +83,24 @@ template <typename T> T degrees(T x) { return x * 57.29578; }
 template <typename T> T dFdx(T x) { return dfdx(x); }
 template <typename T> T dFdy(T x) { return -dfdy(x); }
 inline float length(float x) { return abs(x); }
+template <typename... T> float2 to2(T... a) { return float2(a...); }
+inline float2 to2(float3 a) { return a.xy; }
+inline float2 to2(float4 a) { return a.xy; }
+template <typename... T> float3 to3(T... a) { return float3(a...); }
+inline float3 to3(float4 a) { return a.xyz; }
+template <typename... T> float2x2 tom(T... a) { return float2x2(a...); }
+inline float2x2 tom(float4 a) { return float2x2(a.xy, a.zw); }
+inline float2x2 inverse(float2x2 m) { return float2x2(m[1].y, -m[0].y, -m[1].x, m[0].x) * (1 / determinant(m)); }
+inline float3x3 inverse(float3x3 m) { return transpose(float3x3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]))) * (1 / determinant(m)); }
+#define vec2(...) to2(__VA_ARGS__)
+#define vec3(...) to3(__VA_ARGS__)
+#define mat2(...) tom(__VA_ARGS__)
 #define discard discard_fragment()
 vertex float4 corner(uint i [[vertex_id]]) { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1); }
 ";
+
+/// Words that are free in GLSL and not in Metal.
+const KEPT: &str = " half kernel vertex fragment constant device thread sampler using new this char uchar short ushort long class template operator private public auto union namespace corner paint ";
 
 /// GLSL to Metal, line by line, so that an error keeps its line. Only words are changed; the rest is done by names in WORDS.
 fn translate(code: &str) -> String {
@@ -76,13 +115,46 @@ fn translate(code: &str) -> String {
         rest = &rest[end..];
     }
     plain += rest;
-    let c: Vec<char> = plain.chars().collect();
+    let structs: Vec<&str> = plain.split("struct ").skip(1).filter_map(|s| s.split(|c: char| !c.is_alphanumeric() && c != '_').next()).collect();
+    change(&plain.chars().collect::<Vec<_>>(), &structs, 0)
+}
+
+/// `structs` are the names of the author's own, and `deep` is how many brackets this lies in.
+fn change(c: &[char], structs: &[&str], mut deep: i32) -> String {
     let word = |i: usize| c[i..].iter().take_while(|c| c.is_alphanumeric() || **c == '_').collect::<String>();
-    let (mut out, mut i, mut deep, mut refer) = (String::new(), 0, 0, false);
+    // From an open bracket to the one that closes it.
+    let close = |from: usize| {
+        let mut open = 0;
+        (from..c.len()).find(|i| {
+            open += "([".contains(c[*i]) as i32 - ")]".contains(c[*i]) as i32;
+            open == 0
+        })
+    };
+    let (mut out, mut i, mut refer) = (String::new(), 0, false);
+    // Whether something new begins here, outside of all functions.
+    let mut begins = true;
     while i < c.len() {
+        if begins && deep == 0 && c[i].is_alphabetic() {
+            begins = false;
+            // Members of a struct know each other in any order, and must not be told twice.
+            let end = (i..c.len()).find(|i| ";{=".contains(c[*i])).unwrap_or(c.len());
+            if c.get(end) == Some(&';') && c[i..end].contains(&'(') {
+                out.extend(c[i..end].iter().filter(|c| **c == '\n'));
+                (i, begins) = (end + 1, true);
+                continue;
+            }
+        }
         if c[i].is_alphanumeric() || c[i] == '_' {
             let w = word(i);
-            i += w.len();
+            i += w.chars().count();
+            // Ray(a, b) and float[3](a, b, c) are written with { }.
+            let list = if c.get(i) == Some(&'[') { close(i).map(|e| e + 1).filter(|e| c.get(*e) == Some(&'(')) } else { None };
+            let made = list.or((structs.contains(&w.as_str()) && c.get(i) == Some(&'(')).then_some(i));
+            if let Some((from, to)) = made.and_then(|from| Some((from, close(from)?))) {
+                out += &format!("{}{{{}}}", if list.is_some() { "" } else { &w }, change(&c[from + 1..to], structs, 1));
+                i = to + 1;
+                continue;
+            }
             match w.as_str() {
                 "in" | "highp" | "mediump" | "lowp" => {}
                 "out" | "inout" => {
@@ -99,6 +171,9 @@ fn translate(code: &str) -> String {
                 "const" if deep == 0 && c[i..].iter().collect::<String>().trim_start().starts_with("int ") => out += "static constexpr constant",
                 _ => {
                     out += &w;
+                    if KEPT.contains(&format!(" {w} ")) {
+                        out += "_";
+                    }
                     if refer {
                         out += "&";
                         refer = false;
@@ -121,10 +196,12 @@ fn translate(code: &str) -> String {
                 open < 0 || c[*i] == ';' || open == 0 && c[*i] == ','
             });
             let end = end.unwrap_or(c.len());
-            out += &format!("= {left} * ({})", translate(&c[i + 2..end].iter().collect::<String>()));
+            out += &format!("= {left} * ({})", change(&c[i + 2..end], structs, 1));
             i = end;
             continue;
         }
+        // A line with # ends without a mark, and what follows it is new.
+        begins = deep == 0 && (";}".contains(c[i]) || c[i] == '\n' && out.lines().last().is_some_and(|l| l.trim_start().starts_with('#')) || begins && c[i].is_whitespace());
         deep += "{(".contains(c[i]) as i32 - "})".contains(c[i]) as i32;
         out.push(c[i]);
         i += 1;
@@ -137,17 +214,18 @@ fn program(code: &str, names: &[String]) -> String {
     let members: String = names.iter().map(|n| format!("float {n};")).collect();
     let set: String = names.iter().enumerate().map(|(i, n)| format!("{n} = p[{}];", i + 5)).collect();
     format!(
-        "{WORDS}struct Effect {{ vec3 iResolution; vec4 iMouse; float iTime; texture2d<float> iChannel0; {members}
-Effect(constant float *p, texture2d<float> t) : iResolution(p[0], p[1], 1), iMouse(p[2], p[3], p[2], p[3]), iTime(p[4]), iChannel0(t) {{ {set} }}
+        "{WORDS}struct Effect {{ vec3 iResolution; vec4 iMouse; float iTime; int iFrame; texture2d<float> iChannel0, iChannel1; {members}
+Effect(constant float *p, texture2d<float> t, texture2d<float> u) : iResolution(p[0], p[1], 1), iMouse(p[2], p[3], p[2], p[3]), iTime(p[4]), iFrame(int(p[4] * 60)), iChannel0(t), iChannel1(u) {{ {set} }}
 vec4 texture(texture2d<float> t, vec2 uv) {{ constexpr sampler s(filter::linear); return t.sample(s, vec2(uv.x, 1 - uv.y)); }}
-vec4 textureLod(texture2d<float> t, vec2 uv, float) {{ return texture(t, uv); }}
+vec4 textureLod(texture2d<float> t, vec2 uv, float l) {{ constexpr sampler s(filter::linear, mip_filter::linear); return t.sample(s, vec2(uv.x, 1 - uv.y), level(l)); }}
+ivec2 textureSize(texture2d<float> t, int) {{ return ivec2(t.get_width(), t.get_height()); }}
 vec4 texelFetch(texture2d<float> t, ivec2 at, int) {{ return t.read(uint2(at.x, iResolution.y - 1 - at.y)); }}
 #line 1 \"effect\"
 {}
 #line 1 \"engine\"
 }};
-fragment float4 paint(float4 at [[position]], constant float *p [[buffer(0)]], texture2d<float> t [[texture(0)]]) {{
-Effect e(p, t); vec4 c = vec4(0); e.mainImage(c, vec2(at.x, p[1] - at.y)); return vec4(c.xyz, 1); }}",
+fragment float4 paint(float4 at [[position]], constant float *p [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d<float> u [[texture(1)]]) {{
+Effect e(p, t, u); vec4 c = vec4(0); e.mainImage(c, vec2(at.x, p[1] - at.y)); return vec4(c.xyz, 1); }}",
         translate(code)
     )
 }
@@ -159,14 +237,29 @@ impl Gpu {
             return Err(format!("the graphics card takes no picture of {w} by {h}"));
         }
         let device = MTLCreateSystemDefaultDevice().ok_or("there is no graphics card that Metal can use")?;
-        // SAFETY: the size was looked at above.
-        let kind = unsafe { MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(MTLPixelFormat::RGBA8Unorm, size.0, size.1, false) };
-        kind.setUsage(MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead);
-        kind.setStorageMode(MTLStorageMode::Private);
-        let texture = || device.newTextureWithDescriptor(&kind).ok_or("no room for the picture on the graphics card");
+        let texture = |smaller, storage| {
+            // SAFETY: the size was looked at above.
+            let kind = unsafe { MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(MTLPixelFormat::RGBA8Unorm, size.0, size.1, smaller) };
+            kind.setUsage(MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead);
+            kind.setStorageMode(storage);
+            device.newTextureWithDescriptor(&kind).ok_or("no room for the picture on the graphics card")
+        };
+        let own = || texture(true, MTLStorageMode::Private);
         // Memory is only taken when it is first written.
         let room = || device.newBufferWithLength_options(size.0 * size.1 * 4, MTLResourceOptions::StorageModeShared).ok_or("no room for the picture on the graphics card");
-        Ok(Gpu { queue: device.newCommandQueue().ok_or("the graphics card takes no work")?, now: texture()?, next: texture()?, inward: room()?, outward: room()?, size, plans: HashMap::new(), ms: [0.0; 4], device })
+        Ok(Gpu {
+            queue: device.newCommandQueue().ok_or("the graphics card takes no work")?,
+            pictures: [own()?, own()?, own()?],
+            letters: texture(false, MTLStorageMode::Private)?,
+            inward: room()?,
+            outward: room()?,
+            size,
+            plans: HashMap::new(),
+            shapes: None,
+            list: None,
+            ms: [0.0; 4],
+            device,
+        })
     }
 
     /// Compiles an effect and keeps it. An error names the line in the author's own text.
@@ -175,97 +268,241 @@ impl Gpu {
         if self.plans.contains_key(&key) {
             return Ok(());
         }
-        let library = self.device.newLibraryWithSource_options_error(&NSString::from_str(&program(code, names)), None).map_err(|e| faults(&e.localizedDescription().to_string()))?;
+        if let Some(n) = names.iter().find(|n| n.is_empty() || n.starts_with(|c: char| c.is_ascii_digit()) || !n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+            return Err(format!("\"{n}\" cannot be the name of a value"));
+        }
+        let plan = self.plan(&program(code, names), "corner", "paint", false)?;
+        self.plans.insert(key, (plan, false));
+        Ok(())
+    }
+
+    /// `light` lays what is drawn over what is there, and adds it where it has no cover of its own.
+    fn plan(&self, source: &str, corner: &str, paint: &str, light: bool) -> Result<Plan, String> {
+        let library = self.device.newLibraryWithSource_options_error(&NSString::from_str(source), None).map_err(|e| faults(&e.localizedDescription().to_string()))?;
         let function = |name| library.newFunctionWithName(&NSString::from_str(name)).ok_or(format!("the effect has no {name}"));
         let plan = MTLRenderPipelineDescriptor::new();
-        plan.setVertexFunction(Some(&*function("corner")?));
-        plan.setFragmentFunction(Some(&*function("paint")?));
+        plan.setVertexFunction(Some(&*function(corner)?));
+        plan.setFragmentFunction(Some(&*function(paint)?));
         // SAFETY: a plan has 8 of these.
-        unsafe { plan.colorAttachments().objectAtIndexedSubscript(0) }.setPixelFormat(MTLPixelFormat::RGBA8Unorm);
-        let plan = self.device.newRenderPipelineStateWithDescriptor_error(&plan).map_err(|e| e.localizedDescription().to_string())?;
-        self.plans.insert(key, plan);
-        Ok(())
+        let color = unsafe { plan.colorAttachments().objectAtIndexedSubscript(0) };
+        color.setPixelFormat(MTLPixelFormat::RGBA8Unorm);
+        color.setBlendingEnabled(light);
+        color.setDestinationRGBBlendFactor(MTLBlendFactor::OneMinusSourceAlpha);
+        color.setDestinationAlphaBlendFactor(MTLBlendFactor::One);
+        self.device.newRenderPipelineStateWithDescriptor_error(&plan).map_err(|e| e.localizedDescription().to_string())
+    }
+
+    /// Gives the card a picture of letters, as large as the frame, that shapes can show parts of.
+    pub fn letters(&mut self, picture: &[u8]) -> Result<(), String> {
+        let (w, h) = self.size;
+        assert_eq!(picture.len(), w * h * 4);
+        // SAFETY: as long as the buffer, and the card is at rest.
+        unsafe { std::ptr::copy_nonoverlapping(picture.as_ptr(), self.inward.contents().as_ptr().cast(), picture.len()) };
+        let work = self.queue.commandBuffer().ok_or(REST)?;
+        self.load(&work, &self.inward, &self.letters)?;
+        done(&work).map(|_| ())
     }
 
     /// Runs the passes in their order over the picture, RGBA with 8 bits each, and puts the result into out. When this returns, out is done.
     pub fn run(&mut self, picture: &[u8], passes: &[Pass], out: &mut [u8]) -> Result<(), String> {
+        self.frame(Base::Picture(picture), passes, (0, 0.0), out)
+    }
+
+    /// The same from a picture or from shapes, with so many sparks over it at a time.
+    pub fn frame(&mut self, base: Base, passes: &[Pass], sparks: (usize, f32), out: &mut [u8]) -> Result<(), String> {
         let (w, h) = self.size;
-        if picture.len() != w * h * 4 || out.len() != w * h * 4 {
+        if out.len() != w * h * 4 || matches!(base, Base::Picture(p) if p.len() != out.len()) {
             return Err(format!("the picture is not {w} by {h}"));
         }
         for p in passes {
             self.check(p.code, &names(p))?;
         }
-        let begun = Instant::now();
-        let from = self.over(picture.as_ptr(), picture.len());
-        if from.is_none() {
-            // SAFETY: the buffer is as long, and no work of the card is under way, since run waits for it.
-            unsafe { std::ptr::copy_nonoverlapping(picture.as_ptr(), self.inward.contents().as_ptr().cast(), picture.len()) };
+        if self.shapes.is_none() && (sparks.0 > 0 || matches!(base, Base::Shapes(_))) {
+            let source = WORDS.to_string() + include_str!("shapes.metal");
+            self.shapes = Some([self.plan(&source, "place", "shape", true)?, self.plan(&source, "spark", "glint", true)?]);
         }
+        let begun = Instant::now();
+        let from = match base {
+            Base::Picture(p) => {
+                let own = self.over(p.as_ptr(), p.len());
+                if own.is_none() {
+                    // SAFETY: the buffer is as long, and no work of the card is under way, since this waits for it.
+                    unsafe { std::ptr::copy_nonoverlapping(p.as_ptr(), self.inward.contents().as_ptr().cast(), p.len()) };
+                }
+                own.or(Some(self.inward.clone()))
+            }
+            Base::Shapes(s) => {
+                let long = size_of_val(s);
+                if self.list.as_ref().is_none_or(|l| l.length() < long) {
+                    self.list = Some(self.device.newBufferWithLength_options(long.max(1024), MTLResourceOptions::StorageModeShared).ok_or(REST)?);
+                }
+                // SAFETY: as above.
+                unsafe { std::ptr::copy_nonoverlapping(s.as_ptr().cast::<u8>(), self.list.as_ref().unwrap().contents().as_ptr().cast(), long) };
+                None
+            }
+        };
         let to = self.over(out.as_ptr(), out.len());
         self.ms[0] = ms(begun);
         let started = Instant::now();
-        autoreleasepool(|_| {
-            let work = self.queue.commandBuffer().ok_or("the graphics card takes no work")?;
-            let all = MTLSize { width: w, height: h, depth: 1 };
-            let copy = work.blitCommandEncoder().ok_or("the graphics card takes no work")?;
-            // SAFETY: buffer and texture have the size of the picture.
-            unsafe { copy.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(from.as_ref().unwrap_or(&self.inward), 0, w * 4, w * h * 4, all, &self.now, 0, 0, MTLOrigin { x: 0, y: 0, z: 0 }) };
-            copy.endEncoding();
+        let card = autoreleasepool(|_| {
+            let mut work = self.queue.commandBuffer().ok_or(REST)?;
+            let whole = (0, 0, w, h);
+            match (&from, base) {
+                (Some(from), _) => self.load(&work, from, &self.pictures[0])?,
+                (_, Base::Shapes(s)) => self.draw(&work, &self.pictures[0], MTLLoadAction::Clear, whole, |draw| {
+                    draw.setRenderPipelineState(&self.shapes.as_ref().unwrap()[0]);
+                    let size = [w as f32, h as f32];
+                    // SAFETY: the numbers are copied at once. The list has all shapes, and lives as long as this.
+                    unsafe {
+                        draw.setVertexBytes_length_atIndex(NonNull::from(&size).cast(), 8, 0);
+                        draw.setFragmentBytes_length_atIndex(NonNull::from(&size).cast(), 8, 0);
+                        draw.setVertexBuffer_offset_atIndex(self.list.as_deref(), 0, 1);
+                        draw.setFragmentBuffer_offset_atIndex(self.list.as_deref(), 0, 1);
+                        draw.setFragmentTexture_atIndex(Some(&self.letters), 0);
+                        draw.drawPrimitives_vertexStart_vertexCount_instanceCount(MTLPrimitiveType::TriangleStrip, 0, 4, s.len());
+                    }
+                })?,
+                _ => {}
+            }
+            if passes.iter().any(|p| !self.plans[&key(p)].1) {
+                done(&work)?;
+                for p in passes {
+                    self.trial(p)?;
+                }
+                work = self.queue.commandBuffer().ok_or(REST)?;
+            }
+            let keep = passes.iter().any(|p| p.code.contains("iChannel1"));
+            let mut now = 0;
             for p in passes {
-                let edge = |v: f32, most: usize| v.clamp(0.0, most as f32) as usize;
-                let (x, y) = (edge(p.rect.0, w), edge(p.rect.1, h));
-                let (wide, high) = (edge((p.rect.0 + p.rect.2).ceil(), w).saturating_sub(x), edge((p.rect.1 + p.rect.3).ceil(), h).saturating_sub(y));
+                let part = part(p, self.size);
+                let (x, y, wide, high) = part;
                 if wide == 0 || high == 0 {
                     continue;
                 }
-                let pass = MTLRenderPassDescriptor::renderPassDescriptor();
-                // SAFETY: a pass has 8 of these.
-                let color = unsafe { pass.colorAttachments().objectAtIndexedSubscript(0) };
-                color.setTexture(Some(&self.next));
-                color.setLoadAction(MTLLoadAction::DontCare);
-                color.setStoreAction(MTLStoreAction::Store);
-                let draw = work.renderCommandEncoderWithDescriptor(&pass).ok_or("the graphics card takes no work")?;
-                draw.setRenderPipelineState(&self.plans[&(names(p).join(",") + "\n" + p.code)]);
-                draw.setScissorRect(MTLScissorRect { x, y, width: wide, height: high });
-                let mut numbers = vec![w as f32, h as f32, p.mouse.0, h as f32 - p.mouse.1, p.time];
-                numbers.extend(p.values.iter().map(|v| v.1));
-                // SAFETY: the numbers are copied at once, and the corners need none.
-                unsafe {
-                    draw.setFragmentBytes_length_atIndex(NonNull::from(&numbers[0]).cast(), numbers.len() * 4, 0);
-                    draw.setFragmentTexture_atIndex(Some(&self.now), 0);
-                    draw.drawPrimitives_vertexStart_vertexCount(MTLPrimitiveType::Triangle, 0, 3);
+                let next = if now == 1 { 2 } else { 1 };
+                if p.code.contains("textureLod") {
+                    self.smaller(&work, &self.pictures[now])?;
+                    if now != 0 && p.code.contains("iChannel1") {
+                        self.smaller(&work, &self.pictures[0])?;
+                    }
                 }
-                draw.endEncoding();
-                if (wide, high) == (w, h) {
-                    std::mem::swap(&mut self.now, &mut self.next);
+                self.pass(&work, p, now, next, MTLLoadAction::DontCare, part)?;
+                if part == whole {
+                    now = next;
+                } else if now == 0 && keep {
+                    // The first picture has to stay as it is, so the rest of it goes round the part.
+                    self.copy(&work, next, 2, part)?;
+                    self.copy(&work, 0, 1, whole)?;
+                    self.copy(&work, 2, 1, part)?;
+                    now = 1;
                 } else {
-                    let (at, size) = (MTLOrigin { x, y, z: 0 }, MTLSize { width: wide, height: high, depth: 1 });
-                    let copy = work.blitCommandEncoder().ok_or("the graphics card takes no work")?;
-                    // SAFETY: the part was cut off at the edges of the picture above.
-                    unsafe { copy.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(&self.next, 0, 0, at, size, &self.now, 0, 0, at) };
-                    copy.endEncoding();
+                    self.copy(&work, next, now, (x, y, wide, high))?;
                 }
             }
-            let copy = work.blitCommandEncoder().ok_or("the graphics card takes no work")?;
-            // SAFETY: as above.
-            unsafe { copy.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage(&self.now, 0, 0, MTLOrigin { x: 0, y: 0, z: 0 }, all, to.as_ref().unwrap_or(&self.outward), 0, w * 4, w * h * 4) };
-            copy.endEncoding();
-            work.commit();
-            work.waitUntilCompleted();
-            if work.status() != MTLCommandBufferStatus::Completed {
-                return Err(work.error().map_or("the graphics card did not finish".into(), |e| format!("the graphics card did not finish: {}", e.localizedDescription())));
+            if sparks.0 > 0 {
+                self.draw(&work, &self.pictures[now], MTLLoadAction::Load, whole, |draw| {
+                    draw.setRenderPipelineState(&self.shapes.as_ref().unwrap()[1]);
+                    let numbers = [w as f32, h as f32, sparks.1];
+                    // SAFETY: the numbers are copied at once.
+                    unsafe {
+                        draw.setVertexBytes_length_atIndex(NonNull::from(&numbers).cast(), 12, 0);
+                        draw.drawPrimitives_vertexStart_vertexCount_instanceCount(MTLPrimitiveType::TriangleStrip, 0, 4, sparks.0);
+                    }
+                })?;
             }
-            self.ms[1] = ((work.GPUEndTime() - work.GPUStartTime()) * 1e3) as f32;
-            Ok(())
+            let copy = work.blitCommandEncoder().ok_or(REST)?;
+            // SAFETY: buffer and texture have the size of the picture.
+            unsafe { copy.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage(&self.pictures[now], 0, 0, ORIGIN, MTLSize { width: w, height: h, depth: 1 }, to.as_ref().unwrap_or(&self.outward), 0, w * 4, w * h * 4) };
+            copy.endEncoding();
+            done(&work)
         })?;
+        self.ms[1] = card;
         self.ms[2] = ms(started);
+        if card > MOST / 2.0 {
+            // It was cheap once. With time or the mouse that can change, so it is tried again before the next frame.
+            passes.iter().for_each(|p| self.plans.get_mut(&key(p)).unwrap().1 = false);
+        }
         let back = Instant::now();
         if to.is_none() {
             // SAFETY: the buffer is as long, and the work has ended.
             unsafe { std::ptr::copy_nonoverlapping(self.outward.contents().as_ptr().cast(), out.as_mut_ptr(), out.len()) };
         }
         self.ms[3] = ms(back);
+        Ok(())
+    }
+
+    /// Draws a frame of a new effect in pieces of a few rows, so that the screen goes on between them, and stops when it takes too long.
+    fn trial(&mut self, p: &Pass) -> Result<(), String> {
+        let (x, top, wide, high) = part(p, self.size);
+        let (mut y, mut rows, mut spent) = (0, 8, 0.0);
+        while y < high && !self.plans[&key(p)].1 {
+            rows = rows.min(high - y);
+            let work = self.queue.commandBuffer().ok_or(REST)?;
+            self.pass(&work, p, 0, 1, MTLLoadAction::DontCare, (x, top + y, wide, rows))?;
+            let took = done(&work)?;
+            (y, spent) = (y + rows, spent + took);
+            if spent > MOST {
+                return Err(format!("the effect is too dear: a frame would take about {:.0} ms, and {MOST:.0} is the most", spent * high as f32 / y as f32));
+            }
+            // The next piece takes about 8 ms, half a frame of the screen.
+            rows = ((rows as f32 * 8.0 / took.max(0.5)) as usize).clamp(1, rows * 4);
+        }
+        self.plans.get_mut(&key(p)).unwrap().1 = true;
+        Ok(())
+    }
+
+    fn pass(&self, work: &Work, p: &Pass, from: usize, to: usize, load: MTLLoadAction, part: Part) -> Result<(), String> {
+        let (w, h) = (self.size.0 as f32, self.size.1 as f32);
+        let mut numbers = vec![w, h, p.mouse.0, h - p.mouse.1, p.time];
+        numbers.extend(p.values.iter().map(|v| v.1));
+        self.draw(work, &self.pictures[to], load, part, |draw| {
+            draw.setRenderPipelineState(&self.plans[&key(p)].0);
+            // SAFETY: the numbers are copied at once, and the corners need none.
+            unsafe {
+                draw.setFragmentBytes_length_atIndex(NonNull::from(&numbers[0]).cast(), numbers.len() * 4, 0);
+                draw.setFragmentTexture_atIndex(Some(&self.pictures[from]), 0);
+                draw.setFragmentTexture_atIndex(Some(&self.pictures[0]), 1);
+                draw.drawPrimitives_vertexStart_vertexCount(MTLPrimitiveType::Triangle, 0, 3);
+            }
+        })
+    }
+
+    fn draw(&self, work: &Work, to: &Texture, load: MTLLoadAction, (x, y, width, height): Part, what: impl FnOnce(&ProtocolObject<dyn MTLRenderCommandEncoder>)) -> Result<(), String> {
+        let pass = MTLRenderPassDescriptor::renderPassDescriptor();
+        // SAFETY: a pass has 8 of these.
+        let color = unsafe { pass.colorAttachments().objectAtIndexedSubscript(0) };
+        color.setTexture(Some(to));
+        color.setLoadAction(load);
+        color.setStoreAction(MTLStoreAction::Store);
+        let draw = work.renderCommandEncoderWithDescriptor(&pass).ok_or(REST)?;
+        draw.setScissorRect(MTLScissorRect { x, y, width, height });
+        what(&draw);
+        draw.endEncoding();
+        Ok(())
+    }
+
+    fn load(&self, work: &Work, from: &Buffer, to: &Texture) -> Result<(), String> {
+        let (width, height) = self.size;
+        let copy = work.blitCommandEncoder().ok_or(REST)?;
+        // SAFETY: buffer and texture have the size of the picture.
+        unsafe { copy.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(from, 0, width * 4, width * height * 4, MTLSize { width, height, depth: 1 }, to, 0, 0, ORIGIN) };
+        copy.endEncoding();
+        Ok(())
+    }
+
+    fn copy(&self, work: &Work, from: usize, to: usize, (x, y, width, height): Part) -> Result<(), String> {
+        let (at, size) = (MTLOrigin { x, y, z: 0 }, MTLSize { width, height, depth: 1 });
+        let copy = work.blitCommandEncoder().ok_or(REST)?;
+        // SAFETY: a part is cut off at the edges of the picture, and all pictures have one size.
+        unsafe { copy.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(&self.pictures[from], 0, 0, at, size, &self.pictures[to], 0, 0, at) };
+        copy.endEncoding();
+        Ok(())
+    }
+
+    fn smaller(&self, work: &Work, of: &Texture) -> Result<(), String> {
+        let make = work.blitCommandEncoder().ok_or(REST)?;
+        make.generateMipmapsForTexture(of);
+        make.endEncoding();
         Ok(())
     }
 
@@ -281,6 +518,32 @@ impl Gpu {
     }
 }
 
+type Work = ProtocolObject<dyn MTLCommandBuffer>;
+/// x, y, w and h in whole pixels, inside the picture.
+type Part = (usize, usize, usize, usize);
+const ORIGIN: MTLOrigin = MTLOrigin { x: 0, y: 0, z: 0 };
+const REST: &str = "the graphics card takes no work";
+
+fn part(p: &Pass, (w, h): (usize, usize)) -> Part {
+    let edge = |v: f32, most: usize| v.clamp(0.0, most as f32) as usize;
+    let (x, y) = (edge(p.rect.0, w), edge(p.rect.1, h));
+    (x, y, edge((p.rect.0 + p.rect.2).ceil(), w).saturating_sub(x), edge((p.rect.1 + p.rect.3).ceil(), h).saturating_sub(y))
+}
+
+/// Gives the work to the card and waits. Says how long the card was at it.
+fn done(work: &Work) -> Result<f32, String> {
+    work.commit();
+    work.waitUntilCompleted();
+    if work.status() != MTLCommandBufferStatus::Completed {
+        return Err(work.error().map_or("the graphics card did not finish".into(), |e| format!("the graphics card did not finish: {}", e.localizedDescription())));
+    }
+    Ok(((work.GPUEndTime() - work.GPUStartTime()) * 1e3) as f32)
+}
+
+fn key(p: &Pass) -> String {
+    names(p).join(",") + "\n" + p.code
+}
+
 fn names(p: &Pass) -> Vec<String> {
     p.values.iter().map(|v| v.0.clone()).collect()
 }
@@ -292,5 +555,8 @@ fn ms(since: Instant) -> f32 {
 /// Of all that the compiler says, only the errors in the author's text, as "line 3: ...".
 fn faults(all: &str) -> String {
     let own: Vec<String> = all.lines().filter_map(|l| l.split_once("effect:")?.1.split_once(": error: ").map(|(at, what)| format!("line {}: {what}", at.split(':').next().unwrap_or("?")))).collect();
+    if all.contains("no member named 'mainImage'") {
+        return "the effect has no mainImage(out vec4 fragColor, in vec2 fragCoord)".into();
+    }
     if own.is_empty() { all.into() } else { own.join("\n") }
 }

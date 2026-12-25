@@ -4,13 +4,26 @@ Modes are of rest, lights, drag (lights go on), dragonly. All programs run in tu
 large as a tab, each time from a fresh start. A row is the median of the turns. "KB if" is worked out from the bytes that left ph: what it would
 be if ph wrote the cells of a picture as a repeat, and if it wrote no cells at all because a picture that is sent again kept its number.
 """
-import os, pathlib, re, statistics, subprocess, sys, time
+import ctypes, os, pathlib, re, statistics, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "shared"))
 from measure import WINDOW, ph_window, written
 
 CELL = "\U0010eeee".encode()
-NAMES = ["ours %", "daemon %", "client %", "frames/s", "pictures/s", "KB/s", "KB/frame", "KB if repeat", "KB if kept", "ms median", "ms 95%", "disk MB/s", "load"]
+NAMES = ["ours %", "card %", "MB", "daemon %", "client %", "frames/s", "pictures/s", "KB/s", "KB/frame", "KB if repeat", "KB if kept", "ms median", "ms 95%", "disk MB/s", "load"]
+
+
+def card(pid):
+    """Seconds that the graphics card worked for a process, as the system counts them for everybody to read."""
+    out = subprocess.run(["/usr/sbin/ioreg", "-r", "-c", "AGXDeviceUserClient", "-l", "-w0"], capture_output=True, text=True, timeout=10).stdout
+    return time.perf_counter(), sum(int(n) for b in out.split("+-o ")[1:] if f'"pid {pid},' in b for n in re.findall(r'"accumulatedGPUTime"=(\d+)', b)) / 1e9
+
+
+def memory(pid):
+    """What a process has to itself in MB, as Activity Monitor shows it."""
+    b = (ctypes.c_uint64 * 40)()
+    ctypes.CDLL(None).proc_pid_rusage(pid, 2, ctypes.byref(b))
+    return b[9] / 1e6
 
 
 def corner_of(got, sent):
@@ -32,6 +45,7 @@ def one(ph, t, daemon, mode, seconds, program):
         os.write(t.fd, f"\x1b[<0;{x0};{y0}M".encode())
     time.sleep(1)
     pids = [pid, daemon.pid, t.pid]
+    lit = card(pid)
     t.at.clear()
     t.all.clear()
     was, start, sent = [written(p) for p in pids], time.perf_counter(), {}
@@ -44,6 +58,7 @@ def one(ph, t, daemon, mode, seconds, program):
     else:
         time.sleep(seconds)
     took, now = time.perf_counter() - start, [written(p) for p in pids]
+    dark = card(pid)
     data = b"".join(b for at, b in list(t.all) if at <= start + took)
     time.sleep(0.3)
     got = [(k, at) for k, at in list(t.at.items())]
@@ -52,6 +67,7 @@ def one(ph, t, daemon, mode, seconds, program):
         c = corner_of(got, sent)
         waits = sorted(1e3 * (at - sent[k]) for (x, y), at in got if (k := (x + c[0], y + c[1])) in sent)
         os.write(t.fd, f"\x1b[<0;{x};{y}m".encode())
+    held = memory(pid)
     os.write(t.fd, b"q")
     time.sleep(0.7)
     frames = data.count(b"\x1b[?2026h")
@@ -61,7 +77,7 @@ def one(ph, t, daemon, mode, seconds, program):
     kept = b"".join(re.findall(rb"\x1b_G[^\x1b]*a=T[^\x1b]*\x1b\\", data)) + b"".join(re.findall(rb"\x1b\[%d;1H.*?\x1b\[0m\x1b\[" % (WINDOW[1] - 1), data))
     q = lambda p: waits[int(p * (len(waits) - 1))] if waits else float("nan")
     cpu = [(b[1] - a[1]) / took * 100 for a, b in zip(was, now)]
-    return cpu + [frames / took, data.count(b"a=T") / took, len(data) / 1e3 / took, per(len(data)), per(len(repeat)), per(len(kept)), q(0.5), q(0.95), (now[0][0] - was[0][0]) / took / 1e6, os.getloadavg()[0]]
+    return cpu[:1] + [(dark[1] - lit[1]) / (dark[0] - lit[0]) * 100, held] + cpu[1:] + [frames / took, data.count(b"a=T") / took, len(data) / 1e3 / took, per(len(data)), per(len(repeat)), per(len(kept)), q(0.5), q(0.95), (now[0][0] - was[0][0]) / took / 1e6, os.getloadavg()[0]]
 
 
 def main(turns, seconds, modes, programs):
