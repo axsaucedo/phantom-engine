@@ -130,7 +130,8 @@ def bricks():
     ok("the paddle follows the pointer", 800 < b - a < 1200, (a, b))
     there = lambda t: [k for k in ids if k in t and " visible=false" not in t[k]["fields"] and " alpha=0 " not in t[k]["fields"] + " "]
     out, moved, last = 0, 0, None
-    for _ in range(260):
+    # A ball starts at random, so the game gets a minute to lose four bricks.
+    for _ in range(750):
         t = r.tree()
         q = t["ball"]
         out += not (-30 <= q["x"] <= 1630 and -30 <= q["y"] <= 1130)

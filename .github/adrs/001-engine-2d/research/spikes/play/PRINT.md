@@ -22,8 +22,8 @@ for line in sys.stdin:
 ```
 
 - Print the whole scene every time, never a change. A node with the same `id` stays the same node: its animations go on, and with `"transition": 300` its numbers glide to the new ones.
-- With `"fps": 30` on the stage you get `{"type": "frame", "t": seconds, "dt": seconds}` so often, and can print the next scene. Leave it out if `animate` and `transition` are enough: then nothing runs when nothing moves.
-- Events: `click pointerdown pointerup wheel` with `id` (null on empty ground), `x`, `y` on the stage, and `{"type": "key", "key": "a"}`. A node hears the hand if it or a group round it has `"interactive": true`. One with `"draggable": true` follows the hand by itself, and at the end you get `{"type": "drop", "id": "ball", "on": ID or null, "nodeX": .., "nodeY": ..}`. It glides back unless your next scene has it there.
+- With `"fps": 30` on the stage you get `{"type": "frame", "t": seconds, "dt": seconds}` so often, and can print the next scene. You also get `{"type": "pointermove", "x": .., "y": ..}` then. Leave it out if `animate` and `transition` are enough: then nothing runs when nothing moves.
+- Events: `click pointerdown pointerup wheel` with `id` (null on empty ground), `x`, `y` on the stage, and `{"type": "key", "key": "a"}`, also `Enter Tab Space Escape Backspace`. A node hears the hand if it or a group round it has `"interactive": true`. One with `"draggable": true` follows the hand by itself, and at the end you get `{"type": "drop", "id": "ball", "on": ID or null, "nodeX": .., "nodeY": ..}`. It glides back unless your next scene has it there.
 - Standard output is only for scenes. What goes to standard error is shown if the program ends.
 
 ## Nodes

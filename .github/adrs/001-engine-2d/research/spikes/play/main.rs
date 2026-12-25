@@ -121,7 +121,8 @@ impl Play {
                     }
                     self.held = Some(h);
                 }
-                if self.script() { say(self, json!({"type": "pointermove", "x": round(w.0), "y": round(w.1)})) }
+                // A program that prints hears of it if it wants frames, since each move is a line for it to read.
+                if self.script() || self.scene.fps > 0.0 { say(self, json!({"type": "pointermove", "x": round(w.0), "y": round(w.1)})) }
             }
             Event::Release(0, x, y) => {
                 let w = self.scene.world(x, y);
@@ -275,7 +276,7 @@ fn test(args: &[String]) {
                 }
                 println!("time: {whole:.1} ms a frame, {own:.1} of them for the application and its scene");
             }
-            ["key", k] => events = play.hand(&Event::Key(match k { "Enter" => '\r', "Tab" => '\t', "Space" => ' ', "Escape" => '\x1b', "Backspace" => '\x7f', k => k.chars().next().unwrap() }), now),
+            ["key", k] => events = play.hand(&Event::Key(match k { "Enter" => '\r', "Tab" => '\t', "Space" => ' ', "Escape" => '\x1b', "Backspace" => '\x7f', k if k.chars().count() == 1 => k.chars().next().unwrap(), k => { println!("wrong: there is no key {k}. There are: letters, Enter Tab Space Escape Backspace"); bad = true; continue } }), now),
             ["move", t] | ["click", t] | ["down", t] | ["up", t] | ["wheel", t, _] | ["drag", t, _] => {
                 let Some(a) = at(&mut play, t, now) else { println!("wrong: no node has the id {t}"); bad = true; continue };
                 match w[0] {
