@@ -1,17 +1,19 @@
 # What it could be
 
-It is a small 2D engine that lives in a terminal pane. It draws neon lines, cards, letters and glow at true pixels, moves them smoothly, and lets a hand take hold of them. A program describes what is there, and the engine draws it, moves it and says what was clicked or dragged. Its first program is a live map of your agents in ph. It is written in Rust, needs no graphics card, and stays small enough to read in an evening.
+It is a way for your agents to show you things and take your hand. An agent writes a small program that says what there is to see: cards, lines, signs, buttons. The engine draws it in neon in a terminal pane, moves everything smoothly, and tells the program what you clicked or dragged. It costs next to nothing when nothing happens.
 
 ## What you would see and do
 
-You open the map in a pane. Every agent is a card, and a line leads to it from the one that opened it. A light runs round those that work. The ones that need you glow amber and stand in a list at the right, longest wait first. You drag the ground to move about, turn the wheel to go closer, and pull a card where you want it. You click a card to read what it says, and one more press takes you to its pane.
+You open the tab that is always on. At the left is your agent, in its ordinary terminal. At the right is the map: every agent is a card, with a line from the one that opened it, a light round those that work and amber round those that need you. You click a card and go to its pane.
+
+You say "show me what is left before the release". The agent writes thirty lines, and the picture at the right becomes a board. You drag a card to another column, and the agent reads what you did from the file. You ask for the build inside that card, and it puts the graph there, because any widget goes into any box. Two agents have questions, and you answer them by clicking.
 
 ## Three shapes
 
-**The smallest useful: the map.** One program for one purpose. The spike's parts, cleaned up: about 1000 lines. A second program would copy from it. My guess is 1 to 2 phases of building.
+**The smallest useful: the map alone.** It has one purpose and is written in Rust. It is the least work, and an agent can change nothing about it without building it anew.
 
-**Recommended: a small engine, and the map as its first program.** The same picture, but made of nodes in a small tree: a card holds its label and its sign, and a group moves as one. About 1500 lines, of which the engine is about 1100. A second program, such as a board of issues or a graph of a build, starts from the engine and not from a copy.
+**Recommended: the engine, its page, and the map as the first application, beside the agent.** The engine is about 2200 lines of Rust. The page is one screen that an agent reads before it writes. The map is about 50 lines of Python. The spikes are close to this, so what is left is to make them solid: links that go round cards, text that wraps, the budget as a check, resting as ph does, and one command that opens the tab.
 
-**Ambitious: an early Godot in a pane.** The engine with scene files, signals by name and scripts, so that you or an agent can make a new picture without Rust, and see it change while it runs. 3000 lines or more. It only pays if you want many such pictures, and it can grow out of the recommended one.
+**Ambitious: a place where applications collect.** The agent keeps those it made, you call them up by name, and ph has a fixed place for them. ph feeds them its changes and tells them when nobody looks. This needs work in ph and grows out of the recommended one without starting over.
 
-The line counts are estimates. The spikes have about 850 lines of shared parts and 520 for the map.
+The line counts are those of the spikes, so what is built may differ.

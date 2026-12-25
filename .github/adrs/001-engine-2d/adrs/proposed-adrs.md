@@ -1,70 +1,65 @@
 # Proposed ADRs
 
-Three records. Each decision has its options in one line and my recommendation in bold. **All are proposed. Nothing is decided until you say so.** The evidence is in [round-1-findings.md](../research/round-1-findings.md), and early Godot is in [godot-2d.md](../research/godot-2d.md).
+Three records, rewritten after round 2. Each decision has its options in one line and my recommendation in bold. **All are proposed. Nothing is decided until you say so.** The evidence is in [round-2-findings.md](../research/round-2-findings.md) and [round-1-findings.md](../research/round-1-findings.md).
 
-Try the two that matter most first, in a large ph pane:
+Try these first, in a large ph pane. `ctrl-c` ends the first two, `q` the third.
 
 ```sh
+make -C engine-2d spike-app A=both
+make -C engine-2d spike-app A=map
 make -C engine-2d spike S=feel
-make -C engine-2d spike S=agents
 ```
 
-## ADR-001: how it draws
+## ADR-001: how an application is written
 
-**1. What is the full capability?**
+**1. What does an agent write?**
 
-- **a. The useful parts of SVG, written in Rust, with glow, animation and interaction on top (recommended).** Paths, strokes with dashes, fills, gradients, text, move and scale. All five spikes are made of these.
-- b. The same, and it opens SVG files. Good for icons and logos made elsewhere. Needs `resvg`, a download. It can be added later without changing anything.
-- c. Full SVG with its filters and its own animation. The largest, and its glow is about ten times too slow.
+- a. A scene file with its data beside it. Nothing runs, so it is safe to show. It needs a small language of its own for lists and conditions, and that is where the worker lost its time.
+- **b. A program in any language that prints the whole scene as a line of JSON when something changes, and reads clicks and drops as lines of JSON (recommended).** A widget is a function. The engine finds what changed, glides it, and says what is wrong and where.
+- c. Rust code against a library. The most control, many times the lines, and a build for every change.
 
-**2. Cells, pictures or both?**
+A scene that never changes can still be a plain file under b, since `cat` prints it.
 
-- **a. Pictures, with one row of real text at the bottom (recommended).** Smooth and sharp. In a terminal without pictures it says so and ends.
-- b. Pictures, and a plain version in cells for other terminals. Works over any connection, but it is a second way to draw everything.
-- c. Cells only. Costs nearly nothing, and jumps instead of gliding.
+**2. How large is the vocabulary?**
 
-**3. How much is drawn, how often?**
+- **a. Six parts: box, text, bar, sign, path, link (recommended).** The engine decides glow, colour and motion, so everything looks like one family. New parts only when two applications need them.
+- b. More control for applications: own colours, own glow, own timing. More freedom, and every agent invents a look.
 
-- a. The whole picture each time. The simplest. Lights that always run cost about 60% of a core at full size.
-- **b. The whole picture while a hand or a glide moves things, 60 times a second, and only the parts round the lights otherwise, 20 times a second. Nothing at rest (recommended).** I expect this to cut the 60% to well under half. A pane a quarter as large takes 46% at 60 a second, so the area is what counts. The parts alone are not tried, so that is the first thing to prove when building.
+**3. How does an agent see what it made?** **By the test mode: it clicks, drags, prints the tree and saves a picture, without a screen (recommended).** All three workers built everything with it. The alternative is that you look at each version for them.
 
-**The rasteriser** is `tiny-skia` 0.12.0 with `ttf-parser` 0.25.1 for letters. Both draw shapes and read fonts and are no engine. Both are in the cargo cache already. Saying yes to this record approves them as dependencies. Letters come from the fonts of the Mac, with a second one for what the first lacks, such as Japanese. Emoji have colours and are left out at first.
+## ADR-002: how it draws, and what it may cost
 
-## ADR-002: how much of early Godot
+**1. What is drawn and sent?**
 
-- a. No tree: a list of boxes, a list of lines, a camera. The least code, about 500 lines beside drawing and terminal. A group, or a badge on a card, is special code each time.
-- **b. A small tree (recommended).** Nodes with a parent, a place and a scale. What is drawn last is hit first. The one that is pressed keeps the mouse until it is let go. A camera, and glides of 200 ms. About 700 lines. Events are a Rust enum and not signals by name, and scenes are written in Rust.
-- c. Early Godot for real: signals by name, scene files, scripts. 2000 lines or more before the scripts.
+- a. Everything, each time. The simplest, and a drag costs 164% of a core.
+- **b. Only what changed is drawn, and the whole picture is sent (recommended).** A drag costs 45%. About 220 more lines, with a check that it is the same picture.
+- c. Only what changed is drawn and sent. The same for us, a little more for ph. It would be better if Ghostty turns out to be the dear part.
 
-b takes Godot's idea and leaves its machinery. It can grow into c without starting over, where a would have to change how places are counted.
+**2. The budget, as a check that fails when it is broken:** **nothing sent at rest, lights under 20% of a core and a drag under 80% at full size, 95% of frames within 20 ms (recommended).** My goal for lights was 15%, and an application reaches 19%. I would start at 20 and lower it when it is earned.
 
-## ADR-003: what it is, and the first program
+**3. When does it rest?** **As ph does: a minute after your last key or click, 5 seconds on battery (recommended).** The spike rests after two minutes with nothing new. A new state is still shown at once.
 
-**1. Library, program or plugin?**
+Pictures only, with one row of real text at the bottom, and no version in cells. Drawn with `tiny-skia` 0.12.0, and letters with `ttf-parser` 0.25.1. Both are in the cargo cache already, and yes to this record approves them.
 
-- **a. One Rust package: the engine as a library, the map as a program that uses it (recommended).** You start the map in a pane like any program. It becomes a ph plugin when ph has plugins, and the plugin research says that such a plugin is just a program in a pane.
-- b. Only the map, with no library. Less now, and a copy for the second program.
-- c. A ph plugin first. ph has no interface for one yet, so this would wait on ph.
+## ADR-003: what is built first, and where it stands
 
-**2. How does it relate to the 3D renderer?**
+**1. How far does the first version go?**
 
-- **a. Two projects that know nothing of each other (recommended).** They share one idea, the way to send a picture to a pane, in about 250 lines. We copy that and tell the renderer about the memory map.
-- b. A third package for the shared part. Cleaner, and one more thing to keep in step, for 250 lines.
-- c. One engine for both. They draw in different ways, so little would be shared.
+- a. The engine only, with the page and its checks.
+- **b. The engine, the map as its first application, and both beside an agent in one tab (recommended).** You open the tab with one command. Nothing in ph has to change first.
+- c. The same, once ph has a feed of changes and tells a program when it is hidden. Better at rest, but it waits on ph.
 
-**3. What does the map show, beside the sidebar of ph?**
+**2. How does it get into the always-on tab?** **As an ordinary pane beside the agent, in one file that the agent may edit (recommended).** ph's research says the session is an ordinary pane too. A place made for it in ph can come later, and is ph's to decide.
 
-The sidebar already lists every pane with its state, by project or by tab, names who opened a pane, and has a key for who waits. The map should not be a second sidebar.
+**3. What of the 3D renderer?** **Nothing shared (recommended).** We copy its way to send a picture, and tell it about the memory map.
 
-- a. As in the spike: who opened whom as a tree, what each says now, and who waits for you.
-- **b. The same, and a second press on a card goes to that pane (recommended).** That moves your view in ph, so it happens only by your own hand.
-- c. More than ph knows: issues, pull requests, notes, as in the picture you sent. Each needs its own source. Better as a second program on the engine.
+**One thing to know about b in ADR-001:** an application is a program and runs with your rights, as an agent's shell does. It is no place for code from strangers.
 
 ## What I need from you
 
-1. How does `feel` feel, and should the wheel zoom or pan? `w` switches it.
-2. Does the look of `agents` go the right way?
-3. Yes or another letter for each decision: ADR-001 (1a, 2a, 3b), ADR-002 (b), ADR-003 (1a, 2a, 3b).
-4. The three downloads: `resvg` is only needed for 1b, `vello_cpu` is not needed, and sembl is only for trying it by hand. I would now skip all three.
+1. Yes, or another letter for a decision: ADR-001 (1b, 2a, 3), ADR-002 (1b, 2, 3), ADR-003 (1b, 2, 3).
+2. How do `feel` and `both` feel in the hand? And should the wheel zoom, as now, or move the picture? In `feel`, `w` switches it.
+3. May I open one Ghostty window behind yours, to measure its share? It can turn ADR-002 from b to c, and nothing else waits for it.
+4. May I pass the four lines for ph on to the phactory session? I have only written them in `PH-FEEDBACK.md`.
 
-After your word I write the ADRs as decided and then the proposed plan, and stop again.
+No downloads are needed. After your word I write the ADRs as decided and then the proposed plan, and stop again.
