@@ -394,6 +394,8 @@ struct Call {
     line: u32,
 }
 
+type Names = HashMap<Rc<str>, (String, Option<Num>)>;
+
 struct Reader {
     t: Vec<Tok>,
     i: usize,
@@ -401,7 +403,7 @@ struct Reader {
     line: u32,
     structs: Vec<Rc<str>>,
     /// The type of each name, and its value if it can never be another one. The first are those outside of all functions.
-    names: Vec<HashMap<Rc<str>, (String, Option<Num>)>>,
+    names: Vec<Names>,
     funcs: Vec<Func>,
     /// How often the place that is being read is run.
     times: u64,
@@ -511,7 +513,7 @@ impl Reader {
         let takes = self.until(&[")"])?;
         self.i += 1;
         let (mut head, mut kinds, mut outs, mut own) = (vec![], vec![], vec![], HashMap::new());
-        for p in split(&takes, ",").into_iter().filter(|p| !p.is_empty() && !(p.len() == 1 && p[0].is(&["void"]))) {
+        for p in split(&takes, ",").into_iter().filter(|p| !(p.is_empty() || p.len() == 1 && p[0].is(&["void"]))) {
             let (out, fixed) = (p.iter().any(|t| t.is(&["out", "inout"])), p.iter().any(|t| t.is(&["const"])));
             let p: Vec<Tok> = p.iter().filter(|t| !t.is(&["in", "out", "inout", "const", "highp", "mediump", "lowp"])).cloned().collect();
             if p.is_empty() || !self.known(&p[0].s) { return no(line, format!("{name} takes something without a type that is known{}", p.first().map_or(String::new(), |t| format!(": {}", t.s)))) }
@@ -832,7 +834,7 @@ impl Reader {
             if !word(&s) { self.put(if &*s == "^^" { "!=" } else { s.strip_suffix("lf").unwrap_or(&s) }, line); i += 1; continue }
             if i > 0 && t[i - 1].is(&["."]) {
                 // The third way to name the parts of a vector, which Metal lacks.
-                let part = s.len() <= 4 && s.chars().all(|c| "stpq".contains(c)) && !self.t.windows(2).any(|w| self.known(&w[0].s) && w[1].s == s && !w[0].is(&["return"]) && self.structs.len() > 0);
+                let part = s.len() <= 4 && s.chars().all(|c| "stpq".contains(c)) && !self.t.windows(2).any(|w| self.known(&w[0].s) && w[1].s == s && !w[0].is(&["return"]) && !self.structs.is_empty());
                 self.put(&if part { s.chars().map(|c| match c { 's' => 'x', 't' => 'y', 'p' => 'z', _ => 'w' }).collect() } else { own_word(&s) }, line);
                 i += 1;
                 continue;

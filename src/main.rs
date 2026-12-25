@@ -12,7 +12,6 @@ use host::*;
 use pane::{Event, Pane};
 use scene::Scene;
 use serde_json::{Value, json};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 const USE: &str = "e2d draws 2D scenes in this pane.
@@ -49,6 +48,8 @@ struct Play {
     told: f32,
     /// A mistake in a handler or a promise. The scene is good, so only a new file takes it away.
     fault: String,
+    /// Draw half as many pixels each way, by the word of who started it.
+    half: bool,
 }
 
 impl Play {
@@ -63,12 +64,23 @@ impl Play {
             }
             _ => fail(USE.into(), 2),
         };
-        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), told: 0.0, fault: String::new() }
+        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), told: 0.0, fault: String::new(), half: false }
     }
 
-    /// The pane has another size.
-    fn sized(&mut self, w: u32, h: u32, _cols: u32, _rows: u32, _now: f32) {
-        if let Err(e) = self.draw.resize((w, h)) { self.scene.wrong = e }
+    /// Of how many pixels of the pane one is drawn, each way.
+    fn by(&self) -> u32 {
+        if self.half || self.scene.soft { 2 } else { 1 }
+    }
+
+    /// The pane has this size now, in pixels and cells. The application hears of it before its next scene is drawn.
+    fn sized(&mut self, w: u32, h: u32, cols: u32, rows: u32, now: f32) {
+        let by = self.by();
+        if let Err(e) = self.draw.resize((w / by, h / by)) { self.scene.wrong = e }
+        match &mut self.host {
+            Host::Script(s) => if let Err(e) = s.sized([w, h, cols, rows]) { (self.fault, self.scene.wrong) = (e.clone(), e) },
+            Host::Program(p) => p.sized([w, h, cols, rows]),
+        }
+        self.told = self.told.min(now);
     }
 
     /// Lets the application go on. Whether there is something new to see.
@@ -231,27 +243,26 @@ fn main() {
     if test { return verify::run(&theirs, None) }
     if look { return verify::run(&theirs, Some(out.as_deref().unwrap_or("e2d-look.png"))) }
     // An argument that is wrong is said before the terminal is taken.
-    let play = Play::new(&theirs, (16, 16));
-    show(play, neon, half, most, rests);
+    let mut play = Play::new(&theirs, (16, 16));
+    play.half = half;
+    show(play, neon, most, rests);
     end_all();
 }
 
-fn show(mut play: Play, neon: bool, half: bool, most: f32, rests: f32) {
+fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
     let mut p = Pane::open();
     let (start, mut spent, mut said_wrong, mut said) = (Instant::now(), 0f32, String::new(), String::new());
     let clock = || start.elapsed().as_secs_f32();
     // The last time that a hand or news from outside came, how long all has rested so far, and since when it rests now.
     let (mut touched, mut slept, mut resting) = (0f32, 0f32, None::<f32>);
-    // Until when a hand is at work, and when the last moment was.
-    let (mut hand, mut last) = (0f32, -1f32);
+    // Until when a hand is at work.
+    let mut hand = 0f32;
     loop {
         let (mut w, h) = p.pixels();
         let (mut cols, rows) = (p.cols.max(1), p.rows.max(2) - 1);
         if neon && cols > 1 { (w, cols) = (w - p.cell.0, cols - 1) }
-        let soft = play.scene.soft;
-        let by = if half || soft { 2 } else { 1 };
-        let (w, h) = (w / by, h / by);
-        if let Err(e) = play.draw.resize((w, h)) { play.scene.wrong = e }
+        let (soft, by) = (play.scene.soft, play.by());
+        play.sized(w, h, cols, rows, resting.unwrap_or(clock()) - slept);
         let (w, h) = (play.draw.size.0 as u32, play.draw.size.1 as u32);
         let mut fresh = true;
         'draw: loop {
@@ -259,7 +270,7 @@ fn show(mut play: Play, neon: bool, half: bool, most: f32, rests: f32) {
             if resting.is_none() && t - touched > rests { resting = Some(t) }
             let now = resting.unwrap_or(t) - slept;
             let new = play.next(When { now, clock: t, rest: resting.is_some() });
-            last = t;
+            let last = t;
             if news() {
                 touched = t;
                 if let Some(r) = resting.take() { slept += t - r }

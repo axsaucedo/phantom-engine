@@ -42,7 +42,7 @@
   global.stage = stage;
   global.pointer = { x: 0, y: 0, down: false };
   global.onFrame = f => { if (typeof f !== "function") fail("onFrame needs a function"); frames.add(f); return () => frames.delete(f); };
-  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key'); (heard[event] ??= []).push(f); };
+  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key resize'); (heard[event] ??= []).push(f); };
   const timer = (f, ms, a, every) => { if (typeof f !== "function") fail("a timer needs a function"); timers.set(++count, { f: () => f(...a), at: clock + (+ms || 0) / 1000, every }); return count; };
   global.setTimeout = (f, ms = 0, ...a) => timer(f, ms, a);
   global.setInterval = (f, ms, ...a) => timer(f, ms, a, Math.max(+ms || 0, 1) / 1000);
@@ -58,6 +58,8 @@
   const runs = new Map(), files = new Map();
   global.run = (...words) => { const how = words[0] !== null && typeof words[0] === "object" && !Array.isArray(words[0]) ? words.shift() : {}, id = ++count; call("run", id, words.flat().map(String), how.limit ?? 60000); return new Promise((done, failed) => runs.set(id, { done, failed, at: new Error() })); };
   global.onFile = (name, f) => { if (typeof f !== "function") fail("onFile needs the name of a file and a function"); if (!files.has(name)) files.set(name, []); files.get(name).push(f); const text = call("watch", name); if (text !== null) f(text); };
+  // The pane has another size: pixels and cells.
+  global.__screen = (width, height, cols, rows) => { Object.assign(screen, { width, height, cols, rows }); for (const f of heard.resize ?? []) f({ type: "resize", ...screen }); };
   global.env = name => call("env", String(name));
   // What a command that was started has said, and a file that is another one now.
   global.__ran = json => { const [id, ok, said] = JSON.parse(json), r = runs.get(id); runs.delete(id); if (!r) return; if (ok) r.done(said); else { r.at.message = said; r.failed(r.at); } };

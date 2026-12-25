@@ -55,6 +55,28 @@ Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOf
 
 Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, ink `#f1eaff`, on `#0d0718`. Amber `#ffb020`, green `#2ee6a0` and red `#ff3b4e` only mean waiting, done and failed.
 
-## Trying it without a screen
+## Seeing whether it is good
 
-`e2d test app.js` reads commands from standard input: `wait MS` lets time pass (at once, by a clock of its own), `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K`, `tree` (prints every node), `shot FILE.png`. AT is an id or a place on the stage such as `400,300`. It prints events, what you log, and everything that is `wrong`, and ends with 0 if nothing was. On the screen a mistake stands over the picture.
+**After every change: `e2d look app.js`, and look at the picture that it writes (`e2d-look.png`, or `--out FILE.png`).** In one image it has the first two seconds and three other sizes of panes. With it come a few lines: each mistake with its line (`wrong:`), each `hint:` at what a careful person would point at (text that is too small, cut off, hard to read, on other text or out of its box, and buttons that cannot be hit), what a frame costs, and whether it rests when nothing moves. It is good when nothing is wrong, you can explain each hint that is left, and the picture looks finished to you at every size.
+
+What it does under a hand and with other data, `e2d test app.js < app.test` tries, with a clock of its own, so that nothing takes long. One command a line:
+
+```
+# a click opens the card
+click card
+wait 300
+expect detail
+expect text "3 agents"
+expect card at 400,120
+set data.json agents.0.state "blocked"
+wait 1000
+expect text blocked
+size 60x41
+expect no hints
+expect rest
+```
+
+- The hand: `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K`. AT is an id or a place on the stage such as `400,300`. `wait MS` lets time pass.
+- Expectations end the test with 1 if they are not so, and say what is there instead: `ID`, `no ID`, `text WORDS`, `no text WORDS`, `ID FIELD VALUE`, `ID at X,Y [WITHIN]`, `ID moves MS`, `ID still MS`, `picture moves MS`, `picture still MS`, `rest`, `no hints`.
+- Data: `write FILE TEXT`, `set FILE a.0.b JSON`, `copy FROM TO`, `remove FILE`. `size 100x31` makes the pane another size, in cells.
+- Looking: `sheet FILE.png 0 100 200 400` (moments in one image, such as those of a motion), `zoom AT FILE.png` (one place at full size), `sizes FILE.png`, `shot FILE.png`, `changes 500` (what is another after so long), `find WORD`, `texts`, `tree`, `hints`, `time`.

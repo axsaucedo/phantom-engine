@@ -210,7 +210,7 @@ impl Gpu {
     fn over(&self, out: &mut [u8]) -> Result<Buffer, String> {
         // SAFETY: only asks for a number.
         let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-        assert!(out.as_ptr() as usize % page == 0, "the room starts at a page");
+        assert!((out.as_ptr() as usize).is_multiple_of(page), "the room starts at a page");
         // SAFETY: memory is given out in whole pages, so the rest of the last page is there too, and the card touches only the picture.
         unsafe { self.device.newBufferWithBytesNoCopy_length_options_deallocator(NonNull::new_unchecked(out.as_mut_ptr().cast()), out.len().next_multiple_of(page), MTLResourceOptions::StorageModeShared, None) }.ok_or("the graphics card cannot write into the file of the picture".into())
     }

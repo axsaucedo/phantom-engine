@@ -6,10 +6,10 @@ use crate::{Host, Play, gpu};
 use std::io::BufRead;
 use std::time::{Duration, Instant};
 
-/// A cell of the terminal in pixels, as on the screen this is made for, and the pane that a test begins with.
+/// A cell of the terminal in pixels, as on the screen this is made for.
 const CELL: (u32, u32) = (16, 33);
-const PANE: (u32, u32) = judge::PANES[0];
-const SIZE: (u32, u32) = (PANE.0 * CELL.0, (PANE.1 - 1) * CELL.1);
+/// The picture that a test begins with has the shape of a stage that nobody has given a size, and is as large as in a full tab.
+const SIZE: (u32, u32) = (2352, 1470);
 /// Room for the largest pane there is.
 const ROOM: usize = 6400 * 4000 * 4;
 const HELP: &str = "wait MS | click AT | drag AT AT | down AT | move AT | up AT | wheel AT 1|-1 | key K | size 100x30 | look FILE.png | sheet FILE.png [MS...] | sizes FILE.png | shot FILE.png | zoom AT FILE.png | changes [MS] | hints | find WORD | texts | tree | time | expect ... | write FILE TEXT | set FILE PATH JSON | copy FILE FILE | remove FILE. AT is an id or X,Y. What expect knows: ID | no ID | text WORDS | no text WORDS | ID FIELD VALUE | ID at X,Y [WITHIN] | ID moves MS | ID still MS | picture moves MS | picture still MS | rest | no hints";
@@ -33,6 +33,7 @@ pub fn run(args: &[String], look: Option<&str>) {
     // SAFETY: the handler only does what a handler may.
     unsafe { for s in [libc::SIGHUP, libc::SIGTERM, libc::SIGINT, libc::SIGQUIT] { libc::signal(s, over as *const () as libc::sighandler_t); } }
     let mut t = Test { play: Play::new(args, SIZE), now: 0.0, bad: false, said: String::new(), room: gpu::page(ROOM) };
+    t.play.sized(SIZE.0, SIZE.1, SIZE.0 / CELL.0, SIZE.1 / CELL.1, 0.0);
     let first = Instant::now();
     t.step(0.0);
     while t.play.scene.nodes.is_empty() && t.play.scene.wrong.is_empty() && first.elapsed() < Duration::from_secs(6) { t.step(0.0) }
@@ -131,8 +132,18 @@ impl Test {
     /// Another pane, with the time that a glide takes.
     fn pane(&mut self, (cols, rows): (u32, u32)) {
         let (w, h) = (cols * CELL.0, rows.max(2) * CELL.1 - CELL.1);
-        if (w * h * 4) as usize > ROOM || cols == 0 { return self.wrong(&format!("a pane of {cols}x{rows} cells is larger than any screen")) }
-        self.play.sized(w, h, cols, rows - 1, self.now);
+        if w as usize * h as usize * 4 > ROOM || cols == 0 { return self.wrong(&format!("a pane of {cols}x{rows} cells is larger than any screen")) }
+        self.pixels((w as i32, h as i32));
+    }
+
+    /// The size of the pane, of which a soft scene draws half.
+    fn full(&self) -> (i32, i32) {
+        let by = self.play.by() as i32;
+        (self.play.draw.size.0 * by, self.play.draw.size.1 * by)
+    }
+
+    fn pixels(&mut self, (w, h): (i32, i32)) {
+        self.play.sized(w as u32, h as u32, w as u32 / CELL.0, h as u32 / CELL.1, self.now);
         self.step(400.0);
     }
 
@@ -144,9 +155,9 @@ impl Test {
     }
 
     fn sizes(&mut self) -> Vec<(String, skia_safe::Image)> {
-        let was = (self.play.draw.size.0 as u32 / CELL.0, self.play.draw.size.1 as u32 / CELL.1 + 1);
+        let was = self.full();
         let out = judge::PANES.iter().map(|p| { self.pane(*p); (format!("{}x{} cells", p.0, p.1), self.picture()) }).collect();
-        self.pane(was);
+        self.pixels(was);
         out
     }
 
@@ -158,21 +169,24 @@ impl Test {
     /// All that one wants to know after a change, in one picture and a few lines.
     fn look(&mut self, file: &str) {
         let mut tiles = self.moments(&[0.0, 500.0, 2000.0]);
+        let was = self.full();
         let (w, h) = self.play.draw.size;
         println!("scene: {} nodes on a stage of {:.0} by {:.0}, in a pane of {} by {} pixels", self.play.scene.nodes.len(), self.play.scene.size.0, self.play.scene.size.1, w, h);
         let mut said: Vec<(String, Vec<String>)> = vec![("".into(), self.hints())];
         self.command("time");
-        let was = (w as u32 / CELL.0, h as u32 / CELL.1 + 1);
         for p in &judge::PANES[1..4] {
             self.pane(*p);
             tiles.push((format!("{}x{} cells", p.0, p.1), self.picture()));
             said.push((format!("in {}x{} cells: ", p.0, p.1), self.hints()));
         }
-        self.pane(was);
+        self.pixels(was);
         let mut any = false;
-        for (k, (place, hints)) in said.iter().enumerate() {
-            // What was said of the first pane is not said again of the others.
-            for h in hints.iter().filter(|h| k == 0 || !said[0].1.contains(h)).take(8) { println!("hint: {place}{h}"); any = true }
+        // What was said of one pane is not said again of the others, where only its numbers differ.
+        let mut known = std::collections::HashSet::new();
+        for (place, hints) in &said {
+            let new: Vec<_> = hints.iter().filter(|h| known.insert(if h.matches(": ").count() > 1 { h.rsplit_once(": ").unwrap().0 } else { h.as_str() })).collect();
+            for h in new.iter().take(8) { println!("hint: {place}{h}"); any = true }
+            if new.len() > 8 { println!("hint: {place}{} more, which the command hints of e2d test tells", new.len() - 8) }
         }
         if !any { println!("hints: none") }
         // At rest nothing should be drawn. What moves by itself without being seen costs the same as what is seen.
