@@ -20,6 +20,9 @@ static struct {
     uint8_t *pic; // n by n pixels of the picture, RGBA
 } S;
 
+// "4" and such, what follows OUT.
+static const char *more = "";
+
 void start(int w, int h, double k, uint8_t *out); // k: scale of the scene
 void frame(double t, int effect);
 
@@ -31,6 +34,22 @@ static double cpu(void) {
     return (r.ru_utime.tv_sec + r.ru_stime.tv_sec) * 1e3 + (r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e3;
 }
 static int up(const void *a, const void *b) { return *(double *)a > *(double *)b ? 1 : -1; }
+
+// Two things that Cairo and Blend2D lack.
+__attribute__((unused)) static void swap(const uint8_t *a, uint8_t *b, int n) { // RGBA to their BGRA or back
+    const uint32_t *p = (void *)a; uint32_t *q = (void *)b;
+    for (int i = 0; i < n; i++) q[i] = (p[i] & 0xff00ff00) | (p[i] >> 16 & 255) | (p[i] & 255) << 16;
+}
+__attribute__((unused)) static void blur(uint8_t *d, int n, int step, int lines, int next, int r) { // a box, twice, along one direction
+    uint8_t row[4096];
+    for (int l = 0; l < lines; l++) for (int ch = 0; ch < 4; ch++) for (int twice = 0; twice < 2; twice++) {
+        uint8_t *p = d + l * next + ch;
+        int sum = 0;
+        for (int i = 0; i < n; i++) row[i] = p[i * step];
+        for (int i = 0; i < r; i++) sum += row[i];
+        for (int i = 0; i < n; i++) sum += (i + r < n ? row[i + r] : 0) - (i > r ? row[i - r - 1] : 0), p[i * step] = sum / (2 * r + 1);
+    }
+}
 
 static void load(const char *file) {
     NSDictionary *j = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(file)] options:0 error:nil];
@@ -62,6 +81,7 @@ static void load(const char *file) {
 #ifndef OWN_MAIN
 int main(int argc, char **argv) {
     @autoreleasepool {
+        if (argc > 5) more = argv[5];
         double k = atof(argv[1]);
         int effect = atoi(argv[2]), frames = atoi(argv[3]);
         load([[@(__FILE__) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"scene.json"].UTF8String);

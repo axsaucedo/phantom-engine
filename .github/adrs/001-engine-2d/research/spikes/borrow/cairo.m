@@ -11,10 +11,6 @@ static double K;
 
 static void rgb(cairo_t *c, unsigned v, double a) { cairo_set_source_rgba(c, (v >> 16) / 255., (v >> 8 & 255) / 255., (v & 255) / 255., a); }
 static void stop(cairo_pattern_t *p, double at, unsigned v) { cairo_pattern_add_color_stop_rgb(p, at, (v >> 16) / 255., (v >> 8 & 255) / 255., (v & 255) / 255.); }
-static void swap(const uint8_t *a, uint8_t *b, int n) { // RGBA to Cairo's BGRA or back
-    const uint32_t *p = (void *)a; uint32_t *q = (void *)b;
-    for (int i = 0; i < n; i++) q[i] = (p[i] & 0xff00ff00) | (p[i] >> 16 & 255) | (p[i] & 255) << 16;
-}
 static PangoLayout *lay(const char *s, double size, int bold) {
     PangoLayout *l = pango_cairo_create_layout(c);
     PangoFontDescription *f = pango_font_description_from_string(bold ? "Helvetica Neue Bold" : "Helvetica Neue");
@@ -42,16 +38,6 @@ static void card(cairo_t *c, Card a) {
 }
 static void links(cairo_t *c) {
     for (int i = 0; i < 14; i++) { double *l = S.links[i]; cairo_move_to(c, l[0], l[1]), cairo_curve_to(c, l[2], l[3], l[4], l[5], l[6], l[7]); }
-}
-static void blur(uint8_t *d, int n, int step, int lines, int next, int r) { // a box, twice, along one direction
-    uint8_t row[4096];
-    for (int l = 0; l < lines; l++) for (int ch = 0; ch < 4; ch++) for (int twice = 0; twice < 2; twice++) {
-        uint8_t *p = d + l * next + ch;
-        int sum = 0;
-        for (int i = 0; i < n; i++) row[i] = p[i * step];
-        for (int i = 0; i < r; i++) sum += row[i];
-        for (int i = 0; i < n; i++) sum += (i + r < n ? row[i + r] : 0) - (i > r ? row[i - r - 1] : 0), p[i * step] = sum / (2 * r + 1);
-    }
 }
 static void words(PangoLayout *l, double x, double foot) {
     cairo_move_to(c, x, foot - pango_layout_get_baseline(l) / (double)PANGO_SCALE);

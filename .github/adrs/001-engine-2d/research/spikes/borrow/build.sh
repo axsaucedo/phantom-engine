@@ -14,3 +14,8 @@ cp "$root/tmp/target/release/borrow" "$out/tiny"
 # Skia has a build of its own, with what was fetched for it.
 sh "$here/skia/build.sh"
 cp "$root/tmp/skia-target/release/skia" "$out/skia"
+# vello_cpu likewise, and Blend2D from its source.
+sh "$here/vello/build.sh"
+blend=tmp/downloads/blend2d
+[ -f "$root/tmp/blend2d/libblend2d.a" ] || { cmake -S $blend -B "$root/tmp/blend2d" -DCMAKE_BUILD_TYPE=Release -DBLEND2D_STATIC=ON && cmake --build "$root/tmp/blend2d" -j2; } >/dev/null
+clang $mac -DBL_STATIC -I $blend "$here/blend.m" "$root/tmp/blend2d/libblend2d.a" -lc++ -o "$out/blend"
