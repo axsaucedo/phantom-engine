@@ -1,0 +1,11 @@
+stage.background = { type: "radial", stops: ["#2a1245", "#0b0516"] };
+const rings = [];
+for (let i = 0; i < 5; i++) rings.push(stage.add(circle({ x: 420, y: 480, r: 70 + i * 50, stroke: { type: "linear", x2: 1, stops: ["#00b0ff", "#ff5e87"] }, strokeWidth: 10, dash: [120 + i * 40, 60], glow: 18 })));
+const wave = stage.add(polyline({ points: [], stroke: "#a870ff", strokeWidth: 5, glow: { size: 30, color: "#ff5e87" } }));
+stage.add(particles({ x: 1200, y: 760, rate: 900, life: [600, 1800], speed: [80, 420], direction: -90, spread: 50, gravity: 260, size: [3, 8], color: "#ff5e87", colorEnd: "#00b0ff" }));
+const ball = stage.add(circle({ id: "ball", x: 1200, y: 300, r: 60, fill: { type: "radial", cx: .35, cy: .3, r: .7, stops: ["#ffffff", "#ff5e87", "#5b1140"] }, glow: 40, draggable: true }));
+stage.add(text({ x: 700, y: 60, width: 520, text: "Any shape, wrapped text and light. Nothing here is a card.", fontSize: 40, fontWeight: 700 }));
+stage.add(path({ x: 1400, y: 560, d: "M0-60 L17-19 61-19 26 8 39 50 0 24-39 50-26 8-61-19-17-19Z", fill: "#ffb020", animate: { rotation: { from: 0, to: 360, duration: 4000, repeat: true, ease: "linear" } } }));
+ball.on("click", async () => { await ball.to({ scale: 1.6 }, 200); console.log("grown"); ball.to({ scale: 1 }, 600, "elastic"); });
+onFrame(t => { rings.forEach((r, i) => r.rotation = t * (30 + i * 17) * (i % 2 ? -1 : 1));
+  wave.points = Array.from({ length: 120 }, (_, i) => [60 + i * 12.5, 860 + 60 * Math.sin(i / 9 + t * 3) * Math.sin(i / 30)]); });

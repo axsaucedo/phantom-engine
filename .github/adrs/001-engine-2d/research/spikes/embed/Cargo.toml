@@ -1,0 +1,15 @@
+# On its own, since it links LuaJIT from Homebrew and the other spikes must not need that.
+[package]
+name = "embed"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[workspace]
+[dependencies]
+serde_json = "1"
+[features]
+js = []
+lua = []
+[[bin]]
+name = "embed"
+path = "main.rs"

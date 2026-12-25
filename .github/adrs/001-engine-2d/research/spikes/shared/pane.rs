@@ -141,9 +141,27 @@ impl Pane {
 
     /// The command that sends one picture of RGBA pixels, w wide, over c by r cells.
     pub fn picture(&mut self, id: u32, rgba: &[u8], w: u32, h: u32, c: u32, r: u32) -> String {
-        // Names in turn for each picture, so that a terminal that is behind never reads a file that is being written.
-        let path = self.folder.join(format!("{id}-{}.rgba", self.count % 8));
+        let path = self.path(id);
         self.fill(&path, rgba);
+        self.place(id, w, h, c, r)
+    }
+
+    /// Names in turn for each picture, so that a terminal that is behind never reads a file that is being written.
+    fn path(&self, id: u32) -> PathBuf {
+        self.folder.join(format!("{id}-{}.rgba", self.count % 8))
+    }
+
+    /// The file of the next picture itself, as memory that starts at a page, for who writes it in place. place() then gives the command.
+    pub fn room(&mut self, id: u32, long: usize) -> &mut [u8] {
+        let path = self.path(id);
+        self.map(&path, long);
+        // SAFETY: the map is that long, and it cannot go away while self is lent out.
+        unsafe { std::slice::from_raw_parts_mut(self.maps[&path].0, long) }
+    }
+
+    /// The command that sends what is in the file of the next picture.
+    pub fn place(&self, id: u32, w: u32, h: u32, c: u32, r: u32) -> String {
+        let path = self.path(id);
         format!("\x1b_Ga=T,U=1,q=2,i={id},f=32,t=f,s={w},v={h},c={c},r={r};{}\x1b\\", base64(path.to_str().unwrap().as_bytes()))
     }
 
@@ -166,19 +184,23 @@ impl Pane {
         if std::env::var_os("PLAIN_FILES").is_some() {
             return std::fs::write(path, bytes).expect("the picture's file");
         }
-        if self.maps.get(path).is_none_or(|m| m.1 != bytes.len()) {
+        self.map(path, bytes.len());
+        // SAFETY: the map is as long as the bytes, and nothing else in this program has it.
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.maps[path].0, bytes.len()) };
+    }
+
+    fn map(&mut self, path: &PathBuf, long: usize) {
+        if self.maps.get(path).is_none_or(|m| m.1 != long) {
             self.unmap(path);
             // A new file and not the old one made longer: the terminal may still read that.
             let _ = std::fs::remove_file(path);
             let f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path).expect("the picture's file");
-            f.set_len(bytes.len() as u64).expect("room for the picture");
+            f.set_len(long as u64).expect("room for the picture");
             // SAFETY: a new map of a file of just this length, that stays until unmap().
-            let at = unsafe { libc::mmap(std::ptr::null_mut(), bytes.len(), libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, f.as_raw_fd(), 0) };
+            let at = unsafe { libc::mmap(std::ptr::null_mut(), long, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, f.as_raw_fd(), 0) };
             assert!(at != libc::MAP_FAILED, "the picture's file cannot be mapped");
-            self.maps.insert(path.clone(), (at.cast(), bytes.len()));
+            self.maps.insert(path.clone(), (at.cast(), long));
         }
-        // SAFETY: the map is as long as the bytes, and nothing else in this program has it.
-        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.maps[path].0, bytes.len()) };
     }
 
     fn unmap(&mut self, path: &PathBuf) {

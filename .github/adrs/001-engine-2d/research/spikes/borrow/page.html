@@ -1,0 +1,92 @@
+<!doctype html><style>*{margin:0}canvas{display:block}</style><script type=module>
+// The scene on a 2D canvas, and the effect in WebGL. Text of all scripts comes with the browser.
+const ask = new URLSearchParams(location.search), k = +ask.get("k"), effect = +ask.get("effect"), snap = +ask.get("snap")
+const send = d => fetch("ours://here/frame", {method: "POST", body: d})
+onerror = (m, f, l) => send("error: " + m + " line " + l)
+onunhandledrejection = e => send("error: " + e.reason)
+const s = await (await fetch("scene.json")).json(), W = s.w * k | 0, H = s.h * k | 0
+const canvas = (w, h) => Object.assign(document.createElement("canvas"), {width: w, height: h})
+const big = canvas(W, H), c = big.getContext("2d", {willReadFrequently: !!+ask.get("cpu")}), small = canvas(W >> 2, H >> 2), g = small.getContext("2d")
+document.documentElement.append(big)
+const q = s.picture, pic = canvas(q.size, q.size), data = new ImageData(q.size, q.size), m = q.size / 2
+for (let y = 0, o = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) {
+  const d = Math.hypot(x - m, y - m)
+  data.data.set([128 + 127 * Math.sin(d / 6), ((x >> 4) + (y >> 4)) % 2 ? 60 : 20, 255 - d / 2, 255], o), o += 4
+}
+pic.getContext("2d").putImageData(data, 0, 0)
+const path = new Path2D, links = new Path2D, cards = s.cards.map(a => { const p = new Path2D; p.roundRect(a.x, a.y, a.w, a.h, a.r); return p })
+s.path.points.forEach(p => path.lineTo(...p)), path.closePath()
+s.links.forEach(l => { links.moveTo(l[0], l[1]), links.bezierCurveTo(...l.slice(2)) })
+// WebKit's canvas has no filter, so the blur is a picture made small and large again.
+const tiny = canvas(W >> 4, H >> 4), y = tiny.getContext("2d")
+const soft = () => { y.clearRect(0, 0, tiny.width, tiny.height), y.imageSmoothingQuality = "high", y.drawImage(small, 0, 0, tiny.width, tiny.height) }
+function draw(t) {
+  const turn = c => { // a canvas gradient cannot repeat, so it is long
+    const d = -(t * 45 % 450), n = c.createLinearGradient(d, d, d + 4500, d + 4500)
+    for (let i = 0; i <= 30; i++) n.addColorStop(i / 30, ["#00b0ff", "#ff5e87", "#a870ff"][i % 3])
+    return n
+  }
+  c.setTransform(k, 0, 0, k, 0, 0), c.fillStyle = s.ground, c.fillRect(0, 0, s.w, s.h)
+  g.setTransform(k / 4, 0, 0, k / 4, 0, 0), g.clearRect(0, 0, s.w, s.h), g.strokeStyle = turn(g), g.lineWidth = 12
+  g.stroke(links), cards.forEach(p => g.stroke(p))
+  c.globalCompositeOperation = "lighter", soft(), c.drawImage(tiny, 0, 0, s.w, s.h), c.globalCompositeOperation = "source-over"
+  const neon = turn(c)
+  c.strokeStyle = neon, c.lineWidth = 4, c.stroke(links)
+  s.dots.forEach((d, i) => { c.globalAlpha = d.alpha, c.fillStyle = d.fill, c.beginPath(), c.arc(d.x + 6 * Math.sin(t * 2 + i), d.y, d.r, 0, 7), c.fill() })
+  c.globalAlpha = s.path.alpha, c.fillStyle = s.path.fill, c.fill(path), c.globalAlpha = 1
+  c.strokeStyle = s.path.stroke, c.lineWidth = s.path.width, c.setLineDash(s.path.dash), c.stroke(path), c.setLineDash([])
+  c.save(), c.translate(q.x, q.y), c.rotate(q.turn), c.scale(q.scale, q.scale), c.drawImage(pic, -m, -m), c.restore()
+  s.cards.forEach((a, i) => {
+    const f = c.createLinearGradient(0, a.y, 0, a.y + a.h)
+    f.addColorStop(0, a.top), f.addColorStop(1, a.bottom)
+    c.fillStyle = f, c.fill(cards[i]), c.strokeStyle = neon, c.lineWidth = 3, c.stroke(cards[i])
+    c.fillStyle = "#f1eaff", c.font = "bold 32px Helvetica Neue", c.fillText(a.title, a.x + 30, a.y + 70)
+    c.fillStyle = "#9d8fbd", c.font = "20px Helvetica Neue", c.fillText(a.body, a.x + 30, a.y + 120)
+  })
+  c.fillStyle = s.line.fill, c.font = s.line.size + "px Helvetica Neue", c.fillText(s.line.text, s.line.x, s.line.y)
+}
+let bend
+if (effect) {
+  const gl = canvas(W, H).getContext("webgl2", {preserveDrawingBuffer: true}), px = new Uint8Array(W * H * 4)
+  const make = f => {
+    const p = gl.createProgram()
+    for (const [kind, text] of [[gl.VERTEX_SHADER, "out vec2 u;void main(){u=vec2(gl_VertexID%2,gl_VertexID/2)*2.;gl_Position=vec4(u*2.-1.,0,1);}"], [gl.FRAGMENT_SHADER, "in vec2 u;out vec4 o;uniform sampler2D a,b;uniform vec2 d;uniform float t;" + f]]) {
+      const x = gl.createShader(kind)
+      gl.shaderSource(x, "#version 300 es\nprecision highp float;" + text), gl.compileShader(x), gl.attachShader(p, x)
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x)
+    }
+    gl.linkProgram(p)
+    return p
+  }
+  const tex = (w, h) => {
+    const t = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, t), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    for (const [n, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, n, v)
+    const f = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0)
+    return {t, f, w, h}
+  }
+  const from = tex(W, H), bent = tex(W, H), one = tex(W >> 2, H >> 2), two = tex(W >> 2, H >> 2), last = tex(W, H)
+  const ripple = make("void main(){vec2 z=vec2(textureSize(a,0)),p=(u-.5)*z/d.x;float r=length(p);o=texture(a,u+p/max(r,1.)*14.*sin(r/22.-t*6.)*exp(-r/500.)*d.x/z);}")
+  const blur = make("void main(){o=vec4(0);float n=0.;for(int i=-8;i<=8;i++){float w=exp(-float(i*i)/24.);o+=texture(a,u+d*float(i))*w;n+=w;}o/=n;}")
+  const add = make("void main(){o=vec4((texture(a,u)+texture(b,u)*.6).rgb,1);}")
+  const pass = (p, to, a, x, y, t = 0, b) => {
+    gl.useProgram(p), gl.bindFramebuffer(gl.FRAMEBUFFER, to.f), gl.viewport(0, 0, to.w, to.h)
+    gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, b?.t ?? null), gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, a.t)
+    gl.uniform1i(gl.getUniformLocation(p, "b"), 1), gl.uniform2f(gl.getUniformLocation(p, "d"), x, y), gl.uniform1f(gl.getUniformLocation(p, "t"), t)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+  bend = (t, d) => { // giving WebGL the canvas itself instead of its pixels took 0.4 to 4 seconds a frame
+    gl.bindTexture(gl.TEXTURE_2D, from.t), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d)
+    pass(ripple, bent, from, k, 0, t), pass(blur, one, bent, 1 / one.w, 0), pass(blur, two, one, 0, 1 / one.h), pass(add, last, bent, 0, 0, 0, two)
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    return px
+  }
+}
+if (snap) { let i = 0; draw(0); setInterval(() => draw(i++ / 60), 1) }
+else for (let i = 0;; i++) {
+  draw(i / 60)
+  const d = c.getImageData(0, 0, W, H).data
+  await send(effect ? bend(i / 60, d) : d)
+}
+</script>

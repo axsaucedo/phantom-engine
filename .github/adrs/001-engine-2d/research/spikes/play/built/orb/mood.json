@@ -1,0 +1,7 @@
+{
+ "name": "conductor",
+ "state": "working",
+ "load": 0.6,
+ "says": "Reads the report of the last phase",
+ "waiting": 2
+}
