@@ -158,7 +158,16 @@ impl Play {
         out
     }
 
+    /// Into the picture of the scene, on the card if it can. For the tests and for mistakes.
     fn draw(&mut self, now: f32) {
+        if self.scene.wrong.is_empty() {
+            let mut out = vec![0; self.scene.map.data().len()];
+            match self.scene.on_card(now, &mut out) {
+                Ok(true) => return self.scene.map.data_mut().copy_from_slice(&out),
+                Ok(false) => {}
+                Err(e) => self.scene.wrong = e,
+            }
+        }
         if let Err(e) = self.scene.draw(now) { self.scene.wrong = e }
         if !self.scene.wrong.is_empty() { self.scene.oops() }
     }
@@ -183,8 +192,9 @@ fn main() {
             let now = start.elapsed().as_secs_f32();
             let new = play.next(now);
             if new || fresh || play.scene.moves(now) || play.held.is_some() {
-                play.draw(now);
-                let mut out = p.picture(1, play.scene.map.data(), w, h, cols, rows);
+                // On the card the picture lands in the file that ph reads. What the card cannot do the processor draws.
+                let on_card = match play.scene.on_card(now, p.room(1, (w * h * 4) as usize)) { Ok(b) => b, Err(e) => { play.scene.wrong = e; false } };
+                let mut out = if on_card { p.place(1, w, h, cols, rows) } else { play.draw(now); p.picture(1, play.scene.map.data(), w, h, cols, rows) };
                 if fresh { out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows)) }
                 fresh = false;
                 spent += (began.elapsed().as_secs_f32() * 1000.0 - spent) * 0.1;
@@ -249,6 +259,8 @@ fn test(args: &[String]) {
                 println!("{}{} {} at {:.1},{:.1} {}", "  ".repeat(deep), n.kind(), n.id, s.0, s.1, more.join(" "));
             },
             ["shot", file] => { play.draw(now); match play.scene.map.save_png(file) { Ok(_) => println!("shot: {file}"), Err(e) => { println!("wrong: {e}"); bad = true } } }
+            // The processor draws all from now on, or no longer.
+            ["plain"] => play.scene.plain ^= true,
             ["time"] => {
                 // Sixty frames, with what the application does in them.
                 let (mut whole, mut own) = (0f32, 0f32);

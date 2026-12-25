@@ -1,5 +1,5 @@
 //! A scene is a tree of nodes as JSON. This checks it, knows where each node is at a time, draws it and says what is under the pointer.
-use crate::gpu::{Gpu, Pass};
+use crate::gpu::{Gpu, Laid, Pass, Step};
 use crate::ink::{Font, blur};
 use crate::shape;
 use serde_json::{Map, Value};
@@ -65,6 +65,17 @@ pub struct Scene {
     back: Vec<u8>,
     pub mouse: (f32, f32),
     pub wrong: String,
+    /// What is on the card for a node: the text it was drawn from, its light and itself with their places, and its numbers there.
+    kept: HashMap<String, Kept>,
+    count: u64,
+    /// Drawn by the processor alone, to compare.
+    pub plain: bool,
+}
+
+struct Kept {
+    from: String,
+    /// The number on the card, and the box in the places of the node.
+    layers: Vec<(u64, [f32; 4])>,
 }
 
 fn near<'a>(word: &str, all: &'a str) -> &'a str {
@@ -96,12 +107,13 @@ const MOVES: &str = "x y rotation scale alpha width height radius r rx ry stroke
 
 impl Scene {
     pub fn new(w: u32, h: u32) -> Scene {
-        Scene { nodes: vec![], size: (1600.0, 1000.0), fps: 0.0, background: "#0d0718".into(), glides: HashMap::new(), fonts: HashMap::new(), images: HashMap::new(), gpu: None, map: Pixmap::new(w.max(16), h.max(16)).unwrap(), back: vec![], mouse: (0.0, 0.0), wrong: String::new() }
+        Scene { nodes: vec![], size: (1600.0, 1000.0), fps: 0.0, background: "#0d0718".into(), glides: HashMap::new(), fonts: HashMap::new(), images: HashMap::new(), gpu: None, map: Pixmap::new(w.max(16), h.max(16)).unwrap(), back: vec![], mouse: (0.0, 0.0), wrong: String::new(), kept: HashMap::new(), count: 0, plain: false }
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
         self.map = Pixmap::new(w.max(16), h.max(16)).unwrap();
         self.gpu = None;
+        self.kept.clear();
     }
 
     /// Takes a new scene. One with a mistake is not taken, and what is wrong is said.
@@ -470,18 +482,23 @@ impl Scene {
         std::iter::successors(self.nodes[i].up, |i| self.nodes[*i].up).find_map(|u| clips.get(&u)).and_then(Option::as_ref)
     }
 
-    /// A shader sees all that is under it and lies in its place in the order, so what comes after it is drawn over it.
-    fn shader(&mut self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<(), String> {
+    /// The whole text of a node's shader, its place in pixels, its time, and its values.
+    fn effect(&self, i: usize, t: Transform, alpha: f32, now: f32) -> (String, (f32, f32, f32, f32), f32, Vec<(String, f32)>) {
         let n = &self.nodes[i];
         let (w, h) = (self.num(n, "width", self.size.0, now), self.num(n, "height", self.size.1, now));
         let rect = (t.tx, t.ty, w * t.sx, h * t.sy);
         let mut values: Vec<(String, f32)> = n.v.get("values").and_then(Value::as_object).into_iter().flatten().map(|(k, v)| (k.clone(), v.as_f64().unwrap_or(0.0) as f32)).collect();
-        let code = whole(n.str("code"));
         let full = self.map.height() as f32;
         values.extend(PLACE.split(' ').map(String::from).zip([rect.0, full - rect.1 - rect.3, rect.2, rect.3, alpha]));
+        (whole(n.str("code")), rect, now - n.since, values)
+    }
+
+    /// A shader sees all that is under it and lies in its place in the order, so what comes after it is drawn over it.
+    fn shader(&mut self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<(), String> {
+        let (code, rect, time, values) = self.effect(i, t, alpha, now);
         let (pw, ph) = (self.map.width(), self.map.height());
-        let pass = Pass { code: &code, rect, time: now - n.since, mouse: self.mouse, values: &values };
         self.back.resize((pw * ph * 4) as usize, 0);
+        let pass = Pass { code: &code, rect, time, mouse: self.mouse, values: &values };
         if let Ok(g) = self.gpu.get_or_insert_with(|| Gpu::new(pw, ph)) {
             g.run(self.map.data(), &[pass], &mut self.back)?;
             self.map.data_mut().copy_from_slice(&self.back);
@@ -489,8 +506,8 @@ impl Scene {
         Ok(())
     }
 
-    /// Each one is a function of its number and the time, so nothing is kept from frame to frame.
-    fn particles(&mut self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<(), String> {
+    /// Each one is a function of its number and the time, so nothing is kept from frame to frame: x, y, how large, and its light.
+    fn sparks(&self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<Vec<(f32, f32, f32, [f32; 3])>, String> {
         let n = &self.nodes[i];
         let span = |k: &str, a: f32, b: f32| match n.v.get(k) { Some(Value::Array(v)) => (v.first().and_then(Value::as_f64).unwrap_or(a as f64) as f32, v.get(1).and_then(Value::as_f64).unwrap_or(b as f64) as f32), Some(v) => { let v = v.as_f64().unwrap_or(0.0) as f32; (v, v) } None => (a, b) };
         let (life, speed, size, end) = ({ let l = span("life", 1000.0, 2000.0); (l.0 / 1000.0, l.1 / 1000.0) }, span("speed", 40.0, 120.0), span("size", 2.0, 5.0), span("sizeEnd", 0.0, 0.0));
@@ -502,27 +519,33 @@ impl Scene {
         let age = now - n.since;
         let (first, last) = (((age - life.1) * rate).max(0.0) as u32, (age * rate) as u32);
         let k = (t.sx * t.sx + t.ky * t.ky).sqrt();
-        let (w, h) = (self.map.width() as i32, self.map.height() as i32);
-        let data = self.map.data_mut();
-        for p in first..last {
+        Ok((first..last).filter_map(|p| {
             let r = |s: u32| { let v = (p ^ s.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b); let v = (v ^ v >> 13).wrapping_mul(0xc2b2_ae35); (v ^ v >> 16) as f32 / u32::MAX as f32 };
             let mix = |s: (f32, f32), x: u32| s.0 + (s.1 - s.0) * r(x);
             let (old, whole) = (age - p as f32 / rate, mix(life, 1).max(0.01));
             let part = old / whole;
-            if !(0.0..1.0).contains(&part) { continue }
+            if !(0.0..1.0).contains(&part) { return None }
             let (to, fast) = (dir + (r(2) - 0.5) * spread, mix(speed, 3));
             let mut at = Point::from_xy(r(4) * bw + to.cos() * fast * old, r(5) * bh + to.sin() * fast * old + 0.5 * fall * old * old);
             t.map_point(&mut at);
             let s = ((mix(size, 6) * (1.0 - part) + mix(end, 7) * part) * k).max(0.3);
-            let solid = (a[3] + (b[3] - a[3]) * part) * alpha * (1.0 - part * part) * (part * 12.0).min(1.0) * 256.0;
-            let col = [0, 1, 2].map(|c| (a[c] + (b[c] - a[c]) * part) * solid);
+            let solid = (a[3] + (b[3] - a[3]) * part) * alpha * (1.0 - part * part) * (part * 12.0).min(1.0);
+            Some((at.x, at.y, s, [0, 1, 2].map(|c| (a[c] + (b[c] - a[c]) * part) * solid)))
+        }).collect())
+    }
+
+    fn particles(&mut self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<(), String> {
+        let all = self.sparks(i, t, alpha, now)?;
+        let (w, h) = (self.map.width() as i32, self.map.height() as i32);
+        let data = self.map.data_mut();
+        for (px, py, s, col) in all {
             let reach = s.ceil() as i32 + 1;
             // Light on light, which is what sparks are: added to what is there.
-            for y in (at.y as i32 - reach).max(0)..(at.y as i32 + reach + 1).min(h) {
-                for x in (at.x as i32 - reach).max(0)..(at.x as i32 + reach + 1).min(w) {
-                    let d = ((x as f32 + 0.5 - at.x).powi(2) + (y as f32 + 0.5 - at.y).powi(2)) / (s * s);
+            for y in (py as i32 - reach).max(0)..(py as i32 + reach + 1).min(h) {
+                for x in (px as i32 - reach).max(0)..(px as i32 + reach + 1).min(w) {
+                    let d = ((x as f32 + 0.5 - px).powi(2) + (y as f32 + 0.5 - py).powi(2)) / (s * s);
                     if d < 1.0 {
-                        let f = (1.0 - d) * (1.0 - d);
+                        let f = (1.0 - d) * (1.0 - d) * 256.0;
                         let q = &mut data[((y * w + x) * 4) as usize..][..3];
                         q.iter_mut().zip(col).for_each(|(q, c)| *q = q.saturating_add((c * f) as u8));
                     }
@@ -530,6 +553,173 @@ impl Scene {
             }
         }
         Ok(())
+    }
+
+    /// The whole scene on the graphics card, into out. A shape is drawn by the processor once, with its light, and after that the card only
+    /// lays it down. False if there is something that this way cannot do, such as clipping and most ways of blending.
+    pub fn on_card(&mut self, now: f32, out: &mut [u8]) -> Result<bool, String> {
+        if self.plain || !self.wrong.is_empty() || self.nodes.iter().any(|n| n.is("clip") || !matches!(n.str("blend"), "" | "normal" | "add" | "lighter")) {
+            return Ok(false);
+        }
+        let (w, h) = (self.map.width(), self.map.height());
+        if self.gpu.get_or_insert_with(|| Gpu::new(w, h)).is_err() {
+            return Ok(false);
+        }
+        let all = self.all(now);
+        // What each step is, before the borrow of the card: a sprite, or the number of a node with an effect.
+        enum Do { Lay(u64, Vec<Laid>), Effect(usize) }
+        let mut todo = vec![];
+        let ground = self.background.to_string();
+        if self.kept.get("").is_none_or(|k| k.from != ground) {
+            let full = Rect::from_xywh(0.0, 0.0, w as f32, h as f32).unwrap();
+            // A ground is soft, so a small one that the card makes large would do, but for the steps between so few shades.
+            let mut m = Pixmap::new(w, h).unwrap();
+            m.fill(Color::BLACK);
+            m.fill_rect(full, &shape::paint(&self.background, full, 1.0, BlendMode::SourceOver)?, Transform::identity(), None);
+            self.keep("", ground, vec![(m, [0.0, 0.0, w as f32, h as f32])])?;
+        }
+        if self.kept.get("*").is_none() {
+            let mut m = Pixmap::new(64, 64).unwrap();
+            for (i, p) in m.data_mut().chunks_exact_mut(4).enumerate() {
+                let d = (((i % 64) as f32 - 31.5).powi(2) + ((i / 64) as f32 - 31.5).powi(2)) / 1024.0;
+                p.fill(((1.0 - d).max(0.0).powi(2) * 255.0) as u8);
+            }
+            self.keep("*", String::new(), vec![(m, [0.0; 4])])?;
+        }
+        todo.push(Do::Lay(self.kept[""].layers[0].0, vec![Laid { sides: [w as f32, 0.0, 0.0, h as f32], corner: [0.0; 4], tint: [1.0; 4] }]));
+        for i in 0..self.nodes.len() {
+            let (t, alpha, seen) = all[i];
+            if !seen || alpha <= 0.0 { continue }
+            let kind = self.nodes[i].kind();
+            match kind {
+                "group" => {}
+                "shader" => todo.push(Do::Effect(i)),
+                "particles" => {
+                    let id = self.kept["*"].layers[0].0;
+                    todo.push(Do::Lay(id, self.sparks(i, t, alpha, now)?.into_iter().map(|(x, y, s, c)| Laid { sides: [2.0 * s, 0.0, 0.0, 2.0 * s], corner: [x - s, y - s, 0.0, 0.0], tint: [c[0], c[1], c[2], 0.0] }).collect()));
+                }
+                _ => {
+                    let zoom = (t.sx * t.sx + t.ky * t.ky).sqrt();
+                    let n = &self.nodes[i];
+                    // Where it is, how it is turned and how solid it is are for the card. All else makes another picture. It may grow by a tenth
+                    // before it is drawn anew.
+                    let mut from = format!("{kind}{:.0}", (zoom.max(1e-3).ln() / 0.0953).ceil());
+                    for (k, v) in &n.v {
+                        if !["x", "y", "rotation", "alpha", "scale", "pivot", "animate", "transition", "interactive", "draggable", "cursor", "visible", "blend"].contains(&k.as_str()) { from += &format!(" {k}={v}") }
+                    }
+                    for k in ["width", "height", "radius", "r", "rx", "ry", "strokeWidth", "dashOffset", "fontSize", "x1", "y1", "x2", "y2"] {
+                        if n.v.get("animate").is_some_and(|a| a.get(k).is_some()) || self.glides.contains_key(&(n.id.clone(), k.to_string())) { from += &format!(" {k}:{}", self.num(n, k, 0.0, now)) }
+                    }
+                    let id = n.id.clone();
+                    if self.kept.get(&id).is_none_or(|k| k.from != from) {
+                        let made = self.shape(i, now, 1.1f32.powf((zoom.max(1e-3).ln() / 0.0953).ceil()))?;
+                        self.keep(&id, from, made)?;
+                    }
+                    let add = matches!(self.nodes[i].str("blend"), "add" | "lighter");
+                    for (id, b) in &self.kept[&id].layers {
+                        let (mut p, mut q, mut r) = (Point::from_xy(b[0], b[1]), Point::from_xy(b[0] + b[2], b[1]), Point::from_xy(b[0], b[1] + b[3]));
+                        t.map_point(&mut p);
+                        t.map_point(&mut q);
+                        t.map_point(&mut r);
+                        todo.push(Do::Lay(*id, vec![Laid { sides: [q.x - p.x, q.y - p.y, r.x - p.x, r.y - p.y], corner: [p.x, p.y, 0.0, 0.0], tint: [alpha, alpha, alpha, if add { 0.0 } else { alpha }] }]));
+                    }
+                }
+            }
+        }
+        // What is gone from the scene goes from the card.
+        let there: std::collections::HashSet<&str> = self.nodes.iter().map(|n| n.id.as_str()).chain(["", "*"]).collect();
+        self.kept.retain(|k, _| there.contains(k.as_str()));
+        let ids: std::collections::HashSet<u64> = self.kept.values().flat_map(|k| k.layers.iter().map(|l| l.0)).collect();
+        type Values = Vec<(String, f32)>;
+        let effects: Vec<Option<(String, (f32, f32, f32, f32), f32, Values)>> = todo.iter().map(|d| if let Do::Effect(i) = d { Some(self.effect(*i, all[*i].0, all[*i].1, now)) } else { None }).collect();
+        let steps: Vec<Step> = todo.into_iter().zip(&effects).map(|(d, e)| match (d, e) {
+            (Do::Lay(id, l), _) => Step::Sprite(id, l),
+            (_, Some((code, rect, time, values))) => Step::Effect(Pass { code, rect: *rect, time: *time, mouse: self.mouse, values }),
+            _ => unreachable!(),
+        }).collect();
+        if let Some(Ok(g)) = &mut self.gpu {
+            g.keep(|id| ids.contains(&id));
+            g.scene(&steps, out)?;
+        }
+        Ok(true)
+    }
+
+    fn keep(&mut self, id: &str, from: String, made: Vec<(Pixmap, [f32; 4])>) -> Result<(), String> {
+        let mut layers = vec![];
+        for (m, b) in made {
+            self.count += 1;
+            if let Some(Ok(g)) = &mut self.gpu { g.sprite(self.count, (m.width() as usize, m.height() as usize), m.data())? }
+            layers.push((self.count, b));
+        }
+        self.kept.insert(id.into(), Kept { from, layers });
+        Ok(())
+    }
+
+    /// A shape by itself, k pixels for one of its own: its light, four times smaller, and then its body.
+    fn shape(&mut self, i: usize, now: f32, k: f32) -> Result<Vec<(Pixmap, [f32; 4])>, String> {
+        if self.nodes[i].kind() == "image" {
+            let n = &self.nodes[i];
+            let Some(Ok(img)) = self.images.get(n.str("src")) else { return Ok(vec![]) };
+            let (w, h) = (self.num(n, "width", img.width() as f32, now), self.num(n, "height", img.height() as f32, now));
+            return Ok(vec![(img.clone(), [0.0, 0.0, w, h])]);
+        }
+        let Some(path) = self.outline(i, now) else { return Ok(vec![]) };
+        let n = &self.nodes[i];
+        let look = self.look(n, now, &path)?;
+        let b = path.bounds();
+        // No larger than twice the window, whatever it is.
+        let most = 2.0 * self.map.width().max(self.map.height()) as f32;
+        let mut out = vec![];
+        let mut layer = |k: f32, more: f32, draw: &mut dyn FnMut(&mut Pixmap, Transform)| {
+            let k = k.min(most / (b.width().max(b.height()) + 2.0 * more).max(1.0));
+            let more = more + 2.0 / k;
+            let (x, y, w, h) = (b.left() - more, b.top() - more, b.width() + 2.0 * more, b.height() + 2.0 * more);
+            let (pw, ph) = ((w * k).ceil().max(1.0), (h * k).ceil().max(1.0));
+            if let Some(mut m) = Pixmap::new(pw as u32, ph as u32) {
+                draw(&mut m, Transform::from_row(k, 0.0, 0.0, k, -x * k, -y * k));
+                out.push((m, [x, y, pw / k, ph / k]));
+            }
+        };
+        let wide = if look.stroke.is_some() { look.line.width / 2.0 } else { 0.0 };
+        if let Some((paint, size, power)) = &look.glow {
+            let size = size.min(400.0 / k);
+            layer(k / 4.0, size * 1.5 + wide, &mut |m, t| {
+                match look.stroke.is_some() {
+                    true => m.stroke_path(&path, paint, &Stroke { width: look.line.width + 2.0 / k, ..look.line.clone() }, t, None),
+                    false => m.fill_path(&path, paint, FillRule::Winding, t, None),
+                }
+                let mut v: Vec<[f32; 4]> = m.pixels().iter().map(|p| [p.red() as f32, p.green() as f32, p.blue() as f32, 0.0]).collect();
+                blur(&mut v, m.width() as usize, (size * k / 8.0).round().max(1.0) as usize);
+                // No cover of its own, so the card adds it as light.
+                m.data_mut().chunks_exact_mut(4).zip(&v).for_each(|(p, v)| { for c in 0..3 { p[c] = (v[c] * power * 1.6).min(255.0) as u8 } p[3] = 0 });
+            });
+        }
+        layer(k, wide, &mut |m, t| {
+            if let Some(p) = &look.fill { m.fill_path(&path, p, FillRule::Winding, t, None) }
+            if let Some(p) = &look.stroke { m.stroke_path(&path, p, &look.line, t, None) }
+        });
+        Ok(out)
+    }
+
+    /// The paints of a shape at full strength, and its light: paint, reach and strength.
+    fn look(&self, n: &Node, now: f32, path: &Path) -> Result<Look, String> {
+        let b = path.bounds();
+        let line = Stroke { width: self.num(n, "strokeWidth", 2.0, now).max(0.0), line_cap: if n.str("lineCap") == "butt" { LineCap::Butt } else { LineCap::Round }, line_join: LineJoin::Round, dash: n.v.get("dash").and_then(Value::as_array).and_then(|d| StrokeDash::new(d.iter().map(|v| v.as_f64().unwrap_or(0.0) as f32).collect(), self.num(n, "dashOffset", 0.0, now))), ..Default::default() };
+        let white = Value::from("#f1eaff");
+        // What nobody gave a paint is seen, and a line has no inside.
+        let open = matches!(n.kind(), "line" | "polyline");
+        let (own, edge) = (n.v.get("fill"), n.v.get("stroke"));
+        let fill = if open { None } else { own.or(if edge.is_none() { Some(&white) } else { None }) };
+        let stroke = edge.or(if open { Some(own.unwrap_or(&white)) } else { None });
+        let paint = |v: &Value| shape::paint(v, b, 1.0, BlendMode::SourceOver);
+        let glow = match n.v.get("glow") {
+            Some(g) => {
+                let f = |k: &str, or: f32| g.get(k).and_then(Value::as_f64).map_or(or, |v| v as f32);
+                Some((paint(g.get("color").unwrap_or(stroke.or(fill).unwrap_or(&white)))?, g.as_f64().map_or(f("size", 20.0), |v| v as f32).max(1.0), f("strength", 1.0)))
+            }
+            None => None,
+        };
+        Ok(Look { fill: fill.map(paint).transpose()?, stroke: stroke.map(paint).transpose()?, line, glow })
     }
 
     /// What is wrong, over the last good scene.
@@ -552,6 +742,13 @@ impl Scene {
         self.map.stroke_path(&edge, &p(crate::ink::RED, 1.0), &crate::ink::round(2.0), Transform::identity(), None);
         paths.iter().for_each(|t| self.map.fill_path(t, &p(crate::ink::INK, 1.0), FillRule::Winding, Transform::identity(), None));
     }
+}
+
+struct Look {
+    fill: Option<Paint<'static>>,
+    stroke: Option<Paint<'static>>,
+    line: Stroke,
+    glow: Option<(Paint<'static>, f32, f32)>,
 }
 
 /// Where a node with a shader is, which its author does not hear of.

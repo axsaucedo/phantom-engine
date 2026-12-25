@@ -43,6 +43,9 @@ pub struct Gpu {
     plans: HashMap<String, (Plan, bool)>,
     shapes: Option<[Plan; 2]>,
     list: Option<Buffer>,
+    /// Pictures of single shapes, by a number that their owner keeps, and what lays them down.
+    sprites: HashMap<u64, Texture>,
+    layer: Option<Plan>,
     /// Milliseconds of the last run: laying the picture ready, the card at work, waiting for it in all, and copying back.
     pub ms: [f32; 4],
 }
@@ -257,6 +260,8 @@ impl Gpu {
             plans: HashMap::new(),
             shapes: None,
             list: None,
+            sprites: HashMap::new(),
+            layer: None,
             ms: [0.0; 4],
             device,
         })
@@ -515,6 +520,125 @@ impl Gpu {
         }
         // SAFETY: memory is given out in whole pages, so the rest of the last page is there too, and the card touches only the picture.
         unsafe { self.device.newBufferWithBytesNoCopy_length_options_deallocator(NonNull::new(at as *mut _)?, long.next_multiple_of(page), MTLResourceOptions::StorageModeShared, None) }
+    }
+}
+
+/// A sprite laid down: its two sides and its corner in pixels, and the light it is taken times. A tint without its last number adds light.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Laid {
+    pub sides: [f32; 4],
+    pub corner: [f32; 4],
+    pub tint: [f32; 4],
+}
+
+/// A frame of a general scene, from back to front.
+pub enum Step<'a> {
+    Sprite(u64, Vec<Laid>),
+    Effect(Pass<'a>),
+}
+
+const LAYER: &str = "struct Laid { float4 sides; float4 corner; float4 tint; };
+struct Spot { float4 at [[position]]; float2 uv; float4 tint; };
+vertex Spot lay(uint i [[vertex_id]], uint n [[instance_id]], constant float2 &size [[buffer(0)]], constant Laid *all [[buffer(1)]]) {
+    constant Laid &l = all[n]; float2 uv = float2(i & 1, i >> 1), p = l.sides.xy * uv.x + l.sides.zw * uv.y + l.corner.xy;
+    return { float4(p.x / size.x * 2 - 1, 1 - p.y / size.y * 2, 0, 1), uv, l.tint }; }
+fragment float4 show(Spot s [[stage_in]], texture2d<float> t [[texture(0)]]) { constexpr sampler m(filter::linear); return t.sample(m, s.uv) * s.tint; }
+";
+
+impl Gpu {
+    pub fn has(&self, sprite: u64) -> bool {
+        self.sprites.contains_key(&sprite)
+    }
+
+    pub fn keep(&mut self, of: impl Fn(u64) -> bool) {
+        self.sprites.retain(|k, _| of(*k));
+    }
+
+    /// Keeps a picture of a shape on the card, premultiplied RGBA.
+    pub fn sprite(&mut self, id: u64, (w, h): (usize, usize), rgba: &[u8]) -> Result<(), String> {
+        if w == 0 || h == 0 || w > 16384 || h > 16384 || rgba.len() != w * h * 4 {
+            return Err(format!("no picture of a shape can be {w} by {h}"));
+        }
+        // SAFETY: the size was looked at above, and the memory is as long.
+        unsafe {
+            let kind = MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(MTLPixelFormat::RGBA8Unorm, w, h, false);
+            let t = self.device.newTextureWithDescriptor(&kind).ok_or("no room for a shape on the graphics card")?;
+            t.replaceRegion_mipmapLevel_withBytes_bytesPerRow(MTLRegion { origin: ORIGIN, size: MTLSize { width: w, height: h, depth: 1 } }, 0, NonNull::new(rgba.as_ptr() as *mut _).unwrap(), w * 4);
+            self.sprites.insert(id, t);
+        }
+        Ok(())
+    }
+
+    /// Draws sprites and effects in their order. An effect sees all that lies under it.
+    pub fn scene(&mut self, steps: &[Step], out: &mut [u8]) -> Result<(), String> {
+        let (w, h) = self.size;
+        if out.len() != w * h * 4 {
+            return Err(format!("the picture is not {w} by {h}"));
+        }
+        if self.layer.is_none() {
+            self.layer = Some(self.plan(&(WORDS.to_string() + LAYER), "lay", "show", true)?);
+        }
+        for s in steps {
+            if let Step::Effect(p) = s {
+                self.check(p.code, &names(p))?;
+                self.trial(p)?;
+            }
+        }
+        let all: Vec<Laid> = steps.iter().flat_map(|s| if let Step::Sprite(_, l) = s { l.as_slice() } else { &[] }).copied().collect();
+        let long = size_of_val(&all[..]);
+        if self.list.as_ref().is_none_or(|l| l.length() < long) {
+            self.list = Some(self.device.newBufferWithLength_options(long.max(4096) * 2, MTLResourceOptions::StorageModeShared).ok_or(REST)?);
+        }
+        // SAFETY: the buffer is as long, and no work of the card is under way.
+        unsafe { std::ptr::copy_nonoverlapping(all.as_ptr().cast::<u8>(), self.list.as_ref().unwrap().contents().as_ptr().cast(), long) };
+        let to = self.over(out.as_ptr(), out.len());
+        let started = Instant::now();
+        let card = autoreleasepool(|_| {
+            let work = self.queue.commandBuffer().ok_or(REST)?;
+            let whole = (0, 0, w, h);
+            let (mut now, mut i, mut first, mut load) = (0, 0, 0, MTLLoadAction::Clear);
+            while i < steps.len() || load == MTLLoadAction::Clear {
+                self.draw(&work, &self.pictures[now], load, whole, |draw| {
+                    draw.setRenderPipelineState(self.layer.as_ref().unwrap());
+                    let size = [w as f32, h as f32];
+                    // SAFETY: the size is copied at once, and the list has as many as were counted.
+                    unsafe {
+                        draw.setVertexBytes_length_atIndex(NonNull::from(&size).cast(), 8, 0);
+                        while let Some(Step::Sprite(id, l)) = steps.get(i) {
+                            if let (Some(t), false) = (self.sprites.get(id), l.is_empty()) {
+                                draw.setVertexBuffer_offset_atIndex(self.list.as_deref(), first * size_of::<Laid>(), 1);
+                                draw.setFragmentTexture_atIndex(Some(t), 0);
+                                draw.drawPrimitives_vertexStart_vertexCount_instanceCount(MTLPrimitiveType::TriangleStrip, 0, 4, l.len());
+                            }
+                            first += l.len();
+                            i += 1;
+                        }
+                    }
+                })?;
+                load = MTLLoadAction::Load;
+                while let Some(Step::Effect(p)) = steps.get(i) {
+                    i += 1;
+                    let part = part(p, self.size);
+                    if part.2 == 0 || part.3 == 0 { continue }
+                    if p.code.contains("textureLod") { self.smaller(&work, &self.pictures[now])? }
+                    let next = (now + 1) % 2;
+                    self.pass(&work, p, now, next, MTLLoadAction::DontCare, part)?;
+                    if part == whole { now = next } else { self.copy(&work, next, now, part)? }
+                }
+            }
+            let copy = work.blitCommandEncoder().ok_or(REST)?;
+            // SAFETY: buffer and texture have the size of the picture.
+            unsafe { copy.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage(&self.pictures[now], 0, 0, ORIGIN, MTLSize { width: w, height: h, depth: 1 }, to.as_ref().unwrap_or(&self.outward), 0, w * 4, w * h * 4) };
+            copy.endEncoding();
+            done(&work)
+        })?;
+        (self.ms[1], self.ms[2]) = (card, ms(started));
+        if to.is_none() {
+            // SAFETY: the buffer is as long, and the work has ended.
+            unsafe { std::ptr::copy_nonoverlapping(self.outward.contents().as_ptr().cast(), out.as_mut_ptr(), out.len()) };
+        }
+        Ok(())
     }
 }
 
