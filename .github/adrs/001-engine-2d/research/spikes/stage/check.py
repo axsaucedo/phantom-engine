@@ -101,20 +101,28 @@ def graph(r, inside=None):
 
 def board(r):
     def cards():
-        return {c["name"]: [k["id"] for k in c["cards"]] for c in r.data("board.json")["columns"]}
+        d = r.data("board.json")
+        # In way A the scene has this name too, since the task gave it away twice, and the data stands inside.
+        return {c["name"]: [k["id"] for k in c["cards"]] for c in d.get("data", d)["columns"]}
     def seen():
         t = r.tree()
         return {c: sorted((k for k in sum(b.values(), []) if k in t and c in t[k]["up"]), key=lambda k: t[k]["y"]) for c in b}
     b = cards()
     ok("each card is in its column", seen() == b, seen())
-    for card, to in [("c1", "Done"), ("c2", "Doing"), ("c1", "Todo"), ("c4", "Done"), ("c1", "c3")]:
-        b = cards()
+    for card, to in [("c3", "c1"), ("c3", "c2"), ("c1", "Done"), ("c2", "Doing"), ("c3", "Todo"), ("c1", "Todo"), ("c4", "Done"), ("c1", "c3")]:
+        b, t = cards(), r.tree()
+        # By where things stand, and not by what the program says of it.
+        middle = lambda k: t[k]["y"] + t[k]["h"] / 2
+        column = to if to in b else next(c for c in b if to in b[c])
+        # Dropped right on the middle of a card, both sides of it are right.
+        least, most = (sum(middle(k) < middle(to) + d for k in b[column] if k != card) for d in (-2, 2))
         out = [json.loads(l[7:]) for l in r.ask(f"drag {card} {to}", "wait 1000") if l.startswith('event: {"event":"drop"')]
         e = out[0] if out else {}
         want = {c: [k for k in v if k != card] for c, v in b.items()}
         if e.get("on") in want:
             want[e["on"]].insert(e["index"], card)
         ok(f"{card} dropped on {to} is where it was dropped, in the file", bool(out) and cards() == want, (e, cards()))
+        ok(f"after {least} to {most} others, by where they stood", card in cards()[column] and least <= cards()[column].index(card) <= most, cards()[column])
         ok("and on the screen", seen() == cards(), seen())
 
 print("graph"); r = Run("graph"); graph(r); r.end()
