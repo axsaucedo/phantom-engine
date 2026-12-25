@@ -62,6 +62,8 @@ impl Stage {
         let old = std::mem::take(&mut self.parts);
         let held = self.canvas.holds().map(|i| old[i].id.clone());
         let was: HashMap<&str, usize> = old.iter().enumerate().map(|(i, p)| (p.id.as_str(), i)).collect();
+        // Asked before anything is taken out of what is shown, since a place counts from all the boxes round it.
+        let seen: Vec<(f32, f32)> = (0..old.len()).map(|i| self.place(&old, i, now)).collect();
         let first = old.is_empty();
         let mut shown = HashMap::new();
         let mut places: HashMap<String, (f32, f32)> = HashMap::new();
@@ -69,7 +71,7 @@ impl Stage {
             let up = p.inside.map(|i| &parts[i]);
             let to = (p.x - up.map_or(0.0, |u| u.x), p.y - up.map_or(0.0, |u| u.y));
             let base = up.map_or((0.0, 0.0), |u| places[&u.id]);
-            let before = was.get(p.id.as_str()).map(|i| self.place(&old, *i, now));
+            let before = was.get(p.id.as_str()).map(|i| seen[*i]);
             let mut s = self.shown.remove(&p.id).unwrap_or_else(|| {
                 let mut here = Glide::new(if first { 1.0 } else { 0.0 });
                 here.to(1.0, now);
@@ -93,9 +95,14 @@ impl Stage {
             shown.insert(p.id.clone(), s);
         }
         let grown = old.first().map(|p| (p.w, p.h)) != parts.first().map(|p| (p.w, p.h));
+        let over = self.target.is_some();
         (self.parts, self.shown, self.target) = (parts, shown, None);
         if let Some(id) = held {
             self.canvas.renumber(self.parts.iter().position(|p| p.id == id));
+            // The hand can rest while scenes come, and still let go over the same box.
+            if over && self.canvas.holds().is_some_and(|i| self.parts[i].is("drag")) {
+                self.target = self.under(self.canvas.mouse.0, self.canvas.mouse.1, now);
+            }
         }
         if grown && !self.moved {
             if self.canvas.holds().is_none() { self.fit(now) }
@@ -205,11 +212,16 @@ impl Stage {
                 home(self, i);
                 return Some(json!({"event": "drop", "id": self.parts[i].id, "on": on.map(|t| self.parts[t].id.clone()), "index": index, "x": x.round(), "y": y.round()}));
             }
-            Did::Cancel(i) => {
+            // A scene took its drag away while it was held.
+            Did::Drop(i, ..) | Did::Cancel(i) => {
                 self.target = None;
                 home(self, i)
             }
-            Did::Click(Some(_)) => return clicked.map(|i| json!({"event": "click", "id": self.parts[i].id})),
+            Did::Click(Some(i)) => {
+                // A scene can have moved it under the finger.
+                home(self, i);
+                return clicked.map(|i| json!({"event": "click", "id": self.parts[i].id}));
+            }
             _ => {}
         }
         match e {
@@ -269,7 +281,7 @@ impl Stage {
             }
             "sign" => sign(out, state, x + w / 2.0, y + h / 2.0, w / 2.0, alpha),
             "path" => {
-                let k = w / p.num("box", 48.0);
+                let k = (w / p.num("box", 48.0)).min(100.0);
                 let path = path(p.str("d")).ok().and_then(|d| d.transform(Transform::from_row(k, 0.0, 0.0, k, x, y)));
                 let c = hue(p.str("color"), Hue::Neon);
                 if p.is("fill") { out.fill(path, c, alpha) } else { out.neon(path, c, alpha, p.num("line", 3.0) * z, 0.5) }
@@ -389,7 +401,7 @@ pub fn path(text: &str) -> Result<Path, String> {
             verb = words.next().unwrap();
             if verb == "Z" { p.close(); continue }
         }
-        let mut n = || words.next().and_then(|w| w.parse::<f32>().ok()).ok_or(format!("\"d\" has too few numbers after {verb}"));
+        let mut n = || words.next().and_then(|w| w.parse::<f32>().ok()).filter(|n| n.abs() <= LARGEST).ok_or(format!("\"d\" has too few numbers after {verb}, or one over {LARGEST}"));
         match verb {
             "M" => { at = (n()?, n()?); p.move_to(at.0, at.1) }
             "L" => { at = (n()?, n()?); p.line_to(at.0, at.1) }
