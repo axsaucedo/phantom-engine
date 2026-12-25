@@ -22,7 +22,7 @@ with measure.ph_window() as (ph, t, daemon):
     tee = measure.TMP / "tee.sh"
     tee.write_text(f"#!/bin/sh\nexport {env}\n/usr/bin/python3 {app} | /usr/bin/tee -a {log}\n")
     tee.chmod(0o755)
-    side = ph("new", "--right", agent, "--", sys.argv[1], "run", "--watch", str(app), str(tee))
+    side = ph("new", "--right", agent, "--", sys.argv[1], "run", "--every", "1", "--watch", str(app), str(tee))
     time.sleep(2)
     print("panes:", agent, side)
     scenes = lambda: log.read_text().splitlines() if log.exists() else []

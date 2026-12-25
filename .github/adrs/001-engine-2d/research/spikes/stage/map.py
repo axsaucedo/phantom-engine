@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The map of the agents as an application of stage: stage run python3 map.py [FILE with what "ph ls --json" prints]"""
-import json, os, selectors, subprocess, sys
+"""The map of the agents as an application of stage: stage run --every 1 python3 map.py [FILE with what "ph ls --json" prints]"""
+import json, os, subprocess, sys
 
 def agents():
     if len(sys.argv) > 1:
@@ -27,17 +27,16 @@ def scene(all):
         {"flow": "graph", "children": [card(a) for a in all] + links}]}
 
 last = None
-wait = selectors.DefaultSelector()
-wait.register(sys.stdin, selectors.EVENT_READ)
-while True:
+def show():
+    global last
     now = scene(agents())
     if now != last:
         print(json.dumps(now), flush=True)
         last = now
-    if wait.select(1):
-        line = sys.stdin.readline()
-        if not line:
-            break
-        e = json.loads(line)
-        if e["event"] == "click" and len(sys.argv) == 1:
-            subprocess.run([os.environ.get("PH_BIN", "ph"), "focus", e["id"]])
+
+show()
+for line in sys.stdin:
+    e = json.loads(line)
+    if e["event"] == "click" and len(sys.argv) == 1:
+        subprocess.run([os.environ.get("PH_BIN", "ph"), "focus", e["id"]])
+    show()

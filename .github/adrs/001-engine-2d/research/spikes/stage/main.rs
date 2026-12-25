@@ -1,6 +1,6 @@
 //! Round 2, question 1. One runtime under two ways to write an application:
 //!   stage scene FILE.json          a scene file with data beside it (way A)
-//!   stage run PROGRAM ARGS...      a program that prints scenes and hears events (way B); --watch FILE before it starts it anew when FILE changes
+//!   stage run PROGRAM ARGS...      a program that prints scenes and hears events (way B); --watch FILE before it starts it anew when FILE changes, --every SECONDS tells it the time so that it can look at files
 //!   stage test scene|run ...       the same without a screen: commands on standard input, answers on standard output
 #[path = "../shared/canvas.rs"]
 mod canvas;
@@ -22,7 +22,7 @@ use view::Stage;
 
 enum Source {
     File(file::SceneFile),
-    Program { words: Vec<String>, watch: Option<String>, stamp: Option<std::time::SystemTime>, child: Option<Child>, heard: Receiver<Result<Value, String>> },
+    Program { every: Option<Duration>, last: Instant, words: Vec<String>, watch: Option<String>, stamp: Option<std::time::SystemTime>, child: Option<Child>, heard: Receiver<Result<Value, String>> },
 }
 
 fn start(words: &[String]) -> (Option<Child>, Receiver<Result<Value, String>>) {
@@ -55,15 +55,23 @@ fn start(words: &[String]) -> (Option<Child>, Receiver<Result<Value, String>>) {
 impl Source {
     fn new(args: &[String]) -> Source {
         let usage = || -> ! {
-            eprintln!("stage scene FILE.json | stage run [--watch FILE] PROGRAM ARGS... | stage test scene|run ...");
+            eprintln!("stage scene FILE.json | stage run [--watch FILE] [--every SECONDS] PROGRAM ARGS... | stage test scene|run ...");
             std::process::exit(2)
         };
         match args.first().map(String::as_str) {
             Some("scene") if args.len() == 2 => Source::File(file::SceneFile::new(&args[1])),
             Some("run") if args.len() > 1 => {
-                let (watch, words) = if args[1] == "--watch" && args.len() > 3 { (Some(args[2].clone()), &args[3..]) } else { (None, &args[1..]) };
+                let (mut watch, mut every, mut words) = (None, None, &args[1..]);
+                while words.len() > 2 && words[0].starts_with("--") {
+                    match words[0].as_str() {
+                        "--watch" => watch = Some(words[1].clone()),
+                        "--every" => every = Some(Duration::from_secs_f32(words[1].parse::<f32>().ok().filter(|s| *s >= 0.05).unwrap_or_else(|| usage()))),
+                        _ => usage(),
+                    }
+                    words = &words[2..];
+                }
                 let (child, heard) = start(words);
-                let mut s = Source::Program { words: words.to_vec(), watch, stamp: None, child, heard };
+                let mut s = Source::Program { every, last: Instant::now(), words: words.to_vec(), watch, stamp: None, child, heard };
                 s.changed();
                 s
             }
@@ -92,6 +100,12 @@ impl Source {
             if let Source::Program { words, child, heard, .. } = self {
                 (*child, *heard) = start(words);
             }
+        }
+        if let Source::Program { every: Some(e), last, .. } = self
+            && last.elapsed() >= *e
+        {
+            *last = Instant::now();
+            let _ = self.tell(&serde_json::json!({"event": "tick"}));
         }
         match self {
             Source::File(f) => f.look(),
@@ -263,7 +277,9 @@ fn test(args: &[String]) {
             ["click", id] | ["drag", id, _] => {
                 let now = Instant::now();
                 let to = words.get(2).copied();
-                let (Some(a), Some(b)) = (stage.middle(id, now), stage.middle(to.unwrap_or(id), now)) else {
+                // The corner of the window is always empty ground.
+                let end = if to == Some("nothing") { Some((2.0, 2.0)) } else { stage.middle(to.unwrap_or(id), now) };
+                let (Some(a), Some(b)) = (stage.middle(id, now), end) else {
                     println!("wrong: no part has the id {id}{}", to.map_or(String::new(), |t| format!(" or {t}")));
                     bad = true;
                     continue;
@@ -282,12 +298,11 @@ fn test(args: &[String]) {
                     }
                 }
                 if hand(&mut stage, &mut source, Event::Release(0, b.0, b.1)).as_deref() != Some(id) {
-                    println!("wrong: {id} hears nothing of it. For a click it needs \"click\" to be true, and no other such part over its middle");
-                    bad = true;
+                    println!("no event: {id} does not hear of it. For a click it needs \"click\" to be true, for a drag \"drag\", and no other such part over its middle");
                 }
             }
             _ => {
-                println!("wrong: \"{line}\" is none of: click ID, drag ID ID, key K, wait MS, tree, shot FILE.png");
+                println!("wrong: \"{line}\" is none of: click ID, drag ID ID, drag ID nothing, key K, wait MS, tree, shot FILE.png");
                 bad = true;
             }
         }

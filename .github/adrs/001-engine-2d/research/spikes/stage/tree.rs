@@ -75,7 +75,7 @@ fn check(v: &Map<String, Value>, kind: &str, fields: &str, at: &str) -> Result<(
             "state" => one_of(STATES)?,
             "color" => one_of(COLORS)?,
             "flow" => one_of("down right free graph")?,
-            "align" => one_of("start center end")?,
+            "align" => one_of("start center end fill")?,
             _ => {}
         }
     }
@@ -141,7 +141,9 @@ fn build(v: &Value, at: &str, scope: &str, inside: Option<usize>, parts: &mut Ve
     }
     let (w, h) = size(me, &places, parts, f);
     let p = &mut parts[me];
-    (p.w, p.h) = (p.num("w", w), p.num("h", h));
+    // A box is never too small for what is in it.
+    let least = |n: f32, own: f32| if p.kind == "box" { n.max(own) } else { n };
+    (p.w, p.h) = (least(p.num("w", w), w), least(p.num("h", h), h));
     if inside.is_none() {
         shift(parts, me, 0.0, 0.0);
     }
@@ -187,9 +189,12 @@ fn size(me: usize, kids: &[usize], parts: &mut [Part], f: &Fonts) -> (f32, f32) 
                 (w, h) = if across { (at - gap, h.max(c.h)) } else { (w.max(c.w), at - gap) };
             }
             let align = p.str("align");
-            let (iw, ih) = (p.num("w", w + 2.0 * pad) - 2.0 * pad, p.num("h", h + 2.0 * pad) - 2.0 * pad);
+            let (iw, ih) = ((p.num("w", 0.0) - 2.0 * pad).max(w), (p.num("h", 0.0) - 2.0 * pad).max(h));
             for k in &kids {
                 let c = &mut parts[*k];
+                if align == "fill" && c.kind == "box" {
+                    if across { c.h = ih } else { c.w = iw }
+                }
                 let room = if across { ih - c.h } else { iw - c.w };
                 let by = room * if align == "center" { 0.5 } else if align == "end" { 1.0 } else { 0.0 };
                 if across { c.y += pad + by } else { c.x += pad + by }

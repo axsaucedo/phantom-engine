@@ -194,7 +194,9 @@ impl Stage {
                 let on = self.target.take();
                 // Between which of those that are in there already.
                 let index = on.map(|t| {
-                    let across = self.parts[t].str("flow") == "right";
+                    // They can stand in a box within the one that takes the drop, and flow as that one does.
+                    let row = |k: usize| self.parts[k].inside.is_some_and(|b| self.parts[b].str("flow") == "right");
+                    let across = (0..self.parts.len()).find(|k| *k != i && self.parts[*k].is("drag") && self.within(*k, t)).is_some_and(row);
                     (0..self.parts.len()).filter(|k| *k != i && self.parts[*k].is("drag") && self.within(*k, t)).filter(|k| {
                         let (p, at) = (&self.parts[*k], places[*k]);
                         if across { at.0 + p.w / 2.0 < x } else { at.1 + p.h / 2.0 < y }
