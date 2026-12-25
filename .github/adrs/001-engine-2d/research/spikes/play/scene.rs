@@ -493,7 +493,7 @@ impl Scene {
     fn particles(&mut self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<(), String> {
         let n = &self.nodes[i];
         let span = |k: &str, a: f32, b: f32| match n.v.get(k) { Some(Value::Array(v)) => (v.first().and_then(Value::as_f64).unwrap_or(a as f64) as f32, v.get(1).and_then(Value::as_f64).unwrap_or(b as f64) as f32), Some(v) => { let v = v.as_f64().unwrap_or(0.0) as f32; (v, v) } None => (a, b) };
-        let (life, speed, size, end) = (span("life", 1.0, 2.0), span("speed", 40.0, 120.0), span("size", 2.0, 5.0), span("sizeEnd", 0.0, 0.0));
+        let (life, speed, size, end) = ({ let l = span("life", 1000.0, 2000.0); (l.0 / 1000.0, l.1 / 1000.0) }, span("speed", 40.0, 120.0), span("size", 2.0, 5.0), span("sizeEnd", 0.0, 0.0));
         let (rate, dir, spread, fall) = (n.raw("rate").unwrap_or(100.0).clamp(0.0, 50000.0), n.raw("direction").unwrap_or(-90.0).to_radians(), n.raw("spread").unwrap_or(360.0).to_radians(), n.raw("gravity").unwrap_or(0.0));
         let c = |k: &str, or: &str| shape::colour(n.v.get(k).and_then(Value::as_str).unwrap_or(or));
         let a = c("color", "#ff5e87")?;

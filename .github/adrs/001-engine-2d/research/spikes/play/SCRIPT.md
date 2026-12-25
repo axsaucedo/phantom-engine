@@ -1,0 +1,59 @@
+# play: a 2D scene as a script
+
+You write one JavaScript file. `play app.js` runs it in a terminal pane and starts it anew whenever you save it. Nodes are plain objects: change a field and the picture follows.
+
+```js
+const ball = stage.add(circle({ id: "ball", x: 800, y: 200, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
+const label = stage.add(text({ x: 800, y: 40, text: "0 hits", fontSize: 40, align: "center" }));
+let speed = 0, hits = 0;
+onFrame((t, dt) => {                // seconds since the start, and since the last frame
+  if (pointer.down) return;
+  speed += 1800 * dt; ball.y += speed * dt;
+  if (ball.y > 900) { ball.y = 900; speed *= -0.8; }
+});
+ball.on("click", async () => {
+  speed = -900; label.text = ++hits + " hits";
+  await ball.to({ scale: 1.4 }, 100);
+  ball.to({ scale: 1 }, 500, "elastic");
+});
+```
+
+- Each type is a function: `rect({...})`, `group({...}, [children])`. A node has `add`, `remove` (itself without an argument), `set({...})`, `to({...}, ms, ease)` (a promise), `toFront()`, and `on(event, f)`.
+- Events: `click pointerdown pointerup wheel drag drop` on a node, and with the global `on("key", e => e.key)` also `key pointermove`. An event has `x y` on the stage, `target`, and `on` for a drop (the interactive node under it). It goes on to the parent unless `e.stop()`. A node with `draggable: true` follows the hand by itself.
+- `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `readText(file)`, `writeText(file, text)`, `exec("ls", "-l")` (gives what it printed), `load("other.js")`. Files are named from the folder where play was started. There is no `import`, no network and no page.
+- With nothing in `onFrame` and no motion, nothing is drawn and it costs nothing.
+- **Or draw as on the canvas of a browser:** `const ctx = canvas()` has paths, gradients, `fillText`, `save`, `rotate`, `shadowBlur` and the like, in the places of the stage. Call `clearRect` at the start of each frame.
+
+## Nodes
+
+The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself to the window. x goes right, y goes down, angles are degrees, times are milliseconds. Later nodes lie over earlier ones.
+
+| type | its own fields |
+|---|---|
+| `group` | holds others; `width`, `height` with `clip: true` cut off what is outside |
+| `rect` | `width` `height` `radius`; x, y is its top left corner |
+| `circle`, `ellipse` | `r`, or `rx` `ry`; x, y is the middle |
+| `line`, `polyline`, `polygon` | `x1 y1 x2 y2`, or `points: [[x, y], ..]` |
+| `path` | `d`, all of SVG's path language |
+| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `align` left center right, `lineHeight`; x, y is the top left. Without a `width`, center and right are round x |
+| `image` | `src` a PNG file, `width`, `height` |
+| `particles` | `rate` a second, `life` in ms, `speed` in units a second, `direction` (-90 is up), `spread`, `gravity`, `size`, `sizeEnd`, `color`, `colorEnd`, `width` `height` of where they begin. `life`, `speed` and the sizes can be `[least, most]` |
+| `shader` | `width` `height` (the whole stage if not said), `code`, `values`. See Shaders |
+
+Every node can have: `id` `x` `y` `rotation` `scale` (a number or `[x, y]`) `pivot: [x, y]` (the point of the node that is put at x, y) `alpha` `visible` `children` `blend` (normal add screen multiply overlay darken lighten difference erase).
+
+Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOffset`, and `glow`: how far its light reaches, or `{ "size": 30, "color": "#ff5e87", "strength": 1 }`. A paint is a CSS colour, or `{ "type": "linear", "x1": 0, "y1": 0, "x2": 1, "y2": 0, "stops": [[0, "#00b0ff"], [1, "#ff5e87"]] }`, or `"radial"` with `cx cy r`, all in parts of the shape's box. The stage has a `background` paint.
+
+**Motion without code:** `"animate": { "rotation": { "from": 0, "to": 360, "duration": 4000, "repeat": true, "ease": "linear" } }` moves any number of a node (also `yoyo`, `delay`; eases: linear ease-in ease-out ease-in-out bounce elastic).
+
+## Shaders
+
+`code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
+
+## The look
+
+Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, ink `#f1eaff`, on `#0d0718`. Amber `#ffb020`, green `#2ee6a0` and red `#ff3b4e` only mean waiting, done and failed.
+
+## Trying it without a screen
+
+`play test app.js` reads commands from standard input: `wait MS` lets time pass (at once, by a clock of its own), `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K`, `tree` (prints every node), `shot FILE.png`. AT is an id or a place on the stage such as `400,300`. It prints events, what you log, and everything that is `wrong`, and ends with 0 if nothing was. On the screen a mistake stands over the picture.

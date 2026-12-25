@@ -69,7 +69,12 @@ impl Play {
                 Ok(()) => self.scene.wrong.clear(),
                 Err(e) => { self.scene.wrong = e; break }
             }
-            // A held node stays in the hand.
+            // A held node stays in the hand, whatever the new scene says of its place.
+            if let Some(h) = self.held.as_ref().filter(|h| h.moved) && let Some(i) = self.scene.nodes.iter().position(|n| n.id == h.id) {
+                let (x, y) = self.scene.mouse;
+                let p = self.scene.inside(i, x, y, now);
+                self.scene.place(i, p.0 - h.grip.0, p.1 - h.grip.1, now, None);
+            }
             if let Host::Script(_) = self.host { break }
         }
         new
@@ -244,6 +249,20 @@ fn test(args: &[String]) {
                 println!("{}{} {} at {:.1},{:.1} {}", "  ".repeat(deep), n.kind(), n.id, s.0, s.1, more.join(" "));
             },
             ["shot", file] => { play.draw(now); match play.scene.map.save_png(file) { Ok(_) => println!("shot: {file}"), Err(e) => { println!("wrong: {e}"); bad = true } } }
+            ["time"] => {
+                // Sixty frames, with what the application does in them.
+                let (mut whole, mut own) = (0f32, 0f32);
+                for _ in 0..60 {
+                    let a = Instant::now();
+                    now += 1.0 / 60.0;
+                    play.next(now);
+                    let b = Instant::now();
+                    play.draw(now);
+                    own += (b - a).as_secs_f32() * 1000.0 / 60.0;
+                    whole += a.elapsed().as_secs_f32() * 1000.0 / 60.0;
+                }
+                println!("time: {whole:.1} ms a frame, {own:.1} of them for the application and its scene");
+            }
             ["key", k] => events = play.hand(&Event::Key(match k { "Enter" => '\r', "Tab" => '\t', "Space" => ' ', "Escape" => '\x1b', "Backspace" => '\x7f', k => k.chars().next().unwrap() }), now),
             ["move", t] | ["click", t] | ["down", t] | ["up", t] | ["wheel", t, _] | ["drag", t, _] => {
                 let Some(a) = at(&mut play, t, now) else { println!("wrong: no node has the id {t}"); bad = true; continue };
