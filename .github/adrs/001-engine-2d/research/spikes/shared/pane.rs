@@ -23,6 +23,16 @@ pub enum Event {
     Gone,
 }
 
+/// A changed part of the picture: which tile it is, where in cells, and its pixels.
+pub struct Part {
+    pub n: u32,
+    pub x: u32,
+    pub y: u32,
+    pub cols: u32,
+    pub rows: u32,
+    pub rgba: Vec<u8>,
+}
+
 pub struct Pane {
     pub cols: u32,
     pub rows: u32,
@@ -134,6 +144,19 @@ impl Pane {
         let path = self.folder.join(format!("{id}-{}.rgba", self.count % 8));
         self.fill(&path, rgba);
         format!("\x1b_Ga=T,U=1,q=2,i={id},f=32,t=f,s={w},v={h},c={c},r={r};{}\x1b\\", base64(path.to_str().unwrap().as_bytes()))
+    }
+
+    /// Sends parts of a picture as pictures of their own, with numbers from `first` on. The first time a part comes its characters go too.
+    pub fn parts(&mut self, first: u32, parts: &[Part], fresh: bool) -> String {
+        let mut s = String::new();
+        for p in parts {
+            let (w, h) = (p.cols * self.cell.0, p.rows * self.cell.1);
+            s += &self.picture(first + p.n, &p.rgba, w, h, p.cols, p.rows);
+            if fresh {
+                s += &Pane::places(first + p.n, p.x, p.y, p.cols, p.rows);
+            }
+        }
+        s
     }
 
     /// Writes through a map of the file and not with write(): whole pictures at 60 a second are 800 MB a second, and macOS puts all that write()
