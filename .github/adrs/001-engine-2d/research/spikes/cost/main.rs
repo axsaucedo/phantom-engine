@@ -120,13 +120,6 @@ fn step(s: &mut Scene, n: usize) -> Vec<Item> {
 }
 
 /// Writes a part into a whole picture that is w wide.
-fn put(all: &mut [u8], w: u32, cell: (u32, u32), p: &Part) {
-    let wide = (p.cols * cell.0 * 4) as usize;
-    for (r, row) in p.rgba.chunks_exact(wide).enumerate() {
-        all[((p.y * cell.1) as usize + r) * w as usize * 4 + (p.x * cell.0 * 4) as usize..][..wide].copy_from_slice(row);
-    }
-}
-
 fn check() {
     let (w, h, cell) = (2352u32, 1518u32, (16, 33));
     for tile in [(14, 3), (8, 3), (49, 4)] {
@@ -138,7 +131,7 @@ fn check() {
             let items = step(&mut s, n);
             whole.show(&items);
             let parts = cheap.draw(&items);
-            parts.iter().for_each(|p| put(&mut shown, w, cell, p));
+            parts.iter().for_each(|p| cheap::put(&mut shown, w, cell, p));
             assert!(shown.chunks_exact(4).all(|p| p[3] == 255), "a place that nothing was drawn on");
             for (a, b) in shown.iter().zip(whole.map.data()) {
                 most = most.max(a.abs_diff(*b));
@@ -231,7 +224,7 @@ fn main() {
                 if way == 2 {
                     out += &p.parts(100, &parts, fresh);
                 } else {
-                    parts.iter().for_each(|part| put(&mut all, w, p.cell, part));
+                    parts.iter().for_each(|part| cheap::put(&mut all, w, p.cell, part));
                     out += &p.picture(1, &all, w, h, cols, rows);
                     if fresh {
                         out += &Pane::places(1, 0, 0, cols, rows);

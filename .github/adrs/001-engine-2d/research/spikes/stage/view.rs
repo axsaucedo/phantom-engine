@@ -227,7 +227,8 @@ impl Stage {
     }
 
     pub fn items(&self, now: Instant) -> Vec<Item> {
-        let mut out = Out { items: vec![], z: self.canvas.camera.zoom(now), t: now.saturating_duration_since(self.began).as_secs_f32() };
+        // Lights go 20 times a second, also while a hand moves something 60 times.
+        let mut out = Out { items: vec![], z: self.canvas.camera.zoom(now), t: (now.saturating_duration_since(self.began).as_secs_f32() * 20.0).floor() / 20.0 };
         let mut kids = vec![vec![]; self.parts.len()];
         self.parts.iter().enumerate().for_each(|(i, p)| if let Some(u) = p.inside { kids[u].push(i) });
         let held = self.canvas.holds().filter(|i| self.parts[*i].is("drag"));

@@ -215,3 +215,11 @@ fn steps(path: &Path, mut each: impl FnMut(&[Point])) {
         };
     }
 }
+
+/// Lays a part into the whole picture, for a way to send that knows only that.
+pub fn put(all: &mut [u8], w: u32, cell: (u32, u32), p: &Part) {
+    let wide = (p.cols * cell.0 * 4) as usize;
+    for (r, row) in p.rgba.chunks_exact(wide).enumerate() {
+        all[((p.y * cell.1) as usize + r) * w as usize * 4 + (p.x * cell.0 * 4) as usize..][..wide].copy_from_slice(row);
+    }
+}

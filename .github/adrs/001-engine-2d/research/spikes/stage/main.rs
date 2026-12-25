@@ -4,6 +4,8 @@
 //!   stage test scene|run ...       the same without a screen: commands on standard input, answers on standard output
 #[path = "../shared/canvas.rs"]
 mod canvas;
+#[path = "../shared/cheap.rs"]
+mod cheap;
 mod file;
 #[path = "../shared/ink.rs"]
 mod ink;
@@ -151,7 +153,8 @@ fn main() {
     loop {
         let (w, h) = p.pixels();
         let (cols, rows) = (p.cols, p.rows - 1);
-        let mut ink = Ink::new(w, h);
+        let mut cheap = cheap::Cheap::new(w, h, p.cell);
+        let mut all = vec![0u8; (w * h * 4) as usize];
         stage.resize(w, h, Instant::now());
         let (mut fresh, mut said) = (true, String::new());
         'draw: loop {
@@ -159,14 +162,21 @@ fn main() {
                 touched = Instant::now();
             }
             let now = Instant::now();
-            ink.show(&stage.items(now));
-            let mut out = p.picture(1, ink.map.data(), w, h, cols, rows);
+            // Only what changed is drawn, and the whole picture is sent: that costs ph least.
+            let parts = cheap.draw(&stage.items(now));
+            let mut out = String::new();
+            if !parts.is_empty() {
+                parts.iter().for_each(|part| cheap::put(&mut all, w, p.cell, part));
+                out = p.picture(1, &all, w, h, cols, rows);
+            }
             if fresh {
                 out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows));
                 fresh = false;
             }
-            out += &p.line(&format!("{said} drag the ground, wheel zooms, ctrl-f fits, ctrl-c ends"));
-            p.frame(&out);
+            if !out.is_empty() {
+                out += &p.line(&format!("{said} drag the ground, wheel zooms, ctrl-f fits, ctrl-c ends"));
+                p.frame(&out);
+            }
             let glides = stage.moves(now);
             // A light that nobody touched for two minutes rests.
             let lights = stage.lively() && now.saturating_duration_since(touched) < Duration::from_secs(120);
