@@ -205,7 +205,8 @@ fn main() {
             let now = Instant::now();
             if lights && now >= lit {
                 s.t += 0.05;
-                lit = now + Duration::from_millis(50);
+                // From when it was due, so that 20 a second are 20, but not to catch up after a pause.
+                lit = (lit + Duration::from_millis(50)).max(now);
             }
             let items = s.items();
             let mut out = String::new();

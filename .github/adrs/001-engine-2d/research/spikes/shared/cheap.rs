@@ -16,7 +16,13 @@ struct Kept {
     outline: Option<Path>,
     /// The tiles that it or its light reaches.
     tiles: Vec<usize>,
+    /// Its colours and how much of each pixel it covers, with their place, once it was drawn a second time without a change.
+    pixels: Option<(Pixmap, Mask, usize, usize)>,
+    drawn: bool,
 }
+
+/// What has more pixels than this is drawn from its shape each time: a long curve is mostly air.
+const LARGEST: f32 = 65536.0;
 
 pub struct Cheap {
     /// Where tiles are drawn. Shapes are drawn whole, since cutting them off at a tile moves their edges a little, so what lies round the tiles
@@ -71,8 +77,10 @@ impl Cheap {
         if parts.is_empty() {
             return vec![];
         }
-        let near: Vec<&Kept> = self.before.iter().filter(|k| k.tiles.iter().any(|t| dirty[*t])).collect();
-        let (glows, sharp): (Vec<&Kept>, Vec<&Kept>) = near.into_iter().partition(|k| matches!(k.item.how, How::Glow(_)));
+        let (glows, sharp): (Vec<&mut Kept>, Vec<&mut Kept>) = self.before.iter_mut().filter(|k| k.tiles.iter().any(|t| dirty[*t])).partition(|k| matches!(k.item.how, How::Glow(_)));
+        let most = (self.map.width() as usize, self.map.height() as usize);
+        let size = ((self.tile.0 * self.cell.0) as usize, (self.tile.1 * self.cell.1) as usize);
+        let pixels = |x: usize, y: usize| ((x * size.0).min(most.0), (y * size.1).min(most.1));
         self.glow.fill(Color::TRANSPARENT);
         glows.iter().for_each(|k| k.put(&mut self.glow, Transform::from_scale(1.0 / S as f32, 1.0 / S as f32)));
         // Neighbours are lit in one go, since light needs a margin round each piece.
@@ -85,11 +93,11 @@ impl Cheap {
                 let row = |y: usize| y * self.grid.0 + x..y * self.grid.0 + x + wide;
                 let high = (y..self.grid.1).take_while(|y| dirty[row(*y)].iter().all(|d| *d)).count();
                 (y..y + high).for_each(|y| dirty[row(y)].fill(false));
-                let (from, to) = (self.pixels(x, y), self.pixels(x + wide, y + high));
+                let (from, to) = (pixels(x, y), pixels(x + wide, y + high));
                 light(&mut self.map, &self.glow, &self.ground, from, to);
             }
         }
-        sharp.iter().for_each(|k| k.put(&mut self.map, Transform::identity()));
+        sharp.into_iter().for_each(|k| k.draw(&mut self.map));
         parts.into_iter().map(|n| self.part(n)).collect()
     }
 
@@ -124,7 +132,7 @@ impl Cheap {
             Some(s) => steps(path, |p| reaches(p, reach + s.width)),
             None => reaches(path.points(), reach),
         }
-        Kept { item: item.clone(), outline, tiles: (0..dirty.len()).filter(|n| dirty[*n]).collect() }
+        Kept { item: item.clone(), outline, tiles: (0..dirty.len()).filter(|n| dirty[*n]).collect(), pixels: None, drawn: false }
     }
 
     fn part(&self, n: usize) -> Part {
@@ -138,6 +146,38 @@ impl Cheap {
 }
 
 impl Kept {
+    /// Something sharp, onto the picture.
+    fn draw(&mut self, on: &mut Pixmap) {
+        let b = self.outline.as_ref().unwrap_or(&self.item.path).bounds();
+        let thin = matches!(self.item.how, How::Line(_)) && self.outline.is_none();
+        let inside = b.left() > 1.0 && b.top() > 1.0 && b.right() + 2.0 < on.width() as f32 && b.bottom() + 2.0 < on.height() as f32;
+        if self.drawn && self.pixels.is_none() && inside && !thin && b.width() * b.height() < LARGEST {
+            let (x, y) = (b.left().floor() - 1.0, b.top().floor() - 1.0);
+            let (w, h) = ((b.right() - x) as u32 + 2, (b.bottom() - y) as u32 + 2);
+            let (mut own, mut cover, to) = (Pixmap::new(w, h).unwrap(), Mask::new(w, h).unwrap(), Transform::from_translate(-x, -y));
+            own.fill_rect(Rect::from_xywh(x, y, w as f32, h as f32).unwrap(), &paint(self.item.hue, self.item.alpha, 0.0), to, None);
+            cover.fill_path(self.outline.as_ref().unwrap_or(&self.item.path), FillRule::Winding, true, to);
+            self.pixels = Some((own, cover, x as usize, y as usize));
+        }
+        self.drawn = true;
+        let Some((own, cover, x, y)) = &self.pixels else { return self.put(on, Transform::identity()) };
+        let (wide, full) = (own.width() as usize, on.width() as usize);
+        // The two ways in which tiny-skia lays one colour over another, to the last bit: a full one, and one that shows what is below.
+        let part = |n: u16| (n + 255) >> 8;
+        for (r, (row, cover)) in own.data().chunks_exact(wide * 4).zip(cover.data().chunks_exact(wide)).enumerate() {
+            let under = on.data_mut()[((y + r) * full + x) * 4..][..wide * 4].chunks_exact_mut(4);
+            let all = under.zip(row.chunks_exact(4)).zip(cover).map(|((d, s), c)| (d, s, *c as u16));
+            if self.item.alpha < 1.0 {
+                all.for_each(|(d, s, k)| {
+                    let left = 255 - part(s[3] as u16 * k);
+                    (0..4).for_each(|c| d[c] = (part(s[c] as u16 * k) + part(d[c] as u16 * left)) as u8);
+                });
+            } else {
+                all.for_each(|(d, s, k)| (0..4).for_each(|c| d[c] = part(s[c] as u16 * k + d[c] as u16 * (255 - k)) as u8));
+            }
+        }
+    }
+
     fn put(&self, on: &mut Pixmap, to: Transform) {
         let p = paint(self.item.hue, self.item.alpha, 0.0);
         match (&self.item.how, &self.outline) {
