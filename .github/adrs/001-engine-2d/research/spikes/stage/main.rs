@@ -17,41 +17,82 @@ use ink::Ink;
 use pane::*;
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 use view::Stage;
 
 enum Source {
     File(file::SceneFile),
-    Program { every: Option<Duration>, last: Instant, words: Vec<String>, watch: Option<String>, stamp: Option<std::time::SystemTime>, child: Option<Child>, heard: Receiver<Result<Value, String>> },
+    Program { every: Option<Duration>, last: Instant, words: Vec<String>, watch: Option<String>, stamp: Option<std::time::SystemTime>, running: Option<Running> },
 }
 
-fn start(words: &[String]) -> (Option<Child>, Receiver<Result<Value, String>>) {
-    let (send, heard) = channel();
-    let mut child = match Command::new(&words[0]).args(&words[1..]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+type Heard = Receiver<Result<Value, String>>;
+
+/// A program with what it says and the way to tell it something, and since when.
+struct Running {
+    child: Option<Child>,
+    heard: Heard,
+    tell: SyncSender<String>,
+    since: Instant,
+}
+
+const ENDED: &str = "the program has ended.";
+
+/// How many scenes wait at most. A program that prints faster than they are shown is held up by its own pipe.
+const WAIT: usize = 4;
+
+/// The group of the program, for the signals that end the test mode at once.
+static GROUP: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+extern "C" fn over(signal: i32) {
+    let group = GROUP.load(std::sync::atomic::Ordering::Relaxed);
+    unsafe {
+        if group > 0 {
+            libc::kill(-group, libc::SIGKILL);
+        }
+        libc::_exit(128 + signal)
+    }
+}
+
+fn start(words: &[String]) -> Running {
+    let (send, heard) = sync_channel(WAIT);
+    let (tell, told) = sync_channel::<String>(1000);
+    let since = Instant::now();
+    let mut child = match Command::new(&words[0]).args(&words[1..]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn() {
         Ok(c) => c,
         Err(e) => {
             let _ = send.send(Err(format!("{} does not start: {e}", words[0])));
-            return (None, heard);
+            return Running { child: None, heard, tell, since };
         }
     };
-    let (out, err) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+    GROUP.store(child.id() as i32, std::sync::atomic::Ordering::Relaxed);
+    let (out, err, mut input) = (child.stdout.take().unwrap(), child.stderr.take().unwrap(), child.stdin.take().unwrap());
+    // Beside the pictures, since a program that does not read holds up whoever writes to it.
+    std::thread::spawn(move || told.iter().all(|e| writeln!(input, "{e}").is_ok()));
     std::thread::spawn(move || {
         let said = std::thread::spawn(move || {
             let all: Vec<String> = BufReader::new(err).lines().map_while(Result::ok).collect();
             all[all.len().saturating_sub(6)..].join(" | ")
         });
-        for (n, line) in BufReader::new(out).lines().map_while(Result::ok).enumerate().filter(|l| !l.1.trim().is_empty()) {
-            let scene = serde_json::from_str(&line).map_err(|e| format!("line {} that the program printed is not JSON: {e}: {}", n + 1, line.chars().take(80).collect::<String>()));
+        for (n, line) in BufReader::new(out).split(b'\n').map_while(Result::ok).enumerate().filter(|l| !l.1.trim_ascii().is_empty()) {
+            let scene = serde_json::from_slice(&line).map_err(|e| format!("line {} that the program printed is not JSON: {e}: {}", n + 1, String::from_utf8_lossy(&line).chars().take(80).collect::<String>()));
             if send.send(scene).is_err() {
                 return;
             }
         }
         let said = said.join().unwrap_or_default();
-        let _ = send.send(Err(format!("the program has ended. {said}")));
+        let _ = send.send(Err(format!("{ENDED} {said}")));
     });
-    (Some(child), heard)
+    Running { child: Some(child), heard, tell, since }
+}
+
+/// However stage ends, its program ends too.
+impl Drop for Source {
+    fn drop(&mut self) {
+        self.end();
+    }
 }
 
 impl Source {
@@ -72,8 +113,8 @@ impl Source {
                     }
                     words = &words[2..];
                 }
-                let (child, heard) = start(words);
-                let mut s = Source::Program { every, last: Instant::now(), words: words.to_vec(), watch, stamp: None, child, heard };
+                // It starts when the first scene is looked for, when there surely is a pane to show it in.
+                let mut s = Source::Program { every, last: Instant::now(), words: words.to_vec(), watch, stamp: None, running: None };
                 s.changed();
                 s
             }
@@ -90,51 +131,83 @@ impl Source {
     }
 
     fn end(&mut self) {
-        if let Source::Program { child: Some(c), .. } = self {
-            let _ = c.kill();
+        if let Source::Program { running, .. } = self
+            && let Some(mut c) = running.take().and_then(|r| r.child)
+        {
+            // With all that it has started itself.
+            unsafe { libc::kill(-(c.id() as i32), libc::SIGKILL) };
+            GROUP.store(0, std::sync::atomic::Ordering::Relaxed);
             let _ = c.wait();
         }
     }
 
     fn next(&mut self) -> Option<Result<Value, String>> {
-        if self.changed() {
+        if self.changed() || matches!(self, Source::Program { running: None, .. }) {
             self.end();
-            if let Source::Program { words, child, heard, .. } = self {
-                (*child, *heard) = start(words);
+            if let Source::Program { words, running, .. } = self {
+                *running = Some(start(words));
             }
         }
         if let Source::Program { every: Some(e), last, .. } = self
             && last.elapsed() >= *e
         {
             *last = Instant::now();
-            let _ = self.tell(&serde_json::json!({"event": "tick"}));
+            if let Err(e) = self.tell(&serde_json::json!({"event": "tick"})) {
+                return Some(Err(e));
+            }
         }
         match self {
             Source::File(f) => f.look(),
-            Source::Program { heard, .. } => heard.try_recv().ok(),
+            Source::Program { running, .. } => running.as_ref()?.heard.try_recv().ok(),
         }
     }
 
     fn tell(&mut self, e: &Value) -> Result<(), String> {
         match self {
             Source::File(f) => f.event(e),
-            Source::Program { child: Some(c), .. } => {
+            Source::Program { running: Some(r), .. } => match r.tell.try_send(e.to_string()) {
+                Err(std::sync::mpsc::TrySendError::Full(_)) => Err("the program does not read its input, and 1000 events wait for it".into()),
                 // One that has ended is told of elsewhere.
-                let _ = c.stdin.as_mut().map(|i| writeln!(i, "{e}").and_then(|_| i.flush()));
-                Ok(())
-            }
+                _ => Ok(()),
+            },
             _ => Ok(()),
         }
+    }
+
+    /// The program has ended without a mistake of its own. It is only looked at, since its number must stay taken until its group is ended.
+    fn ended_well(&self) -> bool {
+        let Source::Program { running: Some(Running { child: Some(c), .. }), .. } = self else { return false };
+        for _ in 0..20 {
+            let mut i: libc::siginfo_t = unsafe { std::mem::zeroed() };
+            unsafe { libc::waitid(libc::P_PID, c.id(), &mut i, libc::WEXITED | libc::WNOHANG | libc::WNOWAIT) };
+            if i.si_pid != 0 {
+                return i.si_code == libc::CLD_EXITED && i.si_status == 0;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        false
+    }
+
+    fn silent(&self) -> bool {
+        matches!(self, Source::Program { running: Some(r), .. } if r.since.elapsed() > Duration::from_secs(5))
     }
 }
 
 fn take(stage: &mut Stage, source: &mut Source) -> bool {
     let mut new = false;
-    while let Some(s) = source.next() {
+    // No more than wait at once, so that a flood leaves time to draw and to hear the hand.
+    for _ in 0..WAIT {
+        let Some(s) = source.next() else { break };
         match s {
             Ok(v) => stage.take(&v, Instant::now()),
+            // Its last scene stands, or what was wrong with it, which says more.
+            Err(e) if e.starts_with(ENDED) && !(stage.parts.is_empty() && stage.wrong.is_empty()) && source.ended_well() => {}
             Err(e) => stage.wrong = e,
         }
+        new = true;
+    }
+    if stage.parts.is_empty() && stage.wrong.is_empty() && source.silent() {
+        stage.wrong = "no scene came in 5 seconds. A program prints one at the start, ends the line and flushes".into();
         new = true;
     }
     new
@@ -196,7 +269,7 @@ fn main() {
                 };
                 (heard, touched) = (true, at);
                 match e {
-                    Event::Key('\x03') | Event::Gone => return source.end(),
+                    Event::Key('\x03') | Event::Gone => return,
                     Event::Key('\x06') => stage.fit(at),
                     Event::Resize => break 'draw,
                     _ => {}
@@ -216,6 +289,9 @@ fn main() {
 
 /// Works the same stage by the same hand as in a pane, for whoever has no screen.
 fn test(args: &[String]) {
+    for s in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
+        unsafe { libc::signal(s, over as extern "C" fn(i32) as libc::sighandler_t) };
+    }
     let mut source = Source::new(args);
     let mut stage = Stage::new(2352, 1518);
     let mut bad = false;
@@ -318,6 +394,6 @@ fn test(args: &[String]) {
         }
         bad |= settle(&mut stage, &mut source, wait);
     }
-    source.end();
+    drop(source);
     std::process::exit(bad as i32);
 }

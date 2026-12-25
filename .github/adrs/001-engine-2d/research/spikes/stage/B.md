@@ -25,7 +25,7 @@ for line in sys.stdin:
     show()
 ```
 
-Print the whole scene every time, never a change: stage finds what is different. Standard output is only for scenes; what goes to standard error is shown if the program ends.
+A program that ends without an error leaves its last scene standing, so `stage run cat scene.json` shows a file. Print the whole scene every time, never a change: stage finds what is different. Standard output is only for scenes; what goes to standard error is shown if the program ends.
 
 Events:
 

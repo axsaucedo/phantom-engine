@@ -78,8 +78,9 @@ impl Pane {
         }
         // SAFETY: the handler only sets a flag.
         unsafe {
-            libc::signal(libc::SIGHUP, over as *const () as libc::sighandler_t);
-            libc::signal(libc::SIGTERM, over as *const () as libc::sighandler_t);
+            for s in [libc::SIGHUP, libc::SIGTERM, libc::SIGINT, libc::SIGQUIT] {
+                libc::signal(s, over as *const () as libc::sighandler_t);
+            }
         }
         let (send, heard) = channel();
         std::thread::spawn(move || {
@@ -119,7 +120,7 @@ impl Pane {
 
     /// The room for pictures: all rows but the last, which is for a line of text.
     pub fn pixels(&self) -> (u32, u32) {
-        (self.cols * self.cell.0, (self.rows.max(2) - 1) * self.cell.1)
+        (self.cols.max(1) * self.cell.0, (self.rows.max(2) - 1) * self.cell.1)
     }
 
     pub fn write(&mut self, s: &str) {
