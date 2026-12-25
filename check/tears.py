@@ -211,6 +211,10 @@ def main():
                     ph("zoom", pane)
                 step(t, f"{what}, {cols} by {rows}, zoomed, {slow} ms a picture", zoom, 2)
                 step(t, f"{what}, {cols} by {rows}, in its place, {slow} ms", lambda: ph("zoom", pane, "--off"), 1)
+            # Another tab for 3 seconds, in which the terminal takes no picture. The last one has to be whole when it is seen again, and motion goes on.
+            ph("focus", "--tab", 1)
+            time.sleep(3)
+            step(t, f"{what}, back from another tab", lambda: ph("focus", pane), 1)
     print("all pictures are whole and in place" if not bad else f"{bad} steps are wrong")
     sys.exit(bad > 0)
 
