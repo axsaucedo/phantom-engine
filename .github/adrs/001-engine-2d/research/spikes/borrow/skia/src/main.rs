@@ -5,6 +5,8 @@ mod bench;
 use bench::*;
 use skia_safe::{gradient_shader as shade, textlayout::*, *};
 mod metal;
+#[path = "../../../shared/pane.rs"]
+mod pane;
 mod probe;
 
 pub fn hex(v: u32, a: f32) -> Color {
@@ -191,9 +193,51 @@ fn effect(from: &Image, c: &Canvas, kept: &Kept, k: f32, t: f32) {
     light(c, 16.0 * k, |c| { c.draw_paint(&p); });
 }
 
+/// "skia pane WHAT" shows a scene in this pane, 60 times a second. q ends.
+fn show() {
+    use pane::{Event, Pane};
+    use std::time::{Duration, Instant};
+    let what = std::env::args().nth(2).unwrap_or_default();
+    let s = Scene::load();
+    let kept = Kept::new(&s);
+    let (mut p, begun) = (Pane::open(), Instant::now());
+    loop {
+        let ((w, h), (cols, rows)) = (p.pixels(), (p.cols, p.rows - 1));
+        // Memory at a page, and as many whole pages as the card wants.
+        let long = (w * h * 4) as usize;
+        let all = vec![0u8; long + 32768].leak();
+        let skip = all.as_ptr().align_offset(16384);
+        let out = &mut all[skip..][..long];
+        let mut card = metal::Card::new((w as i32, h as i32), out, 4);
+        let (k, mut fresh, mut beat) = ((w as f32 / s.w).min(h as f32 / s.h), true, Instant::now());
+        'draw: loop {
+            let (c, t) = (card.surface.canvas(), begun.elapsed().as_secs_f32());
+            c.save();
+            c.scale((k, k));
+            if what == "waves" { waves(c, &s, t) } else { cards(c, &s, &kept, t) }
+            c.restore();
+            card.finish(out);
+            let mut say = p.picture(1, out, w, h, cols, rows);
+            if std::mem::take(&mut fresh) { say = format!("\x1b[2J{say}{}", Pane::places(1, 0, 0, cols, rows)) }
+            p.frame(&say);
+            beat = (beat + Duration::from_micros(16_667)).max(Instant::now());
+            loop {
+                match p.next(beat.saturating_duration_since(Instant::now())) {
+                    Some((Event::Key('q' | '\x03') | Event::Gone, _)) => return,
+                    Some((Event::Resize, _)) => break 'draw,
+                    Some(_) => {}
+                    None => break,
+                }
+            }
+        }
+    }
+}
+
 fn main() {
-    if std::env::args().nth(1).is_some_and(|a| a == "probe") {
-        return probe::main();
+    match std::env::args().nth(1).as_deref() {
+        Some("probe") => return probe::main(),
+        Some("pane") => return show(),
+        _ => {}
     }
     run(|s, ask, out| {
         let kept = Kept::new(s);
