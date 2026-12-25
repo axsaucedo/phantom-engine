@@ -211,7 +211,7 @@ impl Scene {
             let names: Vec<String> = n.v.get("values").and_then(Value::as_object).into_iter().flatten().map(|v| v.0.clone()).collect();
             let (w, h) = (self.map.width(), self.map.height());
             match self.gpu.get_or_insert_with(|| Gpu::new(w, h)) {
-                Ok(g) => g.check(n.str("code"), &names).map_err(|e| say(format!("\"code\": {e}")))?,
+                Ok(g) => g.check(&whole(n.str("code")), &all_names(&names)).map_err(|e| say(format!("\"code\": {e}")))?,
                 Err(e) => return Err(say(e.clone())),
             }
         }
@@ -475,12 +475,13 @@ impl Scene {
         let n = &self.nodes[i];
         let (w, h) = (self.num(n, "width", self.size.0, now), self.num(n, "height", self.size.1, now));
         let rect = (t.tx, t.ty, w * t.sx, h * t.sy);
-        let values: Vec<(String, f32)> = n.v.get("values").and_then(Value::as_object).into_iter().flatten().map(|(k, v)| (k.clone(), v.as_f64().unwrap_or(0.0) as f32)).collect();
-        let code = n.str("code").to_string();
+        let mut values: Vec<(String, f32)> = n.v.get("values").and_then(Value::as_object).into_iter().flatten().map(|(k, v)| (k.clone(), v.as_f64().unwrap_or(0.0) as f32)).collect();
+        let code = whole(n.str("code"));
+        let full = self.map.height() as f32;
+        values.extend(PLACE.split(' ').map(String::from).zip([rect.0, full - rect.1 - rect.3, rect.2, rect.3, alpha]));
         let (pw, ph) = (self.map.width(), self.map.height());
-        let pass = Pass { code: &code, rect, time: now - n.since, mouse: (self.mouse.0 - rect.0, rect.1 + rect.3 - self.mouse.1), values: &values };
+        let pass = Pass { code: &code, rect, time: now - n.since, mouse: self.mouse, values: &values };
         self.back.resize((pw * ph * 4) as usize, 0);
-        let _ = alpha;
         if let Ok(g) = self.gpu.get_or_insert_with(|| Gpu::new(pw, ph)) {
             g.run(self.map.data(), &[pass], &mut self.back)?;
             self.map.data_mut().copy_from_slice(&self.back);
@@ -551,6 +552,29 @@ impl Scene {
         self.map.stroke_path(&edge, &p(crate::ink::RED, 1.0), &crate::ink::round(2.0), Transform::identity(), None);
         paths.iter().for_each(|t| self.map.fill_path(t, &p(crate::ink::INK, 1.0), FillRule::Winding, Transform::identity(), None));
     }
+}
+
+/// Where a node with a shader is, which its author does not hear of.
+const PLACE: &str = "nodeX nodeY nodeW nodeH nodeAlpha";
+fn all_names(own: &[String]) -> Vec<String> {
+    own.iter().cloned().chain(PLACE.split(' ').map(String::from)).collect()
+}
+
+/// The author's text sees a picture as large as its node, with its own corner, and is laid over what is there by the alpha it gives.
+fn whole(code: &str) -> String {
+    format!("vec2 nodeFull;
+vec4 nodeTexture(texture2d<float> t, vec2 uv) {{ return texture(t, (vec2(nodeX, nodeY) + uv * vec2(nodeW, nodeH)) / nodeFull); }}
+#define mainImage nodeImage
+#define texture nodeTexture
+#line 1 \"effect\"
+{code}
+#undef mainImage
+#undef texture
+void mainImage(out vec4 c, in vec2 at) {{
+nodeFull = iResolution.xy; vec4 under = texture(iChannel0, at / nodeFull); vec4 over = vec4(0.0, 0.0, 0.0, 1.0);
+iResolution = vec3(nodeW, nodeH, 1.0); iMouse = iMouse - vec4(nodeX, nodeY, nodeX, nodeY);
+nodeImage(over, at - vec2(nodeX, nodeY)); c = vec4(mix(under.rgb, over.rgb, clamp(over.a * nodeAlpha, 0.0, 1.0)), 1.0); }}
+")
 }
 
 /// Light round a shape, in its place in the order. It is worked out four times smaller and only where it reaches.
