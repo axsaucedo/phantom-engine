@@ -221,7 +221,8 @@ impl Pane {
             self.held.drain(..n.map_or(1, char::len_utf8));
             return Some(n.map(Event::Key));
         }
-        if b[1] == b'_' {
+        // An answer about a picture. Alt and _ begin in the same way.
+        if b[1] == b'_' && b.get(2).is_none_or(|c| *c == b'G') {
             let end = b.windows(2).position(|w| w == b"\x1b\\")?;
             self.held.drain(..end + 2);
             return Some(None);

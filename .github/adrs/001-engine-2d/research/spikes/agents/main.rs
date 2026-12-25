@@ -141,7 +141,8 @@ fn layout(agents: &mut [Agent], now: Instant) {
         put(agents, i, (n % 4) as f32 * (SIZE.0 + 70.0), y + (n / 4) as f32 * PITCH, now);
     }
     // Two that say they opened each other are no tree, and still need a place.
-    agents.iter_mut().filter(|a| a.x.end().is_nan()).for_each(|a| (a.x, a.y) = (Glide::new(0.0), Glide::new(y + 2.0 * PITCH)));
+    let lost = agents.iter_mut().filter(|a| a.x.end().is_nan()).enumerate();
+    lost.for_each(|(n, a)| (a.x, a.y) = (Glide::new(n as f32 * (SIZE.0 + 70.0)), Glide::new(y + 2.0 * PITCH)));
 }
 
 /// The shape of the program: a diamond, a square in a square, two chevrons, or a prompt, as ph's own marks.
@@ -302,7 +303,7 @@ fn draw(ink: &mut Ink, l: &Look, c: &Canvas, agents: &[Agent]) {
     if !list.is_empty() {
         let high = 74.0 + list.len() as f32 * ROW;
         glass(ink, wide - LIST - 28.0, 28.0, LIST, high);
-        ink.fill(l.bold.text("waiting for you", wide - LIST - 2.0, 70.0, 24.0), Hue::Of(INK), 1.0);
+        ink.fill(l.bold.text(&format!("{} waiting for you", agents.iter().filter(|a| a.waits()).count()), wide - LIST - 2.0, 70.0, 24.0), Hue::Of(INK), 1.0);
         for (n, i) in list.iter().enumerate() {
             let (a, y) = (&agents[*i], 90.0 + n as f32 * ROW);
             sign(ink, &a.state, wide - LIST + 12.0, y + ROW * 0.45, 13.0, l.t);
@@ -405,7 +406,7 @@ fn main() {
     let mut p = Pane::open();
     let (mut open, mut wrong, mut shells, mut said): (Option<String>, String, usize, String) = (None, String::new(), 0, String::new());
     let mut spent = 0.0f32;
-    let mut touched = Instant::now();
+    let (mut touched, mut answered) = (Instant::now(), Instant::now());
     loop {
         let size = p.pixels();
         let (w, h) = size;
@@ -417,6 +418,8 @@ fn main() {
             while let Ok(r) = ph.try_recv() {
                 let now = Instant::now();
                 let before = agents.len();
+                let held = c.holds().map(|i| agents[i].id.clone());
+                answered = now;
                 match r.and_then(|j| read(&j, &mut agents, now)) {
                     Ok((n, news)) => {
                         (shells, wrong) = (n, String::new());
@@ -430,6 +433,10 @@ fn main() {
                     }
                     Err(e) => wrong = e,
                 }
+                // Another may have its place in the list by now.
+                if let Some(id) = held {
+                    c.renumber(agents.iter().position(|a| a.id == id));
+                }
             }
             let now = Instant::now();
             draw(&mut ink, &Look { bold: &bold, plain: &plain, t: began.elapsed().as_secs_f32(), now, open: open.as_deref() }, &c, &agents);
@@ -438,6 +445,10 @@ fn main() {
             if fresh {
                 out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows));
                 fresh = false;
+            }
+            let silent = now.saturating_duration_since(answered).as_secs();
+            if silent >= 5 {
+                wrong = format!("ph has not answered for {silent} s, this is how it was then");
             }
             let count = if wrong.is_empty() { format!("{} agents, {shells} other panes", agents.len()) } else { wrong.clone() };
             out += &p.line(&format!("{said} {count}   click for details, drag, wheel {}, n who waits, f fit, l lay out, q ends   draw {spent:.1} ms", if c.wheel_pans { "pans" } else { "zooms" }));
@@ -452,6 +463,11 @@ fn main() {
                 (heard, touched) = (true, at);
                 if let Event::Move(0, x, y) = e {
                     said = format!("@{x},{y}@");
+                }
+                // These move the view themselves, so the hand lets go first.
+                if matches!(e, Event::Key('f' | 'l' | 'n')) {
+                    c.renumber(None);
+                    agents.iter_mut().for_each(|a| a.lift.to(0.0, at));
                 }
                 match e {
                     Event::Key('q' | '\x03') | Event::Gone => return,

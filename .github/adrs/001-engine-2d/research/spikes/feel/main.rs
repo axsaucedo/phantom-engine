@@ -121,7 +121,13 @@ fn main() {
                     Event::Resize => break 'draw,
                     Event::Key('w') => c.wheel_pans ^= true,
                     Event::Key('g') => snap ^= true,
-                    Event::Key('f') => c.camera.fit(all(&things), (w as f32, h as f32), 1.4, at),
+                    Event::Key('f') => {
+                        if let Some(i) = c.holds() {
+                            things[i].lift.to(0.0, at);
+                        }
+                        c.renumber(None);
+                        c.camera.fit(all(&things), (w as f32, h as f32), 1.4, at)
+                    }
                     _ => {}
                 }
                 heard = heard.or(Some(at));
