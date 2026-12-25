@@ -5,8 +5,9 @@ use crate::ink::*;
 pub use crate::pane::Part;
 use tiny_skia::*;
 
-/// A tile in cells, unless with_tile says another. Few and large ones cost less to send, small ones less to draw.
-const TILE: (u32, u32) = (14, 6);
+/// A tile in cells, unless with_tile says another. Few and large ones cost less to send, small ones less to draw. Of six sizes this one cost
+/// least for the program and ph together.
+const TILE: (u32, u32) = (14, 3);
 /// How far light reaches past its line, in small pixels: two blurs of 1 and two of 5, one for the soft enlarging, and one for a smooth edge.
 const REACH: usize = 14;
 

@@ -1,5 +1,5 @@
 //! What a live canvas costs. Twelve cards, four at work with lights that run round them and along their links. Keys: r rest, l lights 20 times a
-//! second, 1 everything drawn again and sent whole, 2 only what changed, q ends. The mouse drags a card.
+//! second, 1 everything drawn again and sent whole, 2 only what changed, 3 what changed is drawn but all is sent, q ends. The mouse drags a card.
 //! "cost check" compares the two ways over many frames, "cost time" says how long each step takes. "cost 2 14x6" starts with a way and a tile.
 #[path = "../shared/cheap.rs"]
 mod cheap;
@@ -119,9 +119,17 @@ fn step(s: &mut Scene, n: usize) -> Vec<Item> {
     v
 }
 
+/// Writes a part into a whole picture that is w wide.
+fn put(all: &mut [u8], w: u32, cell: (u32, u32), p: &Part) {
+    let wide = (p.cols * cell.0 * 4) as usize;
+    for (r, row) in p.rgba.chunks_exact(wide).enumerate() {
+        all[((p.y * cell.1) as usize + r) * w as usize * 4 + (p.x * cell.0 * 4) as usize..][..wide].copy_from_slice(row);
+    }
+}
+
 fn check() {
     let (w, h, cell) = (2352u32, 1518u32, (16, 33));
-    for tile in [(14, 6), (8, 3), (49, 4)] {
+    for tile in [(14, 3), (8, 3), (49, 4)] {
         let (mut s, mut whole, mut cheap) = (Scene::new((w, h)), Ink::new(w, h), Cheap::with_tile(w, h, cell, tile));
         // What a terminal would show: only the parts are written into it.
         let mut shown = vec![0u8; (w * h * 4) as usize];
@@ -130,12 +138,7 @@ fn check() {
             let items = step(&mut s, n);
             whole.show(&items);
             let parts = cheap.draw(&items);
-            for p in &parts {
-                let wide = (p.cols * cell.0 * 4) as usize;
-                for (r, row) in p.rgba.chunks_exact(wide).enumerate() {
-                    shown[((p.y * cell.1) as usize + r) * w as usize * 4 + (p.x * cell.0 * 4) as usize..][..wide].copy_from_slice(row);
-                }
-            }
+            parts.iter().for_each(|p| put(&mut shown, w, cell, p));
             assert!(shown.chunks_exact(4).all(|p| p[3] == 255), "a place that nothing was drawn on");
             for (a, b) in shown.iter().zip(whole.map.data()) {
                 most = most.max(a.abs_diff(*b));
@@ -190,7 +193,7 @@ fn main() {
         _ => {}
     }
     let mut way = args.first().and_then(|a| a.parse().ok()).unwrap_or(2);
-    let tile = args.get(1).and_then(|a| a.split_once('x')).and_then(|(c, r)| Some((c.parse().ok()?, r.parse().ok()?))).unwrap_or((14, 6));
+    let tile = args.get(1).and_then(|a| a.split_once('x')).and_then(|(c, r)| Some((c.parse().ok()?, r.parse().ok()?))).unwrap_or((14, 3));
     let mut p = Pane::open();
     let mut lights = true;
     'size: loop {
@@ -199,6 +202,7 @@ fn main() {
         let mut s = Scene::new((w, h));
         let mut whole = Ink::new(w, h);
         let mut cheap = Cheap::with_tile(w, h, p.cell, tile);
+        let mut all = vec![0u8; (w * h * 4) as usize];
         let (mut fresh, mut grip, mut said, mut spent) = (true, (0.0, 0.0), String::new(), 0.0f32);
         let mut lit = Instant::now();
         loop {
@@ -224,11 +228,19 @@ fn main() {
                     cheap = Cheap::with_tile(w, h, p.cell, tile);
                 }
                 let parts = cheap.draw(&items);
-                out += &p.parts(100, &parts, fresh);
+                if way == 2 {
+                    out += &p.parts(100, &parts, fresh);
+                } else {
+                    parts.iter().for_each(|part| put(&mut all, w, p.cell, part));
+                    out += &p.picture(1, &all, w, h, cols, rows);
+                    if fresh {
+                        out += &Pane::places(1, 0, 0, cols, rows);
+                    }
+                }
             }
             fresh = false;
             spent += (now.elapsed().as_secs_f32() * 1e3 - spent) * 0.1;
-            out += &p.line(&format!("{said} way {way} of 1 all, 2 what changed   {}   r rest, l lights, drag a card, q ends   {spent:.1} ms", if lights { "lights" } else { "rest" }));
+            out += &p.line(&format!("{said} way {way} of 1 all, 2 what changed, 3 drawn as 2 and sent as 1   {}   r rest, l lights, drag a card, q ends   {spent:.1} ms", if lights { "lights" } else { "rest" }));
             p.frame(&out);
             // Wait for something to show. All that came while the last frame was drawn goes into one.
             let mut news = false;
@@ -247,7 +259,7 @@ fn main() {
                         Event::Key('q' | '\x03') | Event::Gone => return,
                         Event::Key('r') => lights = false,
                         Event::Key('l') => lights = true,
-                        Event::Key(c @ '1'..='2') => (way, fresh) = (c as u32 - 48, true),
+                        Event::Key(c @ '1'..='3') => (way, fresh) = (c as u32 - 48, true),
                         Event::Resize => continue 'size,
                         Event::Press(0, x, y) => grip = s.grab(x, y).unwrap_or_default(),
                         Event::Move(0, x, y) => {
