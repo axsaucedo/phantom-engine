@@ -2,12 +2,13 @@
 
 Three records, rewritten after round 3. Each decision has its options in one line and my recommendation in bold. **All are proposed. Nothing is decided until you say so.** The evidence is in [round-3-findings.md](../research/round-3-findings.md), with the options side by side at its top.
 
-Look at these first, in a large ph pane. `ctrl-c` ends each.
+Look at these first, in a large ph pane. `ctrl-c` ends each, and `q` the last.
 
 ```sh
 make -C engine-2d spike-play A=orb/orb
 make -C engine-2d spike-play A=script/storm
 make -C engine-2d spike-play A=show/board
+make -C engine-2d spike-skia A=waves
 ```
 
 ## ADR-001: what the engine is
@@ -22,7 +23,7 @@ make -C engine-2d spike-play A=show/board
 
 - a. The processor alone. The simplest, and up to ten times dearer when things move. No shaders.
 - b. The graphics card through Metal, all our own. It runs today, and nothing in it is from others. Large shapes that change in every frame stay dear, 93% of a core for a panel of waves, and it lacks other scripts, SVG files and most clipping.
-- **c. Skia draws, and our own shaders run between its drawings (recommended).** The same waves cost 8%, and what b lacks is there. The price is a program of 10 MB in place of 2, 110 to 260 MB of memory in place of about 100, and C++ that others build and we cannot mend.
+- **c. Skia draws, and our own shaders run between its drawings (recommended).** The same waves cost 8%, and what b lacks is there. The price is a program of 12 MB in place of 2, 110 to 260 MB of memory in place of about 100, and C++ that others build and we cannot mend.
 
 I had expected b. The trial turned it: c ends the one weak point and takes several hundred lines away from us. It is proven as a drawer and in how the two take turns, and not yet under the whole engine, so that is the first thing to build. If it fails there, b is ready.
 

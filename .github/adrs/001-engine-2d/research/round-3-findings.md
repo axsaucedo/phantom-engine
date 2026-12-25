@@ -12,7 +12,7 @@
 
 ## See it
 
-In a large ph pane. `ctrl-c` ends each.
+In a large ph pane. `ctrl-c` ends each, and `q` the last.
 
 ```sh
 make -C engine-2d spike-play A=orb/orb
@@ -21,6 +21,7 @@ make -C engine-2d spike-play A=script/bricks
 make -C engine-2d spike-play A=canvas/panel
 make -C engine-2d spike-play A=show/board
 make -C engine-2d spike-play A=show/neon F=--neon
+make -C engine-2d spike-skia A=waves
 ```
 
 Change `state` in `tmp/play/orb/mood.json` while the orb runs: `idle`, `working`, `blocked`, `done` or `error`.
@@ -32,7 +33,7 @@ Change `state` in `tmp/play/orb/mood.json` while the orb runs: `idle`, `working`
 | **A. Six parts** (round 2) | Boards, graphs, maps, forms | 2,300 | nothing | 20% with lights, 45% in a drag | Each new idea needs a change in the engine |
 | **B. General, on the processor** | Any shape, text, glow, sparks, motion. No shaders | about 2,500 | nothing | 50 to 139% | Too dear for a pane that always moves |
 | **C. General, on the graphics card, all our own** | The same, with shaders as on Shadertoy, and tens of thousands of sparks | 3,200 | Metal, so a Mac. Nothing to download | **6 to 32%**, but 93% for large shapes that change in every frame | We own the Metal code, about 700 lines. A bad shader can disturb the screen |
-| **D. As C, but Skia draws** and our shaders run between | The same, with all scripts, SVG files, clipping and every way of blending | about 3,000, my estimate | Skia: 20 MB fetched once, C++ that others built | **8% for the scenes tried,** also the one that costs C 89% | A program of 10 MB, 110 to 260 MB of memory, and faults in Skia that we cannot mend |
+| **D. As C, but Skia draws** and our shaders run between | The same, with all scripts, SVG files, clipping and every way of blending | about 3,000, my estimate | Skia: 20 MB fetched once, C++ that others built | **8% for the scenes tried,** also the one that costs C 89% | A program of 12 MB, 110 to 260 MB of memory, and faults in Skia that we cannot mend |
 | **T. The terminal's shader** | A light on what is in ph's neon colour, turning while we send nothing | 10 more, on any of them | ph and Ghostty | none for us | One shader for all. It cannot be ours |
 
 Cost is of our program, in percent of one core, at the size of a full tab. The lines of the spikes are counted, without the widgets. A product also needs checks, more fonts and the faults mended, so I expect D to end near 4,000 and C near 4,500. **I recommend D, with T as a present on top.** C is the choice if you want nothing from others in it. The page for agents and all that they wrote stay the same under both. D is tried as a drawer and in how the two take turns, and not yet under the whole engine.
