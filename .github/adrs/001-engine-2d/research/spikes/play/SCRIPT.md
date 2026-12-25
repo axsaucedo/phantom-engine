@@ -1,6 +1,6 @@
 # play: a 2D scene as a script
 
-You write one JavaScript file. `play app.js` runs it in a terminal pane and starts it anew whenever you save it. Nodes are plain objects: change a field and the picture follows.
+You write one JavaScript file. `play app.js` runs it in a terminal pane and starts it anew whenever you save it. Nodes are plain objects: change a field and the picture follows. What you never set reads as its default: 0 for `x`, `y` and `rotation`, 1 for `scale` and `alpha`.
 
 ```js
 const ball = stage.add(circle({ id: "ball", x: 800, y: 200, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));

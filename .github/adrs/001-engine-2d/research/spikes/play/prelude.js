@@ -17,10 +17,11 @@
     },
     toFront() { const p = this.parent; if (p) { p.children = p.children.filter(c => c !== this); p.children.push(this); } return this; },
   };
+  const base = Object.assign({}, methods, { x: 0, y: 0, rotation: 0, scale: 1, alpha: 1, visible: true });
   const node = (type, props = {}, kids = []) => {
     if (props === null || typeof props !== "object" || Array.isArray(props)) throw new Error(type + "() takes an object, such as " + type + "({ x: 10, y: 20 })");
-    const n = { type, id: "n" + ++count };
-    for (const k in methods) hidden(n, k, methods[k]);
+    // What is not set can be read all the same, and only what is set goes into the scene.
+    const n = Object.assign(Object.create(base), { type, id: "n" + ++count });
     hidden(n, "handlers", {}); hidden(n, "parent", null);
     const { children, ...rest } = props;
     Object.assign(n, rest);

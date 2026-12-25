@@ -175,17 +175,27 @@ impl Play {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // To compare: the processor alone, and the shader of ph, which lights its neon colour in rows that have a neon letter.
+    let mut flag = |f: &str| { let was = args.len(); args.retain(|a| a != f); args.len() < was };
+    let (plain, neon) = (flag("--plain"), flag("--neon"));
+    // The folder that files are named from, for who may not change into it.
+    if let Some(i) = args.iter().position(|a| a == "--in") && i + 1 < args.len() {
+        let to = args.drain(i..i + 2).nth(1).unwrap();
+        if let Err(e) = std::env::set_current_dir(&to) { eprintln!("{to}: {e}"); std::process::exit(2) }
+    }
     if args.first().is_some_and(|a| a == "test") {
         return test(&args[1..]);
     }
     // An argument that is wrong is said before the terminal is taken.
     let mut play = Play::new(&args, (16, 16));
+    play.scene.plain = plain;
     let mut p = Pane::open();
     let (start, mut spent) = (Instant::now(), 0f32);
     loop {
-        let (w, h) = p.pixels();
-        let (cols, rows) = (p.cols, p.rows - 1);
+        let (mut w, h) = p.pixels();
+        let (mut cols, rows) = (p.cols, p.rows - 1);
+        if neon && cols > 1 { (w, cols) = (w - p.cell.0, cols - 1) }
         play.scene.resize(w, h);
         let (mut fresh, mut said) = (true, String::new());
         'draw: loop {
@@ -196,7 +206,10 @@ fn main() {
                 // On the card the picture lands in the file that ph reads. What the card cannot do the processor draws.
                 let on_card = match play.scene.on_card(now, p.room(1, (w * h * 4) as usize)) { Ok(b) => b, Err(e) => { play.scene.wrong = e; false } };
                 let mut out = if on_card { p.place(1, w, h, cols, rows) } else { play.draw(now); p.picture(1, play.scene.map.data(), w, h, cols, rows) };
-                if fresh { out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows)) }
+                if fresh {
+                    out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows));
+                    if neon { (1..=rows).for_each(|r| out += &format!("\x1b[{r};{}H\x1b[38;2;184;44;255m·\x1b[0m", cols + 1)) }
+                }
                 fresh = false;
                 spent += (began.elapsed().as_secs_f32() * 1000.0 - spent) * 0.1;
                 let log = LOG.with(|l| l.borrow().last().cloned().unwrap_or_default());

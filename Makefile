@@ -1,4 +1,4 @@
-.PHONY: help spike spike-app spike-measure
+.PHONY: help spike spike-app spike-play spike-measure
 help: ## list the targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-10s %s\n", $$1, $$2}'
 
@@ -13,6 +13,12 @@ APPS := $(CURDIR)/tmp/apps
 spike-app: ## run an application that was built on stage in this pane: make spike-app A=both (both board graph ask map)
 	@$(CARGO) && mkdir -p $(APPS) && cp $(SPIKES)/stage/built-b/* $(SPIKES)/stage/built-c/* $(SPIKES)/stage/map.py $(APPS)
 	@$(CURDIR)/tmp/target/release/stage run $(if $(filter map ask,$(A)),--every 1) --watch $(APPS)/$(A).py python3 $(APPS)/$(A).py
+
+PLAY := $(CURDIR)/tmp/play
+
+spike-play: ## run something made with play in this pane: make spike-play A=script/storm (script, canvas or print, then / and panel, storm or bricks; orb/orb; show/ and board, shapes, glass or neon), F=--plain without the graphics card
+	@$(CARGO) && mkdir -p $(PLAY) && cp -R $(SPIKES)/play/built/. $(SPIKES)/play/show $(PLAY)/
+	@$(CURDIR)/tmp/target/release/play --in $(PLAY)/$(dir $(A)) $(F) $(if $(filter print/%,$(A)),run python3 $(notdir $(A)).py,$(notdir $(A)).js)
 
 spike-measure: ## measure a spike in a ph of its own: make spike-measure S=ways A=2
 	@$(CARGO) && python3 $(SPIKES)/shared/measure.py 5 60 $(CURDIR)/tmp/target/release/$(S) $(A)
