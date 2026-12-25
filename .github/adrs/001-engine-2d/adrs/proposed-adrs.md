@@ -1,65 +1,72 @@
 # Proposed ADRs
 
-Three records, rewritten after round 2. Each decision has its options in one line and my recommendation in bold. **All are proposed. Nothing is decided until you say so.** The evidence is in [round-2-findings.md](../research/round-2-findings.md) and [round-1-findings.md](../research/round-1-findings.md).
+Three records, rewritten after round 3. Each decision has its options in one line and my recommendation in bold. **All are proposed. Nothing is decided until you say so.** The evidence is in [round-3-findings.md](../research/round-3-findings.md), with the options side by side at its top.
 
-Try these first, in a large ph pane. `ctrl-c` ends the first two, `q` the third.
+Look at these first, in a large ph pane. `ctrl-c` ends each.
 
 ```sh
-make -C engine-2d spike-app A=both
-make -C engine-2d spike-app A=map
-make -C engine-2d spike S=feel
+make -C engine-2d spike-play A=orb/orb
+make -C engine-2d spike-play A=script/storm
+make -C engine-2d spike-play A=show/board
 ```
 
-## ADR-001: how an application is written
+## ADR-001: what the engine is
 
-**1. What does an agent write?**
+**1. How general?**
 
-- a. A scene file with its data beside it. Nothing runs, so it is safe to show. It needs a small language of its own for lists and conditions, and that is where the worker lost its time.
-- **b. A program in any language that prints the whole scene as a line of JSON when something changes, and reads clicks and drops as lines of JSON (recommended).** A widget is a function. The engine finds what changed, glides it, and says what is wrong and where.
-- c. Rust code against a library. The most control, many times the lines, and a build for every change.
+- a. Six parts, as in round 2. Boards and maps, and nothing else.
+- **b. A general 2D scene, with the widgets as a library on top (recommended).** Shapes, paths, text, images, light, sparks, shaders, motion. Cards, links and graphs are a file of JavaScript that anybody can change.
+- c. b with more: an editor, physics, sound. None of it is needed when everything is made by programs.
 
-A scene that never changes can still be a plain file under b, since `cat` prints it.
+**2. What draws it?**
 
-**2. How large is the vocabulary?**
+- a. The processor alone. The simplest, and four to ten times dearer when things move. No shaders.
+- **b. The graphics card through Metal, with our own code (recommended).** The processor draws a shape once, and the card does the rest. About 700 lines for the card. Macs only.
+- c. Skia. More from the start, such as SVG files, for 20 MB that others built. Not tried, since it waits for the download. If you want to be sure, say yes to that one before you decide this.
 
-- **a. Six parts: box, text, bar, sign, path, link (recommended).** The engine decides glow, colour and motion, so everything looks like one family. New parts only when two applications need them.
-- b. More control for applications: own colours, own glow, own timing. More freedom, and every agent invents a look.
+**3. Which language?** **Rust (recommended).** C and Zig are a little faster in one loop and bring no library that Rust cannot call. All we have works in Rust.
 
-**3. How does an agent see what it made?** **By the test mode: it clicks, drags, prints the tree and saves a picture, without a screen (recommended).** All three workers built everything with it. The alternative is that you look at each version for them.
+**What it needs:** `tiny-skia` 0.12.0, `ttf-parser` 0.25.1, and `objc2` 0.6, `objc2-foundation` 0.3 and `objc2-metal` 0.3 for the card. All are in the cargo cache already, and yes to this record approves them. Core Text gives the letters of other scripts, and JavaScriptCore runs the scripts. Both are part of macOS.
 
-## ADR-002: how it draws, and what it may cost
+## ADR-002: what an agent writes
 
-**1. What is drawn and sent?**
+**1. Which way?**
 
-- a. Everything, each time. The simplest, and a drag costs 164% of a core.
-- **b. Only what changed is drawn, and the whole picture is sent (recommended).** A drag costs 45%. About 220 more lines, with a check that it is the same picture.
-- c. Only what changed is drawn and sent. The same for us, a little more for ph. It would be better if Ghostty turns out to be the dear part.
+- a. Only a program that prints scenes, in any language. Good for what changes now and then, and clumsy for motion.
+- b. Only a script in JavaScript inside the engine. Best for motion.
+- **c. Both, since they make the same scene (recommended).** The page leads with the script. A map or a board can be printed from Python as before. The second way costs about 60 lines.
 
-**2. The budget, as a check that fails when it is broken:** **nothing sent at rest, lights under 25% of a core and a drag under 80% at full size, 95% of frames within 20 ms (recommended).** My goal for lights was 15%, and an application reaches 20%. I would start at 25, so that the check does not fail by chance, and lower it when that is earned.
+**2. Which words?** **Those that models know already (recommended):** SVG and CSS for shapes and paint, PixiJS for nodes, Shadertoy for shaders, and the canvas of a browser for who prefers it. The other choice is words of our own, and each of them must be learned from the page.
 
-**3. When does it rest?** **As ph does: a minute after your last key or click, 5 seconds on battery (recommended).** The spike rests after two minutes with nothing new. A new state is still shown at once.
+**3. How free are shaders?**
 
-Pictures only, with one row of real text at the bottom, and no version in cells. Drawn with `tiny-skia` 0.12.0, and letters with `ttf-parser` 0.25.1. Both are in the cargo cache already, and yes to this record approves them.
+- a. A fixed set of effects by name. Nothing can go wrong, and nothing new can be made.
+- **b. Any shader as text, with a guard (recommended).** A new one is tried in small pieces and refused above 200 ms a frame. **One thing is not solved: a loop without an end in a shader can freeze your screen until macOS stops it.** So the engine must also refuse loops whose end it cannot see. That comes first when building.
 
-## ADR-003: what is built first, and where it stands
+**4. How does an agent see what it made?** **By the test mode (recommended),** with a clock of its own, clicks, drags and pictures.
+
+## ADR-003: what is built first
 
 **1. How far does the first version go?**
 
-- a. The engine only, with the page and its checks.
-- **b. The engine, the map as its first application, and both beside an agent in one tab (recommended).** With links that go round cards, text that wraps, and letters of other scripts. You open the tab with one command. Nothing in ph has to change first.
-- c. The same, once ph has a feed of changes and tells a program when it is hidden. Better at rest, but it waits on ph.
+- a. The engine with its page, checks and widgets.
+- **b. The same, and in the always-on tab beside the agent: the map, and the agent as a living orb (recommended).** You open the tab with one command. Nothing in ph has to change first.
+- c. All of it, once ph has a feed of changes.
 
-**2. How does it get into the always-on tab?** **As an ordinary pane beside the agent, in one file that the agent may edit (recommended).** ph's research says the session is an ordinary pane too. A place made for it in ph can come later, and is ph's to decide.
+**2. The budget, as a check that fails when it is broken:** **nothing sent at rest, under 15% of a core at 60 pictures a second for the board, the orb and the storm, and 95% of frames within 20 ms (recommended).** What moves by itself goes at 20 or 30 a second, and all rests a minute after your last key, as ph does.
 
-**3. What of the 3D renderer?** **Nothing shared (recommended).** We copy its way to send a picture, and tell it about the memory map.
+**3. The light of ph's shader?** **As a switch that is off (recommended).** It is free and pretty, but it hangs on a trick. It becomes the rule only if ph promises it.
 
-**One thing to know about b in ADR-001:** an application is a program and runs with your rights, as an agent's shell does. It is no place for code from strangers.
+**4. The 3D renderer?** **Nothing shared, but we copy its way to talk to Metal (recommended).**
+
+**One thing to know:** an application is a program and runs with your rights, whichever way it is written. A script in the engine can read and write files and start commands too. It is no place for code from strangers.
 
 ## What I need from you
 
-1. Yes, or another letter for a decision: ADR-001 (1b, 2a, 3), ADR-002 (1b, 2, 3), ADR-003 (1b, 2, 3).
-2. How do `feel` and `both` feel in the hand? And should the wheel zoom, as now, or move the picture? In `feel`, `w` switches it.
-3. May I open one Ghostty window behind yours, to measure its share? It can turn ADR-002 from b to c, and nothing else waits for it.
-4. May I pass the four lines for ph on to the phactory session? I have only written them in `PH-FEEDBACK.md`.
+1. **Yes, or another letter for a decision:** ADR-001 (1b, 2b, 3), ADR-002 (1c, 2, 3b, 4), ADR-003 (1b, 2, 3, 4).
+2. **The downloads,** in the table at the top of [proposed-research-round-3.md](../research/proposed-research-round-3.md). Skia could turn ADR-001 2 from b to c. An hour with PixelGUI would show what others do better. `vello_cpu` and Blend2D matter less now, since the processor draws each shape only once.
+3. **How do they feel** in the hand and to the eye? No machine can say that.
+4. **One Ghostty window of ours behind yours,** to measure its share.
+5. **The lines for ph:** may they go to the phactory session?
 
-No downloads are needed. After your word I write the ADRs as decided and then the proposed plan, and stop again.
+After your word I write the ADRs as decided and then the proposed plan, and stop again.

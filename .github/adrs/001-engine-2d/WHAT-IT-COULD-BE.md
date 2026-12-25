@@ -1,19 +1,21 @@
 # What it could be
 
-It is a way for your agents to show you things and take your hand. An agent writes a small program that says what there is to see: cards, lines, signs, buttons. The engine draws it in neon in a terminal pane, moves everything smoothly, and tells the program what you clicked or dragged. It costs next to nothing when nothing happens.
+It is a small 2D engine for the terminal that agents write for. Think of three.js in two dimensions: shapes, light, sparks, shaders and motion, at true pixels, in a pane. An agent writes a short script and sees at once what it made. You can touch all of it.
 
 ## What you would see and do
 
-You open the tab that is always on. At the left is your agent, in its ordinary terminal. At the right is the map: every agent is a card, with a line from the one that opened it, a light round those that work and amber round those that need you. You click a card and go to its pane.
+You open the tab that is always on. At the left is your agent, in its ordinary terminal. At the right it is there as a living orb. It breathes when it has nothing to do and swirls when it works. It turns amber when it needs you, and small lights circle it for each one that waits. You click it, and the map of all your agents opens.
 
-You say "show me what is left before the release". The agent writes thirty lines, and the picture at the right becomes a board. You drag a card to another column, and the agent reads what you did from the file. You ask for the build inside that card, and it puts the graph there, because any widget goes into any box. Two agents have questions, and you answer them by clicking.
+You say "show me how the build is doing". The agent writes fifty lines, and there is a panel with round gauges and waves that rise with the load. You say "put that on the board", and it stands inside a card, because anything goes into anything. You drag the card to another column. While you wait, you ask for a small game, and it writes that too.
+
+None of these was built into the engine. A card is a widget from a library. A gauge is an arc and a number. The orb is a shader of sixty lines. What an agent makes well can go into the library, and the next one starts from there.
 
 ## Three shapes
 
-**The smallest useful: the map alone.** It has one purpose and is written in Rust. It is the least work, and an agent can change nothing about it without building it anew.
+**The smallest useful: cards and maps.** The six parts of round 2 with the map on them. Good for boards and graphs. Each new kind of picture would need work in the engine.
 
-**Recommended: the engine, its page, and the map as the first application, beside the agent.** The engine is about 2300 lines of Rust. The page is one screen that an agent reads before it writes. The map is about 50 lines of Python. The spikes are close to this, so what is left is to make them solid: links that go round cards, text that wraps, letters of other scripts, the budget as a check, resting as ph does, and one command that opens the tab.
+**Recommended: the general engine on the graphics card, with a library of widgets.** About 4,500 lines when it is solid, of which 3,100 exist as a spike. It has one page for agents, a test mode, and the board, the map and the orb as its first applications, in the tab beside the agent. It runs on your Mac and needs nothing downloaded.
 
-**Ambitious: a place where applications collect.** The agent keeps those it made, you call them up by name, and ph has a fixed place for them. ph feeds them its changes and tells them when nobody looks. This needs work in ph and grows out of the recommended one without starting over.
+**Ambitious: a place where it all collects.** Agents keep what they made and build on each other's work. ph gives it a fixed place, feeds it its changes, and lends its own shader to pictures that ask for it. This needs work in ph, and it grows out of the recommended one without starting over.
 
 The line counts are those of the spikes, so what is built may differ.
