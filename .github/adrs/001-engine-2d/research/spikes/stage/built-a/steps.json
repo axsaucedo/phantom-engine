@@ -1,0 +1,84 @@
+{
+ "steps": [
+  {
+   "name": "fetch",
+   "needs": [],
+   "state": "done",
+   "part": 1
+  },
+  {
+   "name": "compile",
+   "needs": [
+    "fetch"
+   ],
+   "state": "working",
+   "part": 0.4
+  },
+  {
+   "name": "docs",
+   "needs": [
+    "fetch"
+   ],
+   "state": "idle",
+   "part": 0
+  },
+  {
+   "name": "lint",
+   "needs": [
+    "fetch"
+   ],
+   "state": "error",
+   "part": 0.7
+  },
+  {
+   "name": "unit",
+   "needs": [
+    "compile"
+   ],
+   "state": "idle",
+   "part": 0
+  },
+  {
+   "name": "ship",
+   "needs": [
+    "unit",
+    "lint",
+    "docs"
+   ],
+   "state": "blocked",
+   "part": 0
+  }
+ ],
+ "columns": [
+  {
+   "name": "Todo",
+   "cards": [
+    {
+     "id": "c1",
+     "title": "Write the page"
+    },
+    {
+     "id": "c2",
+     "title": "Nightly build"
+    },
+    {
+     "id": "c3",
+     "title": "Pick a name"
+    }
+   ]
+  },
+  {
+   "name": "Doing",
+   "cards": [
+    {
+     "id": "c4",
+     "title": "Measure"
+    }
+   ]
+  },
+  {
+   "name": "Done",
+   "cards": []
+  }
+ ]
+}

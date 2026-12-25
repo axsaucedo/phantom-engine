@@ -1,0 +1,34 @@
+{
+ "columns": [
+  {
+   "name": "Todo",
+   "cards": [
+    {
+     "id": "c1",
+     "title": "Write the page"
+    },
+    {
+     "id": "c2",
+     "title": "Nightly build"
+    },
+    {
+     "id": "c3",
+     "title": "Pick a name"
+    }
+   ]
+  },
+  {
+   "name": "Doing",
+   "cards": [
+    {
+     "id": "c4",
+     "title": "Measure"
+    }
+   ]
+  },
+  {
+   "name": "Done",
+   "cards": []
+  }
+ ]
+}

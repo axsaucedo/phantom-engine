@@ -1,0 +1,129 @@
+{
+ "data": {
+  "columns": [
+   {
+    "name": "Todo",
+    "cards": [
+     {
+      "id": "c1",
+      "title": "Write the page"
+     },
+     {
+      "id": "c2",
+      "title": "Nightly build"
+     },
+     {
+      "id": "c3",
+      "title": "Pick a name"
+     }
+    ]
+   },
+   {
+    "name": "Doing",
+    "cards": [
+     {
+      "id": "c4",
+      "title": "Measure"
+     }
+    ]
+   },
+   {
+    "name": "Done",
+    "cards": []
+   }
+  ]
+ },
+ "widgets": {
+  "card": {
+   "id": "{k.id}",
+   "card": true,
+   "pad": 20,
+   "gap": 20,
+   "drag": true,
+   "on": {
+    "drop": {
+     "run": [
+      "./move.py",
+      "{id}",
+      "{on}",
+      "{index}"
+     ]
+    }
+   },
+   "children": [
+    {
+     "kind": "text",
+     "text": "{k.title}",
+     "size": 24,
+     "w": 340
+    }
+   ]
+  },
+  "column": {
+   "id": "{c.name}",
+   "card": true,
+   "pad": 20,
+   "drop": true,
+   "flow": "free",
+   "children": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 1,
+     "h": 500
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "gap": 16,
+     "children": [
+      {
+       "kind": "text",
+       "text": "{c.name}",
+       "size": 32,
+       "bold": true,
+       "color": "purple",
+       "w": 380
+      },
+      {
+       "each": "c.cards",
+       "as": "k",
+       "show": {
+        "use": "card"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "board": {
+   "flow": "right",
+   "gap": 32,
+   "align": "start",
+   "children": [
+    {
+     "each": "columns",
+     "as": "c",
+     "show": {
+      "use": "column"
+     }
+    }
+   ]
+  }
+ },
+ "show": {
+  "gap": 32,
+  "pad": 40,
+  "children": [
+   {
+    "kind": "text",
+    "text": "Board",
+    "size": 32,
+    "bold": true
+   },
+   {
+    "use": "board"
+   }
+  ]
+ }
+}
