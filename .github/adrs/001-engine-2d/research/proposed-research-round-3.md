@@ -1,12 +1,14 @@
 # Proposed research, round 3
 
-**Approved by the owner on 2026-12-25 and under way:** "ok test all these", with a wider look at languages. **One thing still waits for his word, the downloads:**
+**Approved by the owner on 2026-12-25 and under way:** "ok test all these", with a wider look at languages. **The downloads are approved too, on the same day, all four:**
 
 | | Source | Exact version | Size | Why |
 |---|---|---|---|---|
 | **1. Skia**, take this one if only one | crates.io, and a built archive from `github.com/rust-skia/skia-binaries` | `skia-safe` 0.159.0 with 15 new crates | 3.6 MB and 16.3 MB | The only one that brings shapes, text, SVG and shaders at run time together |
 | **2. vello_cpu** | crates.io | `vello_cpu` 0.5.0, 11 new crates | 1.3 MB | The newest renderer in Rust for the processor, to hold ours against |
 | **3. Blend2D** | GitHub, as source | `blend2d` at `58ca946`, `asmjit` at `c5e044a` | about 18 MB at most | Known as the fastest in C++ on the processor |
+
+| **4. PixelGUI**, new on 2026-12-25 | npm | `@zenbu-labs/pixel` 0.5.3, `@zenbu-labs/pixel-native-darwin-arm64` 0.5.3, `react` 19.2, `react-reconciler` 0.33 | about 25 MB unpacked | An open project that builds nearly this: React over an engine in Rust, for the terminal. An hour with it before the ADRs are final could save us weeks, or show why ours differs |
 
 They go under `tmp` and nowhere else. Every package and the full commits are in [round-3-downloads.md](round-3-downloads.md). Until then, everything that needs none of them runs. The Ghostty window is open too, and none is opened.
 

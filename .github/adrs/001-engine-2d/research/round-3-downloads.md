@@ -1,5 +1,7 @@
 # Round 3: what a yes to the downloads would fetch
 
+**The owner approved all four on 2026-12-25:** "ok yes download the 2d. ... if not i am approving now". Exactly this list, under `tmp` and nowhere else.
+
 Worked out on 2026-12-25 from the package index of crates.io and the GitHub API alone. Nothing of it was fetched. Crates that are not listed are in the cargo cache of this Mac already. Everything goes under `tmp`, with the versions pinned.
 
 ## List 1: Skia, through `skia-safe` 0.159.0
@@ -10,6 +12,14 @@ Worked out on 2026-12-25 from the package index of crates.io and the GitHub API 
 ## List 2: `vello_cpu` 0.5.0
 
 11 crates from crates.io: color 0.3.3, etagere 0.3.1, fearless_simd 1.4.0, fearless_simd_macros 0.1.0, glifo 0.6.0, guillotiere 0.7.0, kurbo 0.13.2, peniko 0.6.1, polycool 0.4.0, vello_common 0.5.0, vello_cpu 0.5.0.
+
+## List 4: PixelGUI, found by the survey
+
+From npm, MIT, by zenbu-labs, source at `github.com/zenbu-labs/terminal-browser` under `pixel`.
+
+- `@zenbu-labs/pixel` 0.5.3 (0.6 MB unpacked) and `@zenbu-labs/pixel-native-darwin-arm64` 0.5.3 (19.3 MB unpacked, a built program).
+- `react` 19.2.9, `react-reconciler` 0.33.0, and `scheduler` 0.27.0, which the reconciler needs. Fetched as archives and checked against the sums of the registry. npm itself does not run.
+- The package has a script that runs after installing. It is installed with `--ignore-scripts`, and the script is read first. It runs only in a ph of our own.
 
 ## List 3: Blend2D
 
