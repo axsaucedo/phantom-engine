@@ -6,9 +6,9 @@ use serde_json::{Map, Value};
 use std::collections::HashMap;
 use tiny_skia::*;
 
-const COMMON: &str = "id type x y rotation scale pivot alpha visible blend children interactive draggable cursor glow animate transition";
+const COMMON: &str = "id type x y rotation scale pivot alpha visible blend children interactive draggable glow animate transition data";
 const SHAPE: &str = "fill stroke strokeWidth dash dashOffset lineCap";
-const TYPES: [(&str, &str); 12] = [
+const TYPES: [(&str, &str); 13] = [
     ("group", "width height clip"),
     ("rect", "width height radius"),
     ("circle", "r radius"),
@@ -17,10 +17,11 @@ const TYPES: [(&str, &str); 12] = [
     ("polyline", "points"),
     ("polygon", "points"),
     ("path", "d"),
+    ("arc", "r radius start end"),
     ("text", "text fontSize fontWeight align width lineHeight"),
     ("image", "src width height"),
     ("shader", "width height code values"),
-    ("particles", "rate life speed direction spread gravity size sizeEnd color colorEnd width height"),
+    ("particles", "rate burst stretch life speed direction spread gravity size sizeEnd color colorEnd width height"),
 ];
 /// Of the root only.
 const ROOT: &str = "width height background fps";
@@ -103,7 +104,7 @@ pub fn ease(name: &str, t: f32) -> f32 {
 }
 const EASES: &str = "linear ease-in ease-out ease-in-out bounce elastic";
 /// The numbers that "animate" and "transition" can move.
-const MOVES: &str = "x y rotation scale alpha width height radius r rx ry strokeWidth dashOffset fontSize x1 y1 x2 y2";
+const MOVES: &str = "x y rotation scale alpha width height radius r rx ry strokeWidth dashOffset fontSize x1 y1 x2 y2 start end";
 
 impl Scene {
     pub fn new(w: u32, h: u32) -> Scene {
@@ -165,13 +166,15 @@ impl Scene {
             format!("{at}: there is no type \"{name}\". Did you mean \"{}\"? There are: {all}", near(name, &all))
         })?;
         let say = |e: String| format!("{at} ({name}{}): {e}", o.get("id").and_then(Value::as_str).map_or(String::new(), |i| format!(" \"{i}\"")));
-        let fields = format!("{COMMON} {}{}{}", TYPES[kind].1, if matches!(kind, 1..=8) { format!(" {SHAPE}") } else { String::new() }, if up.is_none() { format!(" {ROOT}") } else { String::new() });
+        let fields = format!("{COMMON} {}{}{}", TYPES[kind].1, if matches!(kind, 1..=9) { format!(" {SHAPE}") } else { String::new() }, if up.is_none() { format!(" {ROOT}") } else { String::new() });
         for (k, x) in o {
             if !fields.split(' ').any(|f| f == k) {
-                return Err(say(format!("it has no \"{k}\". Did you mean \"{}\"? It has: {fields}", near(k, &fields))));
+                let known = [("color", "fill"), ("colour", "fill"), ("opacity", "alpha"), ("angle", "rotation"), ("lineWidth", "strokeWidth"), ("cornerRadius", "radius"), ("rx", "radius"), ("zIndex", "toFront()")];
+                let meant = known.iter().find(|a| a.0 == k).map_or_else(|| near(k, &fields), |a| a.1);
+                return Err(say(format!("it has no \"{k}\". Did you mean \"{meant}\"? What is your own goes into \"data\". It has: {fields}")));
             }
             let want = match k.as_str() {
-                "id" | "type" | "text" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "cursor" => ("a text", x.is_string()),
+                "id" | "type" | "text" | "d" | "src" | "code" | "align" | "blend" | "lineCap" => ("a text", x.is_string()),
                 "children" | "points" | "dash" => ("a list", x.is_array()),
                 "visible" | "interactive" | "draggable" | "clip" => ("true or false", x.is_boolean()),
                 "fill" | "stroke" | "background" | "color" | "colorEnd" => ("a colour or a gradient", x.is_string() || x.is_object() || x.is_number()),
@@ -180,6 +183,7 @@ impl Scene {
                 "glow" => ("a number or an object", x.is_number() || x.is_object()),
                 "size" | "sizeEnd" | "speed" | "life" => ("a number or [least, most]", x.is_number() || x.is_array()),
                 "animate" | "values" => ("an object", x.is_object()),
+                "data" => ("", true),
                 _ => ("a number", x.is_number()),
             };
             if !want.1 {
@@ -342,6 +346,14 @@ impl Scene {
             "rect" => { let (w, h) = (f("width", 100.0), f("height", 100.0)); if f("radius", 0.0) > 0.0 { crate::ink::card(0.0, 0.0, w, h, f("radius", 0.0)) } else { Rect::from_xywh(0.0, 0.0, w, h).map(PathBuilder::from_rect) } }
             "circle" => PathBuilder::from_circle(0.0, 0.0, f("r", f("radius", 50.0))),
             "ellipse" => { let (a, b) = (f("rx", 50.0), f("ry", 30.0)); Rect::from_xywh(-a, -b, 2.0 * a, 2.0 * b).and_then(PathBuilder::from_oval) }
+            "arc" => {
+                let (r, from, to) = (f("r", f("radius", 50.0)), f("start", 0.0), f("end", 90.0));
+                let by = (to - from).clamp(-359.99, 359.99);
+                let at = |a: f32| (r * a.to_radians().cos(), r * a.to_radians().sin());
+                let ((x, y), (u, v)) = (at(from), at(from + by));
+                if by.abs() < 0.01 { return None }
+                shape::path(&format!("M{x} {y}A{r} {r} 0 {} {} {u} {v}", (by.abs() > 180.0) as u8, (by > 0.0) as u8)).ok()
+            }
             "line" => { let mut p = PathBuilder::new(); p.move_to(f("x1", 0.0), f("y1", 0.0)); p.line_to(f("x2", 100.0), f("y2", 0.0)); p.finish() }
             "text" => {
                 let (size, weight, width, tall) = (f("fontSize", 24.0), n.raw("fontWeight").unwrap_or(450.0).clamp(100.0, 900.0), n.raw("width"), n.raw("lineHeight").unwrap_or(1.3));
@@ -371,7 +383,7 @@ impl Scene {
 
     pub fn moves(&self, now: f32) -> bool {
         self.glides.values().any(|g| now < g.2 + g.3)
-            || self.nodes.iter().any(|n| matches!(n.kind(), "shader" | "particles") || n.v.get("animate").and_then(Value::as_object).is_some_and(|a| a.values().any(|a| {
+            || self.nodes.iter().any(|n| n.kind() == "shader" || n.kind() == "particles" && (n.raw("burst").is_none() || now < n.since + 2.0f32.max(n.v.get("life").map_or(2.0, |l| l.as_f64().or(l.get(1).and_then(Value::as_f64)).unwrap_or(2000.0) as f32 / 1000.0))) || n.v.get("animate").and_then(Value::as_object).is_some_and(|a| a.values().any(|a| {
                 let f = |k: &str| a.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32 / 1000.0;
                 match a.get("repeat") { Some(Value::Bool(true)) => true, r => now < n.since + f("delay") + f("duration") * (1.0 + r.and_then(Value::as_f64).unwrap_or(0.0) as f32) + 0.02 }
             })))
@@ -387,13 +399,14 @@ impl Scene {
             let mut p = Point::from_xy(x, y);
             back.map_point(&mut p);
             let n = &self.nodes[i];
-            let (w, hh) = (self.num(n, "width", 0.0, now), self.num(n, "height", 0.0, now));
+            let all_of = if n.kind() == "shader" { self.size } else { (0.0, 0.0) };
+            let (w, hh) = (self.num(n, "width", all_of.0, now), self.num(n, "height", all_of.1, now));
             let inside = match n.kind() {
                 "circle" => p.x.hypot(p.y) <= self.num(n, "r", self.num(n, "radius", 50.0, now), now),
                 "group" | "image" | "shader" | "particles" => w > 0.0 && (0.0..=w).contains(&p.x) && (0.0..=hh).contains(&p.y),
                 _ => {
                     // A thin line is hard to hit, so it has a few pixels more.
-                    let more = n.raw("strokeWidth").unwrap_or(0.0) / 2.0 + if matches!(n.kind(), "line" | "polyline" | "path") { 4.0 } else { 0.0 };
+                    let more = n.raw("strokeWidth").unwrap_or(0.0) / 2.0 + if matches!(n.kind(), "line" | "polyline" | "path" | "arc") { 4.0 } else { 0.0 };
                     self.outline(i, now).is_some_and(|o| { let b = o.bounds(); p.x >= b.left() - more && p.x <= b.right() + more && p.y >= b.top() - more && p.y <= b.bottom() + more })
                 }
             };
@@ -460,7 +473,7 @@ impl Scene {
                     let white = Value::from("#f1eaff");
                     // What nobody gave a paint is seen, and a line has no inside.
                     let (fill, stroke) = (n.v.get("fill"), n.v.get("stroke"));
-                    let open = matches!(kind, "line" | "polyline");
+                    let open = matches!(kind, "line" | "polyline" | "arc");
                     let fill = if open { None } else { fill.or(if stroke.is_none() { Some(&white) } else { None }) };
                     let stroke = stroke.or(if open { Some(n.v.get("fill").unwrap_or(&white)) } else { None });
                     if let Some(g) = n.v.get("glow") {
@@ -507,7 +520,7 @@ impl Scene {
     }
 
     /// Each one is a function of its number and the time, so nothing is kept from frame to frame: x, y, how large, and its light.
-    fn sparks(&self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<Vec<(f32, f32, f32, [f32; 3])>, String> {
+    fn sparks(&self, i: usize, t: Transform, alpha: f32, now: f32) -> Result<Vec<(f32, f32, f32, [f32; 3], (f32, f32))>, String> {
         let n = &self.nodes[i];
         let span = |k: &str, a: f32, b: f32| match n.v.get(k) { Some(Value::Array(v)) => (v.first().and_then(Value::as_f64).unwrap_or(a as f64) as f32, v.get(1).and_then(Value::as_f64).unwrap_or(b as f64) as f32), Some(v) => { let v = v.as_f64().unwrap_or(0.0) as f32; (v, v) } None => (a, b) };
         let (life, speed, size, end) = ({ let l = span("life", 1000.0, 2000.0); (l.0 / 1000.0, l.1 / 1000.0) }, span("speed", 40.0, 120.0), span("size", 2.0, 5.0), span("sizeEnd", 0.0, 0.0));
@@ -517,12 +530,15 @@ impl Scene {
         let b = n.v.get("colorEnd").map_or(Ok(a), |_| c("colorEnd", ""))?;
         let (bw, bh) = (n.raw("width").unwrap_or(0.0), n.raw("height").unwrap_or(0.0));
         let age = now - n.since;
-        let (first, last) = (((age - life.1) * rate).max(0.0) as u32, (age * rate) as u32);
+        // Those of a burst are all born at once, the others one after the other.
+        let burst = n.raw("burst").unwrap_or(0.0).clamp(0.0, 50000.0) as u32;
+        let rate = if burst > 0 { 0.0 } else { rate };
+        let (first, last) = if burst > 0 { (0, burst) } else { (((age - life.1) * rate).max(0.0) as u32, (age * rate) as u32) };
         let k = (t.sx * t.sx + t.ky * t.ky).sqrt();
         Ok((first..last).filter_map(|p| {
             let r = |s: u32| { let v = (p ^ s.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b); let v = (v ^ v >> 13).wrapping_mul(0xc2b2_ae35); (v ^ v >> 16) as f32 / u32::MAX as f32 };
             let mix = |s: (f32, f32), x: u32| s.0 + (s.1 - s.0) * r(x);
-            let (old, whole) = (age - p as f32 / rate, mix(life, 1).max(0.01));
+            let (old, whole) = (if burst > 0 { age } else { age - p as f32 / rate }, mix(life, 1).max(0.01));
             let part = old / whole;
             if !(0.0..1.0).contains(&part) { return None }
             let (to, fast) = (dir + (r(2) - 0.5) * spread, mix(speed, 3));
@@ -530,7 +546,11 @@ impl Scene {
             t.map_point(&mut at);
             let s = ((mix(size, 6) * (1.0 - part) + mix(end, 7) * part) * k).max(0.3);
             let solid = (a[3] + (b[3] - a[3]) * part) * alpha * (1.0 - part * part) * (part * 12.0).min(1.0);
-            Some((at.x, at.y, s, [0, 1, 2].map(|c| (a[c] + (b[c] - a[c]) * part) * solid)))
+            // Which way it flies in pixels, for one that is drawn as a streak.
+            let (u, v) = (to.cos() * fast, to.sin() * fast + fall * old);
+            let way = Point::from_xy(t.sx * u + t.kx * v, t.ky * u + t.sy * v);
+            let long = way.x.hypot(way.y).max(1e-3);
+            Some((at.x, at.y, s, [0, 1, 2].map(|c| (a[c] + (b[c] - a[c]) * part) * solid), (way.x / long, way.y / long)))
         }).collect())
     }
 
@@ -538,7 +558,7 @@ impl Scene {
         let all = self.sparks(i, t, alpha, now)?;
         let (w, h) = (self.map.width() as i32, self.map.height() as i32);
         let data = self.map.data_mut();
-        for (px, py, s, col) in all {
+        for (px, py, s, col, _) in all {
             let reach = s.ceil() as i32 + 1;
             // Light on light, which is what sparks are: added to what is there.
             for y in (py as i32 - reach).max(0)..(py as i32 + reach + 1).min(h) {
@@ -576,6 +596,11 @@ impl Scene {
             let mut m = Pixmap::new(w, h).unwrap();
             m.fill(Color::BLACK);
             m.fill_rect(full, &shape::paint(&self.background, full, 1.0, BlendMode::SourceOver)?, Transform::identity(), None);
+            // A grain of one step hides the steps between so few shades.
+            for (i, p) in m.data_mut().chunks_exact_mut(4).enumerate() {
+                let g = ((i as u32).wrapping_mul(0x9e37_79b1).rotate_left(13).wrapping_mul(0x85eb_ca6b) >> 30) as u8;
+                p[..3].iter_mut().for_each(|c| *c = c.saturating_add(g / 2).saturating_sub(g / 3));
+            }
             self.keep("", ground, vec![(m, [0.0, 0.0, w as f32, h as f32])])?;
         }
         if self.kept.get("*").is_none() {
@@ -596,7 +621,8 @@ impl Scene {
                 "shader" => todo.push(Do::Effect(i)),
                 "particles" => {
                     let id = self.kept["*"].layers[0].0;
-                    todo.push(Do::Lay(id, self.sparks(i, t, alpha, now)?.into_iter().map(|(x, y, s, c)| Laid { sides: [2.0 * s, 0.0, 0.0, 2.0 * s], corner: [x - s, y - s, 0.0, 0.0], tint: [c[0], c[1], c[2], 0.0] }).collect()));
+                    let long = self.nodes[i].raw("stretch").unwrap_or(1.0).clamp(1.0, 100.0);
+                    todo.push(Do::Lay(id, self.sparks(i, t, alpha, now)?.into_iter().map(|(x, y, s, c, (u, v))| (x, y, s, c, [u * s * long, v * s * long, -v * s, u * s])).map(|(x, y, _, c, [a, b, d, e])| Laid { sides: [2.0 * a, 2.0 * b, 2.0 * d, 2.0 * e], corner: [x - a - d, y - b - e, 0.0, 0.0], tint: [c[0], c[1], c[2], 0.0] }).collect()));
                 }
                 _ => {
                     let zoom = (t.sx * t.sx + t.ky * t.ky).sqrt();
@@ -605,9 +631,9 @@ impl Scene {
                     // before it is drawn anew.
                     let mut from = format!("{kind}{:.0}", (zoom.max(1e-3).ln() / 0.0953).ceil());
                     for (k, v) in &n.v {
-                        if !["x", "y", "rotation", "alpha", "scale", "pivot", "animate", "transition", "interactive", "draggable", "cursor", "visible", "blend"].contains(&k.as_str()) { from += &format!(" {k}={v}") }
+                        if !["x", "y", "rotation", "alpha", "scale", "pivot", "animate", "transition", "interactive", "draggable", "data", "visible", "blend"].contains(&k.as_str()) { from += &format!(" {k}={v}") }
                     }
-                    for k in ["width", "height", "radius", "r", "rx", "ry", "strokeWidth", "dashOffset", "fontSize", "x1", "y1", "x2", "y2"] {
+                    for k in ["width", "height", "radius", "r", "rx", "ry", "strokeWidth", "dashOffset", "fontSize", "x1", "y1", "x2", "y2", "start", "end"] {
                         if n.v.get("animate").is_some_and(|a| a.get(k).is_some()) || self.glides.contains_key(&(n.id.clone(), k.to_string())) { from += &format!(" {k}:{}", self.num(n, k, 0.0, now)) }
                     }
                     let id = n.id.clone();
@@ -707,7 +733,7 @@ impl Scene {
         let line = Stroke { width: self.num(n, "strokeWidth", 2.0, now).max(0.0), line_cap: if n.str("lineCap") == "butt" { LineCap::Butt } else { LineCap::Round }, line_join: LineJoin::Round, dash: n.v.get("dash").and_then(Value::as_array).and_then(|d| StrokeDash::new(d.iter().map(|v| v.as_f64().unwrap_or(0.0) as f32).collect(), self.num(n, "dashOffset", 0.0, now))), ..Default::default() };
         let white = Value::from("#f1eaff");
         // What nobody gave a paint is seen, and a line has no inside.
-        let open = matches!(n.kind(), "line" | "polyline");
+        let open = matches!(n.kind(), "line" | "polyline" | "arc");
         let (own, edge) = (n.v.get("fill"), n.v.get("stroke"));
         let fill = if open { None } else { own.or(if edge.is_none() { Some(&white) } else { None }) };
         let stroke = edge.or(if open { Some(own.unwrap_or(&white)) } else { None });

@@ -140,7 +140,7 @@ impl Play {
                             say(self, json!({"type": "drop", "id": h.id, "on": on, "x": round(w.0), "y": round(w.1), "nodeX": round(at.0), "nodeY": round(at.1)}));
                         }
                     }
-                    _ if hit.is_some() && hit == self.over => say(self, json!({"type": "click", "id": hit, "x": round(w.0), "y": round(w.1)})),
+                    _ if hit == self.over => say(self, json!({"type": "click", "id": hit, "x": round(w.0), "y": round(w.1)})),
                     _ => {}
                 }
             }

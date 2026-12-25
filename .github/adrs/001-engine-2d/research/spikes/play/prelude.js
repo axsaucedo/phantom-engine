@@ -25,9 +25,11 @@
     const { children, ...rest } = props;
     Object.assign(n, rest);
     for (const k of [...(children ?? []), ...kids].flat()) n.add(k);
+    // A burst that is over is of no use to anybody.
+    if (n.burst) setTimeout(() => n.remove(), Math.max(...[n.life ?? 2000].flat()));
     return n;
   };
-  for (const t of ["group", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "image", "shader", "particles"]) global[t] = (p, k) => node(t, p, k);
+  for (const t of ["group", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "arc", "text", "image", "shader", "particles"]) global[t] = (p, k) => node(t, p, k);
   const stage = node("group", { id: "stage", width: 1600, height: 1000, background: "#0d0718" });
   global.stage = stage;
   global.pointer = { x: 0, y: 0, down: false };
