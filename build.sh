@@ -15,4 +15,6 @@ done
 export SKIA_BINARIES_URL=file://$(ls $got/downloads/skia/skia-binaries-*.tar.gz)
 verb=${1:-build}
 [ $# -gt 0 ] && shift
-exec cargo "$verb" -q -j2 --release --offline --manifest-path "$root/Cargo.toml" --target-dir "$root/tmp/target" "$@"
+cargo "$verb" -q -j2 --release --offline --manifest-path "$root/Cargo.toml" --target-dir "$root/tmp/target" "$@"
+# macOS lets JavaScript be compiled to machine code only in a program that says so, which makes scripts about ten times as fast.
+[ "$verb" != build ] || codesign -s - -f --entitlements "$root/e2d.entitlements" "$root/tmp/target/release/e2d" 2>/dev/null
