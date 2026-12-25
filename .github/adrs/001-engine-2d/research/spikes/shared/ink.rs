@@ -306,10 +306,11 @@ impl Font {
 
     /// The text as it fits in a width, with three dots if it does not.
     pub fn fit(&self, text: &str, size: f32, width: f32) -> String {
-        if self.width(text, size) <= width {
+        if text.len() < 200 && self.width(text, size) <= width {
             return text.into();
         }
-        let mut s: String = text.into();
+        // No card has room for more, and each letter that is too many is measured again.
+        let mut s: String = text.chars().take(200).collect();
         while !s.is_empty() && self.width(&s, size) + self.width("…", size) > width {
             s.pop();
         }
