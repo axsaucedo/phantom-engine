@@ -68,6 +68,12 @@ impl Camera {
     pub fn moves(&self, now: Instant) -> bool {
         self.zoom.moves(now) || self.off.iter().any(|o| o.moves(now))
     }
+    /// Everything stays where it is now. Whoever takes hold of the ground, or moves it, has it at once, also in the middle of a zoom.
+    fn stop(&mut self, now: Instant) {
+        let off = self.off(now);
+        self.zoom.set(self.zoom.at(now));
+        self.place(off);
+    }
     fn place(&mut self, off: (f32, f32)) {
         self.pin = None;
         (self.off[0], self.off[1]) = (Glide::new(off.0), Glide::new(off.1));
@@ -130,6 +136,14 @@ impl Canvas {
         self.held.as_ref().and_then(|h| h.what)
     }
 
+    /// What is held has another number now, or is gone.
+    pub fn renumber(&mut self, what: Option<usize>) {
+        match (&mut self.held, what) {
+            (Some(h), Some(_)) => h.what = what,
+            _ => self.held = None,
+        }
+    }
+
     /// hit says what is at a point of the world, place where a thing is.
     pub fn event(&mut self, e: &Event, now: Instant, hit: impl Fn(f32, f32) -> Option<usize>, place: impl Fn(usize) -> (f32, f32)) -> Did {
         match *e {
@@ -137,10 +151,8 @@ impl Canvas {
                 self.mouse = (x, y);
                 let grip = self.camera.world(x, y, now);
                 let what = hit(grip.0, grip.1);
+                self.camera.stop(now);
                 let off = self.camera.off(now);
-                if what.is_none() {
-                    self.camera.place(off);
-                }
                 self.was = what.map(&place);
                 self.held = Some(Held { what, from: what.map_or((0.0, 0.0), &place), grip, off, moved: false, trail: vec![(x, y, now)] });
                 what.map_or(Did::Nothing, Did::Grab)
@@ -170,7 +182,7 @@ impl Canvas {
                     }
                 }
             }
-            Event::Release(_, x, y) => {
+            Event::Release(0, x, y) => {
                 self.mouse = (x, y);
                 let Some(h) = self.held.take() else { return Did::Nothing };
                 if !h.moved {
@@ -193,7 +205,12 @@ impl Canvas {
             }
             Event::Wheel(dx, dy, x, y, ctrl) => {
                 self.mouse = (x, y);
+                // The hand has the ground already.
+                if self.held.as_ref().is_some_and(|h| h.what.is_none()) {
+                    return Did::Nothing;
+                }
                 if self.wheel_pans && !ctrl {
+                    self.camera.stop(now);
                     let off = self.camera.off(now);
                     self.camera.place((off.0 - dx * 40.0, off.1 + dy * 40.0));
                 } else if dy != 0.0 {
