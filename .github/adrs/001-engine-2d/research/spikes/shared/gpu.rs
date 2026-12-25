@@ -560,14 +560,15 @@ impl Gpu {
         if w == 0 || h == 0 || w > 16384 || h > 16384 || rgba.len() != w * h * 4 {
             return Err(format!("no picture of a shape can be {w} by {h}"));
         }
+        // What Metal makes on the way is given back at once: with a shape that changes in every frame it would grow without end.
         // SAFETY: the size was looked at above, and the memory is as long.
-        unsafe {
+        autoreleasepool(|_| unsafe {
             let kind = MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(MTLPixelFormat::RGBA8Unorm, w, h, false);
             let t = self.device.newTextureWithDescriptor(&kind).ok_or("no room for a shape on the graphics card")?;
             t.replaceRegion_mipmapLevel_withBytes_bytesPerRow(MTLRegion { origin: ORIGIN, size: MTLSize { width: w, height: h, depth: 1 } }, 0, NonNull::new(rgba.as_ptr() as *mut _).unwrap(), w * 4);
             self.sprites.insert(id, t);
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     /// Draws sprites and effects in their order. An effect sees all that lies under it.
