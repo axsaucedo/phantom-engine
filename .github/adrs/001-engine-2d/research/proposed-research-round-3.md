@@ -1,6 +1,16 @@
 # Proposed research, round 3
 
-**You read it right: as it is, an agent can make cards, lines and diagrams, and not much else.** That limit is in the page, more than in the engine under it. A 2D engine in the sense of three.js is possible without an editor. What we don't know is what it costs in a terminal pane, whether to build or borrow it, and what an agent should write for it. This round finds out, in about an hour and a half of spikes with two workers at most. Nothing starts before your word, and the ADR letters stay open.
+**Approved by the owner on 2026-12-25 and under way:** "ok test all these", with a wider look at languages. **One thing still waits for his word, the downloads:**
+
+| | Source | Exact version | Size | Why |
+|---|---|---|---|---|
+| **1. Skia**, take this one if only one | crates.io, and a built archive from `github.com/rust-skia/skia-binaries` | `skia-safe` 0.159.0 with 15 new crates | 3.6 MB and 16.3 MB | The only one that brings shapes, text, SVG and shaders at run time together |
+| **2. vello_cpu** | crates.io | `vello_cpu` 0.5.0, 11 new crates | 1.3 MB | The newest renderer in Rust for the processor, to hold ours against |
+| **3. Blend2D** | GitHub, as source | `blend2d` at `58ca946`, `asmjit` at `c5e044a` | about 18 MB at most | Known as the fastest in C++ on the processor |
+
+They go under `tmp` and nowhere else. Every package and the full commits are in [round-3-downloads.md](round-3-downloads.md). Until then, everything that needs none of them runs. The Ghostty window is open too, and none is opened.
+
+**You read it right: as it is, an agent can make cards, lines and diagrams, and not much else.** That limit is in the page, more than in the engine under it. A 2D engine in the sense of three.js is possible without an editor. What we don't know is what it costs in a terminal pane, whether to build or borrow it, and what an agent should write for it. This round finds out, with two workers at most at once. The ADR letters stay open.
 
 ## The options
 
@@ -27,22 +37,29 @@ The lines for A are counted. The others are my guesses, and the round replaces t
 
    | | What it is | In this round |
    |---|---|---|
-   | Skia (C++) | What Chrome draws with. Shapes, text, SVG, effects, and shaders given as text while it runs. A Rust binding is kept up to date | **spike** |
-   | `vello_cpu` (Rust), Blend2D (C++) | Fast shapes on the processor, no shaders | **spike** |
-   | Cairo (C) | Old and solid, no shaders. It is on this Mac already | **spike** |
+   | Skia (C++) | What Chrome draws with. Shapes, text, SVG, effects, and shaders given as text while it runs. A Rust binding is kept up to date | **spike**, waits for the download |
+   | `vello_cpu` (Rust), Blend2D (C++) | Fast shapes on the processor, no shaders | **spike**, waits for the downloads |
+   | Cairo and Pango (C) | Old and solid, no shaders. On this Mac already | **spike** |
+   | Core Graphics, Core Text, Core Image (C and Objective-C) | What macOS itself draws with. Letters of all scripts, and effects with own kernels | **spike** |
+   | WebKit (macOS) | A web page drawn off screen: HTML, CSS, SVG, canvas and WebGL, which models know best | **spike**, for speed and memory |
+   | WebGPU in Deno (TypeScript) | Real shaders from a script, installed already | **spike** |
    | ThorVG (C++) | Shapes, SVG, Lottie animations and fixed effects. Its Rust binding calls itself unfinished | read only |
    | `vello` (Rust) | Shapes on the graphics card, with 66 new packages | read only |
    | NanoVG (C) | Small. Its Rust binding is from 2018 | read only |
    | raylib, SDL (C) | Made for games with a window of their own | read only |
 
+   **The languages** are Rust, C, C++, Go, Swift, Zig, TypeScript, Python and Lua, and others if they are worth it. For each: which 2D libraries are alive, whether it can fill a full tab in time, how it ships, and what it would cost to leave Rust. Each that is installed here draws one frame loop for real. Then the engines that keep a fast core and a script on top: Godot, LÖVE, Defold, Ebitengine, PixiJS, Bevy and others, read for what they put on which side.
+
 5. **What an agent writes.** Both ways use names that models already know, from PixiJS, SVG and CSS, instead of words of our own:
    - **Print the scene,** as now, with animation declared in it and shaders as text.
-   - **A script inside the engine,** in JavaScript, with a function that is called for every frame. macOS has the engine for it built in.
+   - **A script inside the engine,** in JavaScript, with a function that is called for every frame. macOS has the engine for it built in. The same in Lua, with LuaJIT, to compare speed and what it costs to embed.
 
    One fresh worker for each gets only the page and builds three things that are not diagrams: a panel of gauges and waves, a scene with a shader and particles, and a small toy that never stands still. I write the checks first, and count what works at once, runs, lines and guesses. I expect the script to win for motion, and printing to stay the simple way for boards and maps.
 6. **Widgets as a library.** Card, sign, bar, link and graph written on the general layer, in the language of the winner. The engine may know nothing of them, and the board with the graph inside must look and work as it does today.
 
 A fresh worker then tries to break it. If time runs short, 1, 4 with Skia, and 5 come first, since they decide the most.
+
+**The routes to effects are tested side by side,** with one scene and the same effects: on the processor, as a last pass on the graphics card, everything on the graphics card, in a borrowed renderer, and by the terminal's own shader. For each: cost, what it can do, and its caveats.
 
 ## What you get at the end
 
@@ -50,9 +67,5 @@ The table above with measured numbers, a command to see each option in a pane, n
 
 ## What I need from you
 
-1. **Yes to this round,** or what to change.
-2. **The downloads for spike 4.** They go under `tmp`, and every package and commit is in [round-3-downloads.md](round-3-downloads.md). I recommend all three. If you want only one, take Skia, because without it D stays a guess.
-   - List 1: Skia through `skia-safe` 0.159.0, 15 new packages and one archive of 15 MB, built by the makers of the binding.
-   - List 2: `vello_cpu` 0.5.0, 11 new packages.
-   - List 3: Blend2D and its helper `asmjit`, as source at two fixed commits.
-3. **The Ghostty window,** still open from round 2. It matters more now: Ghostty draws its whole window for every picture, and runs ph's shader over it. Without a window of ours that share stays unknown.
+1. **The downloads,** in the table at the top. I recommend all three.
+2. **The Ghostty window.** Ghostty draws its whole window for every picture, and runs ph's shader over it. Without a window of ours that share stays unknown.

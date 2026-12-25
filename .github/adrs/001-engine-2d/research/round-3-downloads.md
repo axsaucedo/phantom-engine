@@ -5,7 +5,7 @@ Worked out on 2026-12-25 from the package index of crates.io and the GitHub API 
 ## List 1: Skia, through `skia-safe` 0.159.0
 
 - 15 crates from crates.io: cc 1.16.0, filetime 0.2.30, js-sys 0.3.108, skia-bindings 0.159.0, skia-safe 0.159.0, skia-svg-macros 0.2.1, tar 0.4.47, tokio 1.55.0, toml 1.2.3+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, wasm-bindgen 0.2.131, wasm-bindgen-macro 0.2.131, wasm-bindgen-macro-support 0.2.131, wasm-bindgen-shared 0.2.131, web-sys 0.3.108. Some are for the web, and cargo may leave them out.
-- One archive of about 15 MB with Skia already built, which the build step of `skia-bindings` fetches from the releases of `github.com/rust-skia/skia-binaries`, tag `0.159.0`: `skia-binaries-3efd44b091e3bab76a56-aarch64-apple-darwin-ganesh-gl-jpegd-jpege-metal-pdf-svg-textlayout.tar.gz`. The people behind `rust-skia` built it, not Google. If the build step wants any other file, I stop and ask.
+- One archive of 16,322,371 bytes (sha256 `368714e779d5d5d225126afb9740a72909449ce76b80696f84bde8cc843ccb78`, as GitHub states it) with Skia already built, which the build step of `skia-bindings` fetches from the releases of `github.com/rust-skia/skia-binaries`, tag `0.159.0`: `skia-binaries-3efd44b091e3bab76a56-aarch64-apple-darwin-ganesh-gl-jpegd-jpege-metal-pdf-svg-textlayout.tar.gz`. The people behind `rust-skia` built it, not Google. If the build step wants any other file, I stop and ask.
 
 ## List 2: `vello_cpu` 0.5.0
 
