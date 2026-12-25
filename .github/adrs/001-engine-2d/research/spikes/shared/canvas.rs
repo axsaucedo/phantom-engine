@@ -116,12 +116,14 @@ pub struct Canvas {
     pub camera: Camera,
     pub mouse: (f32, f32),
     pub wheel_pans: bool,
+    /// Where the thing that was held last had been, to put it back.
+    pub was: Option<(f32, f32)>,
     held: Option<Held>,
 }
 
 impl Canvas {
     pub fn new() -> Canvas {
-        Canvas { camera: Camera::new(), mouse: (-1.0, -1.0), wheel_pans: false, held: None }
+        Canvas { camera: Camera::new(), mouse: (-1.0, -1.0), wheel_pans: false, was: None, held: None }
     }
 
     pub fn holds(&self) -> Option<usize> {
@@ -139,6 +141,7 @@ impl Canvas {
                 if what.is_none() {
                     self.camera.place(off);
                 }
+                self.was = what.map(&place);
                 self.held = Some(Held { what, from: what.map_or((0.0, 0.0), &place), grip, off, moved: false, trail: vec![(x, y, now)] });
                 what.map_or(Did::Nothing, Did::Grab)
             }
