@@ -32,6 +32,23 @@ pub fn colour(hex: u32, alpha: f32) -> Color {
     Color::from_rgba(c(16), c(8), c(0), alpha.clamp(0.0, 1.0)).unwrap()
 }
 
+/// One thing to draw. A frame is a list of these from back to front, so two frames can be compared.
+#[derive(Clone, PartialEq)]
+pub struct Item {
+    pub path: Path,
+    pub hue: Hue,
+    pub alpha: f32,
+    pub how: How,
+}
+
+#[derive(Clone, PartialEq)]
+pub enum How {
+    Fill,
+    Line(Stroke),
+    /// Light under everything, as wide as this line before it is blurred.
+    Glow(Stroke),
+}
+
 struct Todo {
     path: Path,
     hue: Hue,
@@ -91,6 +108,18 @@ impl Ink {
             let t = Transform::from_scale(1.0 / S as f32, 1.0 / S as f32);
             self.glow.stroke_path(p, &paint(hue, alpha, self.drift), &line, t, None);
         }
+    }
+
+    /// The plain way to draw a list of items: all of it, every time.
+    pub fn show(&mut self, items: &[Item]) {
+        for i in items {
+            match &i.how {
+                How::Fill => self.fill(Some(i.path.clone()), i.hue, i.alpha),
+                How::Line(s) => self.stroke_as(Some(i.path.clone()), i.hue, i.alpha, s.clone()),
+                How::Glow(s) => self.glow_as(&Some(i.path.clone()), i.hue, i.alpha, s.clone()),
+            }
+        }
+        self.finish();
     }
 
     /// Makes the picture: the ground, the light, then everything sharp in its order.
