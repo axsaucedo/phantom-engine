@@ -38,6 +38,8 @@ float2 curve(float2 p, float4 e, float bend) {
     }
     return best;
 }
+// How far the nearest of the lights is that run along a link, one every 121 pixels.
+float apart(float at, float4 b, float head) { return abs(fmod(at * b.z - head + 181.5, 121.0) - 60.5); }
 // Light as ink::spread makes it: a tight one and a wide one.
 float light(float d) { return .30 * exp(-d * d / 42) + .2 * exp(-d * d / 650); }
 
@@ -61,8 +63,8 @@ fragment float4 shape(Seen in [[stage_in]], constant float *size [[buffer(0)]], 
         float d = abs(box(p, s.a, s.b.x));
         float3 c = neon(p) * light(d) * alpha;
         if (head >= 0) {
-            float behind = fract(head - round_at(p, s.a));
-            c += (behind < .05 ? PINK : neon(p)) * light(d) * 2 * smoothstep(.16, .0, behind);
+            float behind = fract(head - round_at(p, s.a) + .5) - .5, ahead = max(-behind, 0.0) * 2 * (s.a.z + s.a.w);
+            c += mix(PINK, neon(p), smoothstep(.03, .07, behind)) * light(length(float2(d, ahead))) * 2 * smoothstep(.16, .0, behind);
         }
         return float4(c, 0);
     }
@@ -80,12 +82,12 @@ fragment float4 shape(Seen in [[stage_in]], constant float *size [[buffer(0)]], 
     }
     case 3: {
         float2 d = curve(p, s.a, s.b.x);
-        float far = min(abs(d.y - head), 1.0) * s.b.z;
+        float far = apart(d.y, s.b, head);
         return float4(neon(p) * (light(d.x) * alpha + (head >= 0 ? .8 * light(length(float2(d.x, far))) : 0)), 0);
     }
     case 4: {
         float2 d = curve(p, s.a, s.b.x);
-        float line = saturate(s.b.y / 2 + .5 - d.x) * alpha, on = head < 0 ? 0 : saturate(3.5 - length(float2(d.x, abs(d.y - head) * s.b.z)));
+        float line = saturate(s.b.y / 2 + .5 - d.x) * alpha, on = head < 0 ? 0 : saturate(3.5 - length(float2(d.x, apart(d.y, s.b, head))));
         return mix(float4(neon(p) * line, line), float4(.945, .918, 1, 1), on);
     }
     default: return letters.read(uint2(p - s.rect.xy + s.a.xy));
@@ -94,7 +96,11 @@ fragment float4 shape(Seen in [[stage_in]], constant float *size [[buffer(0)]], 
 
 // Sparks need no list: each works out where it is from its number and the time.
 struct Glint { float4 at [[position]]; float2 p; float3 c [[flat]]; };
-float part_of(uint i, uint by) { return float((i * by) >> 8) / 16777216.0; }
+float part_of(uint i, uint by) {
+    i *= by;
+    i = (i ^ i >> 15) * 0x2c1b3c6du;
+    return float((i ^ i >> 12) >> 8) / 16777216.0;
+}
 vertex Glint spark(uint v [[vertex_id]], uint i [[instance_id]], constant float *n [[buffer(0)]]) {
     float a = part_of(i + 1, 2654435769u), b = part_of(i + 1, 3242174889u), c = part_of(i + 1, 2447445413u), t = n[2];
     float2 at = float2(fract(a + t * .02 * (c - .5)) * n[0] + 30 * sin(t * .7 + b * 44), fract(b - t * .03 * (.4 + c)) * n[1]);
