@@ -32,6 +32,23 @@ pub fn colour(hex: u32, alpha: f32) -> Color {
     Color::from_rgba(c(16), c(8), c(0), alpha.clamp(0.0, 1.0)).unwrap()
 }
 
+/// One thing to draw. A frame is a list of these from back to front, so two frames can be compared.
+#[derive(Clone, PartialEq)]
+pub struct Item {
+    pub path: Path,
+    pub hue: Hue,
+    pub alpha: f32,
+    pub how: How,
+}
+
+#[derive(Clone, PartialEq)]
+pub enum How {
+    Fill,
+    Line(Stroke),
+    /// Light under everything, as wide as this line before it is blurred.
+    Glow(Stroke),
+}
+
 struct Todo {
     path: Path,
     hue: Hue,
@@ -40,12 +57,13 @@ struct Todo {
 }
 
 /// The small picture that holds the glow is this many times smaller.
-const S: usize = 4;
+pub const S: usize = 4;
 
 pub struct Ink {
     pub map: Pixmap,
-    ground: Vec<u8>,
-    glow: Pixmap,
+    /// Each colour with its grain below it, so that light can be added in one step.
+    pub ground: Vec<u16>,
+    pub glow: Pixmap,
     todo: Vec<Todo>,
     /// Turns of the colours, 0 to 1.
     pub drift: f32,
@@ -56,13 +74,13 @@ pub struct Ink {
 impl Ink {
     pub fn new(w: u32, h: u32) -> Ink {
         let (w, h) = (w.max(16), h.max(16));
-        let mut ground = vec![255; (w * h * 4) as usize];
+        let mut ground = vec![255 << 8; (w * h * 4) as usize];
         for (i, p) in ground.chunks_exact_mut(4).enumerate() {
             let (x, y) = ((i as u32 % w) as f32 / w as f32, (i as u32 / w) as f32 / h as f32);
             // Very dark purple, a little lighter at the top middle. The grain keeps the steps between so few shades from showing as rings.
             let l = (1.0 - ((x - 0.5).powi(2) * 1.6 + (y - 0.3).powi(2) * 1.4)).max(0.0);
             for (c, (low, high)) in [(6.0, 17.0), (3.0, 9.0), (13.0, 31.0)].into_iter().enumerate() {
-                p[c] = (low + (high - low) * l + grain(i)) as u8;
+                p[c] = ((low + (high - low) * l + grain(i)) as u16) << 8 | (grain(i) * 256.0) as u16;
             }
         }
         let small = |n: u32| n.div_ceil(S as u32) + 1;
@@ -91,6 +109,18 @@ impl Ink {
             let t = Transform::from_scale(1.0 / S as f32, 1.0 / S as f32);
             self.glow.stroke_path(p, &paint(hue, alpha, self.drift), &line, t, None);
         }
+    }
+
+    /// The plain way to draw a list of items: all of it, every time.
+    pub fn show(&mut self, items: &[Item]) {
+        for i in items {
+            match &i.how {
+                How::Fill => self.fill(Some(i.path.clone()), i.hue, i.alpha),
+                How::Line(s) => self.stroke_as(Some(i.path.clone()), i.hue, i.alpha, s.clone()),
+                How::Glow(s) => self.glow_as(&Some(i.path.clone()), i.hue, i.alpha, s.clone()),
+            }
+        }
+        self.finish();
     }
 
     /// Makes the picture: the ground, the light, then everything sharp in its order.
@@ -134,51 +164,62 @@ impl Ink {
 
     fn light(&mut self) {
         let (sw, sh) = (self.glow.width() as usize, self.glow.height() as usize);
-        let mut near: Vec<f32> = self.glow.data().chunks_exact(4).flat_map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]).collect();
+        let near = spread(&self.glow, (0, 0, sw, sh));
         self.glow.fill(Color::TRANSPARENT);
-        // Two widths of light: a tight one that makes the line look hot and a wide one that fills the air round it.
-        blur(&mut near, sw, sh, 1);
-        let mut wide = near.clone();
-        blur(&mut wide, sw, sh, 5);
-        for (n, w) in near.iter_mut().zip(&wide) {
-            *n = *n * 0.55 + *w * 1.5;
-        }
-        let w = self.map.width() as usize;
-        let h = self.map.height() as usize;
+        let (w, h) = (self.map.width() as usize, self.map.height() as usize);
         let band = h.div_ceil(4);
         let (near, ground) = (&near, &self.ground);
         std::thread::scope(|s| {
             for (b, out) in self.map.data_mut().chunks_mut(band * w * 4).enumerate() {
-                s.spawn(move || {
-                    let mut row = vec![0f32; sw * 3];
-                    for (y, out) in out.chunks_exact_mut(w * 4).enumerate() {
-                        let y = b * band + y;
-                        let from = &ground[y * w * 4..][..w * 4];
-                        out.copy_from_slice(from);
-                        let sy = ((y as f32 + 0.5) / S as f32 - 0.5).max(0.0);
-                        let (a, t) = (sy as usize, sy.fract());
-                        let (up, down) = (&near[a * sw * 3..][..sw * 3], &near[((a + 1).min(sh - 1)) * sw * 3..][..sw * 3]);
-                        let mut most = 0f32;
-                        for ((r, u), d) in row.iter_mut().zip(up).zip(down) {
-                            *r = u + (d - u) * t;
-                            most = most.max(*r);
-                        }
-                        if most < 0.5 {
-                            continue;
-                        }
-                        for (x, p) in out.chunks_exact_mut(4).enumerate() {
-                            let sx = ((x as f32 + 0.5) / S as f32 - 0.5).max(0.0);
-                            let (a, t) = (sx as usize * 3, sx.fract());
-                            let g = grain(y * w + x);
-                            for c in 0..3 {
-                                let v = row[a + c] + (row[a + 3 + c] - row[a + c]) * t;
-                                p[c] = (p[c] as f32 + v + g) as u8;
-                            }
-                        }
-                    }
-                });
+                s.spawn(move || lay(out, (0, b * band, w), ground, w, near, (0, 0, sw, sh)));
             }
         });
+    }
+}
+
+/// The light of a part of the small picture of glowing lines, from x, y and w by h pixels: four numbers for each, so that the compiler can do
+/// them in one step.
+pub fn spread(glow: &Pixmap, (x, y, w, h): (usize, usize, usize, usize)) -> Vec<[f32; 4]> {
+    let mut near = Vec::with_capacity(w * h);
+    for y in y..y + h {
+        near.extend(glow.data()[(y * glow.width() as usize + x) * 4..][..w * 4].chunks_exact(4).map(|p| [p[0] as f32, p[1] as f32, p[2] as f32, 0.0]));
+    }
+    // Two widths of light: a tight one that makes the line look hot and a wide one that fills the air round it.
+    blur(&mut near, w, 1);
+    let mut wide = near.clone();
+    blur(&mut wide, w, 5);
+    near.iter_mut().zip(&wide).for_each(|(n, w)| *n = std::array::from_fn(|c| n[c] * 0.55 + w[c] * 1.5));
+    near
+}
+
+/// Fills `out`, which begins at the pixel x0, y0 of the picture, with the ground and the light on it, wide pixels in each row. The rows of the
+/// ground and of `out` are those of the whole picture, full pixels long. The light may be of a part, from lx, ly in its own small pixels.
+pub fn lay(out: &mut [u8], (x0, y0, wide): (usize, usize, usize), ground: &[u16], full: usize, light: &[[f32; 4]], (lx, ly, sw, sh): (usize, usize, usize, usize)) {
+    // A row of the light made as wide as the picture serves four or eight rows of it, and the loops over whole rows are what the compiler makes fast.
+    let stretch = |a: usize| -> Vec<f32> {
+        let row = &light[(a - ly).min(sh - 1) * sw..][..sw];
+        (x0..x0 + wide)
+            .flat_map(|x| {
+                let sx = ((x as f32 + 0.5) / S as f32 - 0.5).max(0.0);
+                let (l, r, t) = (row[sx as usize - lx], row[sx as usize - lx + 1], sx.fract());
+                std::array::from_fn::<f32, 4, _>(|c| (l[c] + (r[c] - l[c]) * t) * 256.0)
+            })
+            .collect()
+    };
+    let (mut at, mut up, mut down) = (None, vec![], vec![]);
+    for (y, out) in out.chunks_mut(full * 4).enumerate() {
+        let y = y0 + y;
+        let sy = ((y as f32 + 0.5) / S as f32 - 0.5).max(0.0);
+        let (a, t) = (sy as usize, sy.fract());
+        if at != Some(a) {
+            up = if a > 0 && at == Some(a - 1) { down } else { stretch(a) };
+            down = stretch(a + 1);
+            at = Some(a);
+        }
+        let from = &ground[(y * full + x0) * 4..][..wide * 4];
+        for (((p, g), u), d) in out[..wide * 4].iter_mut().zip(from).zip(&up).zip(&down) {
+            *p = (g.saturating_add((u + (d - u) * t) as u16) >> 8) as u8;
+        }
     }
 }
 
@@ -188,37 +229,37 @@ fn grain(i: usize) -> f32 {
 }
 
 /// Twice the mean of 2r + 1 neighbours each way, which is close to a true blur.
-pub fn blur(v: &mut Vec<f32>, w: usize, h: usize, r: usize) {
-    let k = 1.0 / (2 * r + 1) as f32;
-    let mut to = vec![0f32; v.len()];
+pub fn blur(v: &mut [[f32; 4]], w: usize, r: usize) {
+    let (k, h) = (1.0 / (2 * r + 1) as f32, v.len() / w);
+    let more = |s: [f32; 4], a: [f32; 4]| std::array::from_fn(|c| s[c] + a[c]);
+    let less = |s: [f32; 4], a: [f32; 4]| std::array::from_fn(|c| s[c] - a[c]);
+    let mut to = vec![[0f32; 4]; v.len()];
     for _ in 0..2 {
-        for (from, to) in v.chunks_exact(w * 3).zip(to.chunks_exact_mut(w * 3)) {
-            let mut sum = [0f32; 3];
+        for (from, to) in v.chunks_exact(w).zip(to.chunks_exact_mut(w)) {
+            let mut sum = [0f32; 4];
             for x in 0..w + r {
-                for c in 0..3 {
-                    if x < w {
-                        sum[c] += from[x * 3 + c];
-                    }
-                    if x > 2 * r {
-                        sum[c] -= from[(x - 2 * r - 1) * 3 + c];
-                    }
-                    if x >= r {
-                        to[(x - r) * 3 + c] = sum[c] * k;
-                    }
+                if x < w {
+                    sum = more(sum, from[x]);
+                }
+                if x > 2 * r {
+                    sum = less(sum, from[x - 2 * r - 1]);
+                }
+                if x >= r {
+                    to[x - r] = sum.map(|s| s * k);
                 }
             }
         }
         // Down the picture a whole row at a time, which the compiler makes fast.
-        let mut sum = vec![0f32; w * 3];
+        let mut sum = vec![[0f32; 4]; w];
         for y in 0..h + r {
             if y < h {
-                sum.iter_mut().zip(&to[y * w * 3..][..w * 3]).for_each(|(s, a)| *s += a);
+                sum.iter_mut().zip(&to[y * w..][..w]).for_each(|(s, a)| *s = more(*s, *a));
             }
             if y > 2 * r {
-                sum.iter_mut().zip(&to[(y - 2 * r - 1) * w * 3..][..w * 3]).for_each(|(s, a)| *s -= a);
+                sum.iter_mut().zip(&to[(y - 2 * r - 1) * w..][..w]).for_each(|(s, a)| *s = less(*s, *a));
             }
             if y >= r {
-                v[(y - r) * w * 3..][..w * 3].iter_mut().zip(&sum).for_each(|(o, s)| *o = (s * k).max(0.0));
+                v[(y - r) * w..][..w].iter_mut().zip(&sum).for_each(|(o, s)| *o = s.map(|s| (s * k).max(0.0)));
             }
         }
     }

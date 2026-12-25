@@ -1,0 +1,162 @@
+{
+ "data": "steps.json",
+ "widgets": {
+  "face": {
+   "gap": 16,
+   "children": [
+    {
+     "flow": "right",
+     "gap": 12,
+     "align": "center",
+     "children": [
+      {
+       "kind": "sign",
+       "state": "{s.state}",
+       "size": 28
+      },
+      {
+       "kind": "text",
+       "text": "{s.name}",
+       "size": 24,
+       "bold": true,
+       "w": 160
+      }
+     ]
+    },
+    {
+     "kind": "bar",
+     "value": "{s.part}",
+     "w": 200
+    }
+   ]
+  },
+  "step": {
+   "id": "{s.name}",
+   "state": "{s.state}",
+   "children": [
+    {
+     "if": "s.state == 'working'",
+     "use": "live-step"
+    },
+    {
+     "if": "s.state == 'error'",
+     "use": "broken-step"
+    },
+    {
+     "if": "s.state != 'working'",
+     "children": [
+      {
+       "if": "s.state != 'error'",
+       "use": "still-step"
+      }
+     ]
+    }
+   ],
+   "gap": 0
+  },
+  "live-step": {
+   "id": "{s.name}-card",
+   "card": true,
+   "pad": 20,
+   "gap": 16,
+   "state": "{s.state}",
+   "live": true,
+   "children": [
+    {
+     "use": "face"
+    }
+   ]
+  },
+  "broken-step": {
+   "id": "{s.name}-card",
+   "card": true,
+   "pad": 20,
+   "gap": 16,
+   "state": "{s.state}",
+   "click": true,
+   "on": {
+    "click": {
+     "set": "steps.{s_n}.state",
+     "to": "working"
+    }
+   },
+   "children": [
+    {
+     "use": "face"
+    }
+   ]
+  },
+  "still-step": {
+   "id": "{s.name}-card",
+   "card": true,
+   "pad": 20,
+   "gap": 16,
+   "state": "{s.state}",
+   "children": [
+    {
+     "use": "face"
+    }
+   ]
+  },
+  "graph": {
+   "flow": "graph",
+   "gap": 60,
+   "children": [
+    {
+     "each": "steps",
+     "as": "s",
+     "show": {
+      "use": "step"
+     }
+    },
+    {
+     "each": "steps",
+     "as": "s",
+     "show": {
+      "each": "s.needs",
+      "as": "n",
+      "if": "s.state == 'working'",
+      "show": {
+       "kind": "link",
+       "from": "{n}",
+       "to": "{s.name}",
+       "state": "{s.state}",
+       "live": true
+      }
+     }
+    },
+    {
+     "each": "steps",
+     "as": "s",
+     "show": {
+      "each": "s.needs",
+      "as": "n",
+      "if": "s.state != 'working'",
+      "show": {
+       "kind": "link",
+       "from": "{n}",
+       "to": "{s.name}",
+       "state": "{s.state}",
+       "quiet": true
+      }
+     }
+    }
+   ]
+  }
+ },
+ "show": {
+  "gap": 32,
+  "pad": 40,
+  "children": [
+   {
+    "kind": "text",
+    "text": "Build",
+    "size": 32,
+    "bold": true
+   },
+   {
+    "use": "graph"
+   }
+  ]
+ }
+}
