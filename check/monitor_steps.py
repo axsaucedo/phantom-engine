@@ -4,6 +4,7 @@ import os, pathlib, shutil, subprocess, sys, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "apps/monitor")); sys.dont_write_bytecode = True
 import steps
+os.environ.pop("MAKEFLAGS", None)   # whoever runs us may have set his own, and what runs side by side would differ
 bad = 0
 def ok(what, is_ok, more=""):
     global bad; bad += not is_ok
