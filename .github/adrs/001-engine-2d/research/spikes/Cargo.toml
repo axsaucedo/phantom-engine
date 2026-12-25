@@ -1,0 +1,23 @@
+# Throwaway spikes. One package so that they share one build and one lock file.
+[package]
+name = "spikes"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+tiny-skia = "0.12"
+ttf-parser = "0.25"
+
+[[bin]]
+name = "ways"
+path = "ways/main.rs"
+
+[[bin]]
+name = "mouse"
+path = "mouse/main.rs"
+
+[profile.release]
+debug = 1 # so that a profiler can name the slow function
