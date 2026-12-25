@@ -28,7 +28,7 @@ make -C engine-2d spike S=mouse
 
 **Way 2 wins.** Letters drawn into the picture at true pixels look sharp, so real text buys nothing, and it cannot lie over a picture in ph. Sending parts saves nothing here, because drawing is what costs. In a pane a quarter as large the canvas of spike 4 takes 6 ms and 46%.
 
-**One thing nearly went wrong.** Writing whole pictures to files the usual way put about 820 MB/s on the disk, seen in `iostat` too. That would wear an SSD out. Writing through a memory map of the same file brings it to nearly nothing, and sending from 3 ms to 0.4 ms. The 3D renderer sends pictures by file as well and should be looked at.
+**One thing nearly went wrong.** Writing whole pictures to files the usual way put about 800 MB/s on the disk, by `iostat`. That would wear an SSD out. Writing through a memory map of the same file brings it down to what the machine writes anyway, also over 75 seconds, and sending from 3 ms to 0.4 ms. The 3D renderer sends pictures by file as well and should be looked at.
 
 ## 2. The mouse
 
@@ -52,7 +52,7 @@ The parts of SVG that these pictures need are few: paths, strokes with round end
 | nine wide faint strokes | 96 ms |
 | a blur at true size, as an SVG filter does | 65 ms for the blur alone |
 
-So the small blur costs 4 ms, however much glows, and it looks best to me. Press `g` in the spike to compare. 60 a second fits at full size, but only just.
+So the small blur costs 4 ms, however much glows, and in still pictures it looks smoother than the strokes. Press `g` in the spike to compare. 60 a second fits at full size, but only just.
 
 ## 4. Feel
 
@@ -63,6 +63,15 @@ Boxes, ground and zoom move with the pointer and settle in 200 ms. Full size run
 It reads `ph ls --json` once a second and changes nothing. A card says the name, the program, the state by colour and by shape, and what the agent says. Lines say who opened whom, and small lights run to those that work. At the right is who waits for you, longest first. A drag runs at 57 a second, 28 ms from mouse to frame.
 
 **What always moves costs all the time.** With lights running 20 times a second, as ph has it, the map takes about 60% of a core at full size. It rests after 2 minutes with nothing new. This is the weakest point. Drawing only the small part round the lights would cut it, and is not tried.
+
+## What a fresh worker found when it tried to break this
+
+- **The numbers hold.** It read the pictures themselves: 600 mouse moves gave 600 pictures, 13 ms in the middle, and each showed the right place. With 120 moves a second it was slower, 68 pictures a second and 22 ms.
+- **The canvas slipped in the middle of a zoom,** by up to 745 pixels. The map crashed when an agent went away while a card was held. One key made a spike deaf. All are fixed, and its own scripts now pass.
+- **A terminal that falls far behind can show a torn picture.** We write 8 files in turn, so a file is written again after 130 ms. A reader up to 120 ms late is always clean. Nothing tells us that the terminal is behind. Whether Ghostty ever is, only a look at it says: if you see a tear, tell me.
+- **Emoji and Japanese are not drawn,** since the spikes read one font. Names and messages of agents can have them, so the engine needs a second font to fall back on.
+
+Its report is in `tmp/report-break-round-1.md`.
 
 ## What was not checked
 
