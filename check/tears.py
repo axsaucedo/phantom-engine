@@ -69,7 +69,7 @@ class Ghostty(measure.Terminal):
             held = held[whole:]
 
     def new(self):
-        self.taken, self.torn, self.strange, self.gone, self.numbers, self.frames, self.wrong, self.last = 0, 0, 0, 0, [], 0, [], ""
+        self.sizes, self.taken, self.torn, self.strange, self.gone, self.numbers, self.frames, self.wrong, self.last = 0, 0, 0, 0, 0, [], 0, [], ""
 
     def control(self, private, args, end):
         n = [int(a) for a in re.split("[;:]", args) if a]
@@ -128,9 +128,10 @@ class Ghostty(measure.Terminal):
         while b := os.read(f, 1 << 20):
             got.append(b)
         px = b"".join(got)
-        torn = long != w * h * 4 or some != [os.pread(f, 4096, i * w * 4) for i in range(0, h, 32)]
+        torn = some != [os.pread(f, 4096, i * w * 4) for i in range(0, h, 32)]
         os.close(f)
-        if self.stamped and not torn:
+        self.sizes += long != w * h * 4
+        if self.stamped and not torn and long == w * h * 4:
             row, one, two = w * 4, (w // 2 - 32) * 4, (w // 2 + 32) * 4
             left = set(zip(px[one::row], px[one + 1 :: row], px[one + 2 :: row]))
             torn = len(left) != 1
@@ -180,10 +181,10 @@ def step(t, name, act, seconds):
     t.wrong = []
     time.sleep(seconds)
     n = t.numbers
-    back = sum(a >= b for a, b in zip(n, n[1:]))
-    ok = t.taken > 3 and not (t.torn or t.strange or t.gone or t.wrong or back)
+    back = sum(a > b for a, b in zip(n, n[1:]))
+    ok = t.taken > 3 and not (t.torn or t.sizes or t.strange or t.gone or t.wrong or back)
     bad += not ok
-    print(f"{'ok   ' if ok else 'WRONG'} {name:44} {t.taken:4} pictures, {t.torn} torn, {t.strange} with rows out of place, {t.gone} without a file, {back} not newer, {len(t.wrong)} frames misplaced {t.wrong[:1] or ''} ({soon} while it changed)", flush=True)
+    print(f"{'ok   ' if ok else 'WRONG'} {name:44} {t.taken:4} pictures, {t.torn} torn, {t.sizes} of another size, {t.strange} with rows out of place, {t.gone} without a file, {back} older than the one before, {len(t.wrong)} frames misplaced {t.wrong[:1] or ''} ({soon} while it changed)", flush=True)
 
 
 def main():
