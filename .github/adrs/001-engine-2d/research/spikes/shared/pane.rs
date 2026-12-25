@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
@@ -41,6 +42,9 @@ pub struct Pane {
     before: libc::termios,
 }
 
+/// The pane is being closed.
+static OVER: AtomicBool = AtomicBool::new(false);
+
 const ON: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[2J";
 const OFF: &str = "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?25h\x1b[0m\x1b[?1049l";
 
@@ -58,9 +62,15 @@ impl Pane {
             libc::tcsetattr(0, libc::TCSANOW, &raw);
             t
         };
-        // When the pane is closed the input ends too, and then the files of the pictures are taken away. The signal alone would leave them.
-        // SAFETY: only says that the signal is to be ignored.
-        unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };
+        // When the pane is closed the files of the pictures are taken away first. ph gives a program a second for that.
+        extern "C" fn over(_: libc::c_int) {
+            OVER.store(true, Ordering::Relaxed);
+        }
+        // SAFETY: the handler only sets a flag.
+        unsafe {
+            libc::signal(libc::SIGHUP, over as *const () as libc::sighandler_t);
+            libc::signal(libc::SIGTERM, over as *const () as libc::sighandler_t);
+        }
         let (send, heard) = channel();
         std::thread::spawn(move || {
             let mut b = [0; 4096];
@@ -170,6 +180,9 @@ impl Pane {
     pub fn next(&mut self, wait: Duration) -> Option<(Event, Instant)> {
         let until = Instant::now() + wait;
         loop {
+            if OVER.load(Ordering::Relaxed) {
+                return Some((Event::Gone, Instant::now()));
+            }
             if self.cell_known && !self.ready.is_empty() {
                 return Some(self.ready.remove(0));
             }
