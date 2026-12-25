@@ -44,7 +44,7 @@
   global.readText = f => call("read", f);
   global.writeText = (f, s) => call("write", f, String(s));
   global.exec = (...words) => call("exec", words.flat());
-  global.load = f => { (0, eval)(call("read", f) + "\n//# sourceURL=" + f); };
+  global.load = f => { call("load", f); };
   global.textWidth = (s, fontSize = 24, fontWeight = 450) => call("width", String(s), fontSize, fontWeight);
 
   const eases = { linear: t => t, "ease-in": t => t ** 3, "ease-out": t => 1 - (1 - t) ** 3, "ease-in-out": t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2,

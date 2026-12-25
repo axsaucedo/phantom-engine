@@ -114,6 +114,8 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
     let done: Result<Value, String> = match name.as_str() {
         "log" => { LOG.with(|l| l.borrow_mut().push(s(0))); Ok(Value::Null) }
         "read" => std::fs::read_to_string(s(0)).map(Value::from).map_err(|e| format!("{}: {e}", s(0))),
+        // As a script of its own and not by eval, which would keep its names to itself.
+        "load" => std::fs::read_to_string(s(0)).map_err(|e| format!("{}: {e}", s(0))).and_then(|code| std::mem::ManuallyDrop::new(Js(c)).run(&code, &s(0)).map(|_| Value::Null)),
         "write" => std::fs::write(s(0), s(1)).map(|_| Value::Null).map_err(|e| format!("{}: {e}", s(0))),
         "width" => FONT.with(|f| Ok(f.borrow_mut().entry(a.get(2).and_then(Value::as_f64).unwrap_or(450.0) as u32).or_insert_with(|| crate::ink::Font::new(a.get(2).and_then(Value::as_f64).unwrap_or(450.0) as f32)).width(&s(0), a.get(1).and_then(Value::as_f64).unwrap_or(24.0) as f32).into())),
         "exec" => {

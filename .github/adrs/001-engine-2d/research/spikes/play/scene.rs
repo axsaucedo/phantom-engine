@@ -598,19 +598,32 @@ fn glow(map: &mut Pixmap, path: &Path, paint: &Paint, line: Option<Stroke>, t: T
     let mut v: Vec<[f32; 4]> = small.pixels().iter().map(|p| [p.red() as f32, p.green() as f32, p.blue() as f32, 0.0]).collect();
     blur(&mut v, sw, (reach / S / 2.0).round().max(1.0) as usize);
     let (mw, mh) = (map.width() as usize, map.height() as usize);
-    let data = map.data_mut();
-    for y in (y0 * S) as usize..((y1 - 1.0) * S).min(mh as f32) as usize {
-        let sy = (y as f32 + 0.5) / S - 0.5 - y0;
-        let (a, ty) = ((sy.max(0.0) as usize).min(sh - 2), sy.max(0.0).fract());
-        for x in (x0 * S) as usize..((x1 - 1.0) * S).min(mw as f32) as usize {
-            let sx = (x as f32 + 0.5) / S - 0.5 - x0;
-            let (l, tx) = ((sx.max(0.0) as usize).min(sw - 2), sx.max(0.0).fract());
-            let (p, q) = (&v[a * sw + l..][..2], &v[(a + 1) * sw + l..][..2]);
-            let out = &mut data[(y * mw + x) * 4..][..3];
-            for c in 0..3 {
-                let (u, d) = (p[0][c] + (p[1][c] - p[0][c]) * tx, q[0][c] + (q[1][c] - q[0][c]) * tx);
-                out[c] = out[c].saturating_add(((u + (d - u) * ty) * power * 1.6) as u8);
-            }
+    let (left, right) = ((x0 * S) as usize, ((x1 - 1.0) * S).min(mw as f32) as usize);
+    let (top, low) = ((y0 * S) as usize, ((y1 - 1.0) * S).min(mh as f32) as usize);
+    // Where each column of the picture lies between two of the small one, the same for every row.
+    let cols: Vec<(usize, f32)> = (left..right).map(|x| { let s = ((x as f32 + 0.5) / S - 0.5 - x0).max(0.0); ((s as usize).min(sw - 2), s.fract()) }).collect();
+    let (cols, v) = (&cols, &v);
+    let band = (low - top).div_ceil(4).max(1);
+    std::thread::scope(|s| {
+        for (n, out) in map.data_mut()[top * mw * 4..low * mw * 4].chunks_mut(band * mw * 4).enumerate() {
+            s.spawn(move || {
+                let mut row = vec![[0f32; 4]; sw];
+                for (k, out) in out.chunks_exact_mut(mw * 4).enumerate() {
+                    let sy = (((top + n * band + k) as f32 + 0.5) / S - 0.5 - y0).max(0.0);
+                    let (a, t) = ((sy as usize).min(sh - 2), sy.fract());
+                    let mut most = 0f32;
+                    for ((r, u), d) in row.iter_mut().zip(&v[a * sw..]).zip(&v[(a + 1) * sw..]) {
+                        *r = std::array::from_fn(|c| (u[c] + (d[c] - u[c]) * t) * power * 1.6);
+                        most = most.max(r[0]).max(r[1]).max(r[2]);
+                    }
+                    // Most rows of a wide light are nearly dark, and the middle of a ring is quite.
+                    if most < 1.0 { continue }
+                    for (out, (l, t)) in out[left * 4..right * 4].chunks_exact_mut(4).zip(cols) {
+                        let (p, q) = (row[*l], row[*l + 1]);
+                        for c in 0..3 { out[c] = out[c].saturating_add((p[c] + (q[c] - p[c]) * t) as u8) }
+                    }
+                }
+            });
         }
-    }
+    });
 }
