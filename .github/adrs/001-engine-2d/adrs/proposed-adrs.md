@@ -20,13 +20,15 @@ make -C engine-2d spike-play A=show/board
 
 **2. What draws it?**
 
-- a. The processor alone. The simplest, and four to ten times dearer when things move. No shaders.
-- **b. The graphics card through Metal, with our own code (recommended).** The processor draws a shape once, and the card does the rest. About 700 lines for the card. Macs only.
-- c. Skia. More from the start, such as SVG files, for 20 MB that others built. Not tried, since it waits for the download. If you want to be sure, say yes to that one before you decide this.
+- a. The processor alone. The simplest, and up to ten times dearer when things move. No shaders.
+- b. The graphics card through Metal, all our own. It runs today, and nothing in it is from others. Large shapes that change in every frame stay dear, 93% of a core for a panel of waves, and it lacks other scripts, SVG files and most clipping.
+- **c. Skia draws, and our own shaders run between its drawings (recommended).** The same waves cost 8%, and what b lacks is there. The price is a program of 10 MB in place of 2, 110 to 260 MB of memory in place of about 100, and C++ that others build and we cannot mend.
+
+I had expected b. The trial turned it: c ends the one weak point and takes several hundred lines away from us. It is proven as a drawer and in how the two take turns, and not yet under the whole engine, so that is the first thing to build. If it fails there, b is ready.
 
 **3. Which language?** **Rust (recommended).** C and Zig are a little faster in one loop and bring no library that Rust cannot call. All we have works in Rust.
 
-**What it needs:** `tiny-skia` 0.12.0, `ttf-parser` 0.25.1, and `objc2` 0.6, `objc2-foundation` 0.3 and `objc2-metal` 0.3 for the card. All are in the cargo cache already, and yes to this record approves them. Core Text gives the letters of other scripts, and JavaScriptCore runs the scripts. Both are part of macOS.
+**What it needs:** `skia-safe` 0.159.0 with its built archive, both fetched already with your word, and `objc2` 0.6, `objc2-foundation` 0.3 and `objc2-metal` 0.3 for our shaders, which are in the cargo cache. Yes to this record approves them for the product, where they were approved for the trial. JavaScriptCore runs the scripts and is part of macOS. With b in place of c it is `tiny-skia` 0.12.0 and `ttf-parser` 0.25.1 instead of Skia.
 
 ## ADR-002: what an agent writes
 
@@ -63,9 +65,8 @@ make -C engine-2d spike-play A=show/board
 
 ## What I need from you
 
-1. **Yes, or another letter for a decision:** ADR-001 (1b, 2b, 3), ADR-002 (1c, 2, 3b, 4), ADR-003 (1b, 2, 3, 4).
-2. **The downloads,** in the table at the top of [proposed-research-round-3.md](../research/proposed-research-round-3.md). Skia could turn ADR-001 2 from b to c. An hour with PixelGUI would show what others do better. `vello_cpu` and Blend2D matter less now, since the processor draws each shape only once.
-3. **How do they feel** in the hand and to the eye? No machine can say that.
-4. **The lines for ph:** may they go to the phactory session?
+1. **Yes, or another letter for a decision:** ADR-001 (1b, 2c, 3), ADR-002 (1c, 2, 3b, 4), ADR-003 (1b, 2, 3, 4).
+2. **How do they feel** in the hand and to the eye? No machine can say that.
+3. **The lines for ph:** may they go to the phactory session? The one that helps most is still the repeat of cells.
 
 After your word I write the ADRs as decided and then the proposed plan, and stop again.

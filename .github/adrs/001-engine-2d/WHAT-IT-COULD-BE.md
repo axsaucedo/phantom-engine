@@ -14,7 +14,7 @@ None of these was built into the engine. A card is a widget from a library. A ga
 
 **The smallest useful: cards and maps.** The six parts of round 2 with the map on them. Good for boards and graphs. Each new kind of picture would need work in the engine.
 
-**Recommended: the general engine on the graphics card, with a library of widgets.** About 4,500 lines when it is solid, of which 3,100 exist as a spike. It has one page for agents, a test mode, and the board, the map and the orb as its first applications, in the tab beside the agent. It runs on your Mac and needs nothing downloaded.
+**Recommended: the general engine on the graphics card, with a library of widgets.** Skia draws the shapes and letters, and our own shaders do the rest. About 4,000 lines of ours when it is solid, of which most exist as a spike. It has one page for agents, a test mode, and the board, the map and the orb as its first applications, in the tab beside the agent. It runs on your Mac.
 
 **Ambitious: a place where it all collects.** Agents keep what they made and build on each other's work. ph gives it a fixed place, feeds it its changes, and lends its own shader to pictures that ask for it. This needs work in ph, and it grows out of the recommended one without starting over.
 

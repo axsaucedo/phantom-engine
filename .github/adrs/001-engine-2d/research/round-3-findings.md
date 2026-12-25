@@ -4,10 +4,10 @@
 
 ## In short
 
-1. **Yes, and it is smaller than I guessed.** A general engine with real shaders runs in a pane now, as a spike of about 3,100 lines. I had guessed 6,500.
+1. **Yes, and it is smaller than I guessed.** A general engine with real shaders runs in a pane now, as a spike of about 3,200 lines. I had guessed 6,500.
 2. **The rich way is also the cheap one.** Drawn by the graphics card, most scenes cost our program 6 to 16% of a core at 55 pictures a second. On the processor they cost up to 139%. One kind stays dear: large shapes that change their form in every frame.
 3. **Agents can use it.** Four fresh workers got one page each and built gauges with waves, a storm, a brick game and a living orb. None is a diagram.
-4. **Stay with Rust, and build our own on Metal.** No other language or library that runs here without a download gives us more. Skia is the one that still could, and it waits for your word.
+4. **Stay with Rust, let Skia draw, and keep our own shaders.** Skia ends the one weak point, shapes that change in every frame, and brings all scripts and SVG. Our shaders run between its drawings on the same card. Its price is weight.
 5. **The widgets are a library now,** 80 lines of JavaScript that the engine knows nothing of.
 
 ## See it
@@ -31,11 +31,11 @@ Change `state` in `tmp/play/orb/mood.json` while the orb runs: `idle`, `working`
 |---|---|---|---|---|---|
 | **A. Six parts** (round 2) | Boards, graphs, maps, forms | 2,300 | nothing | 20% with lights, 45% in a drag | Each new idea needs a change in the engine |
 | **B. General, on the processor** | Any shape, text, glow, sparks, motion. No shaders | about 2,500 | nothing | 50 to 139% | Too dear for a pane that always moves |
-| **C. General, on the graphics card, our own** | The same, with shaders as on Shadertoy, and tens of thousands of sparks | 3,100 | Metal, so a Mac. Nothing to download | **6 to 32%**, but 93% for large shapes that change in every frame | We own the Metal code, about 700 lines. A bad shader can disturb the screen |
-| **D. General, on Skia** | The same, with SVG files and more ways of blending | not tried | 20 MB of C++ that others built | not known | Waits for the download |
+| **C. General, on the graphics card, all our own** | The same, with shaders as on Shadertoy, and tens of thousands of sparks | 3,200 | Metal, so a Mac. Nothing to download | **6 to 32%**, but 93% for large shapes that change in every frame | We own the Metal code, about 700 lines. A bad shader can disturb the screen |
+| **D. As C, but Skia draws** and our shaders run between | The same, with all scripts, SVG files, clipping and every way of blending | about 3,000, my estimate | Skia: 20 MB fetched once, C++ that others built | **8% for the scenes tried,** also the one that costs C 89% | A program of 10 MB, 110 to 260 MB of memory, and faults in Skia that we cannot mend |
 | **T. The terminal's shader** | A light on what is in ph's neon colour, turning while we send nothing | 10 more, on any of them | ph and Ghostty | none for us | One shader for all. It cannot be ours |
 
-Cost is of our program, in percent of one core, at the size of a full tab. The lines of the spikes are counted, without the widgets. A product also needs checks, more fonts and the faults mended, so I expect C to end near 4,500. **I recommend C, with T as a present on top.**
+Cost is of our program, in percent of one core, at the size of a full tab. The lines of the spikes are counted, without the widgets. A product also needs checks, more fonts and the faults mended, so I expect D to end near 4,000 and C near 4,500. **I recommend D, with T as a present on top.** C is the choice if you want nothing from others in it. The page for agents and all that they wrote stay the same under both. D is tried as a drawer and in how the two take turns, and not yet under the whole engine.
 
 Left out of all: an editor, physics, sound, 3D.
 
@@ -48,7 +48,7 @@ One scene of 12 cards at a full tab, with eight effects. The whole table is in [
 | **Processor** | 33% of a core | Soft things: glow, blur, plasma, 10,000 sparks | What differs sharply in each pixel is out of reach: melting glass takes 1,246 ms a frame |
 | **Card as the last pass** | 25% | Any shader over a picture that the processor drew | The drawing before it stays dear, so it saves little |
 | **Everything on the card** | **3%** | The same, and shapes are nearly free | The card is busier, 9% against 5 |
-| **Borrowed with shaders** (Core Image) | 4 ms a frame more | Ripple and glow, with the shader as text | Its own language, on Macs only. Skia waits |
+| **Borrowed, with shaders at run time** | Skia: 5 ms a frame with a ripple, half of it processor. Core Image: 4 ms more a frame | Both take the shader as text | Languages of their own. Skia takes 11 of 18 Shadertoy tests, ours 16 |
 | **The terminal's shader** | 0 | One light | See below |
 
 **The trick that makes the third work for any shape:** the processor draws a shape once, with its glow, and the card keeps that small picture. After that it only lays it down: moved, turned, grown, faded, or added as light. So there is no shader for each kind of shape. What changes its form in every frame is drawn anew each time. That is why a panel of waves is the dearest of what the workers made.
@@ -68,16 +68,25 @@ One scene of 12 cards at a full tab, with eight effects. The whole table is in [
 | **Gauges with waves** | **93%** | 118% | 54, and 26 |
 | At rest | 0.6% | 0.5% | 0 |
 
-The gauges are the weak point. Their waves cross the whole pane and have another form in every frame, so the processor draws and blurs them each time. The cure is to draw lines and curves on the card as well, by our own code or by Skia.
+The gauges are the weak point. Their waves cross the whole pane and have another form in every frame, so the processor draws and blurs them each time. The cure is Skia, which draws such waves for 8%.
 
 ## Build or borrow, and in which language
 
-All numbers are in [borrow.md](borrow.md) and [languages.md](languages.md).
+You approved four downloads, and all are tried. All numbers are in [borrow.md](borrow.md) and [languages.md](languages.md). The two scenes are drawn anew in every frame, at a full tab.
 
-- **No renderer on the processor is faster than ours by much.** Ours, Cairo and Core Graphics take 24 to 26 ms for the same full scene. WebKit takes 9, but its effect took 110 and it stutters.
-- **Letters of all scripts are solved.** Core Text draws Japanese, Arabic, Hindi and emoji into our pictures from Rust, with no new package. It is tried and not yet built into the engine.
+| | Cards, ms a frame | Waves, ms a frame | |
+|---|---|---|---|
+| **Skia on the graphics card** | **1.6** | **1.7** | Text of all scripts and emoji, SVG, clipping, blending |
+| Ours on the processor | 24.5 | 19.9 | |
+| `vello_cpu`, in four parts | 5.4 | 6.9 | The best without a graphics card. No text |
+| Blend2D, with four threads | 11.5 | 12.0 | No gain for us, and it leaves out dashes without a word |
+| Cairo, and Core Graphics of macOS | 25, 26 | | No faster than ours |
+
+- **The waves in a pane of ph:** 8% of a core with Skia, 89 with ours. Ours also runs a script there, which is a small part of it.
+- **Our shaders between Skia's drawings work.** Skia draws, our shader bends the picture, Skia draws over it, and our shader runs over the whole. The pixels are the same bit for bit as with full copies in between, and the frame takes 2.4 ms.
+- **Skia's own shader language is not enough.** Of 18 small tests in the language of Shadertoy it gets 11 right and ours 16. So ours stays.
+- **PixelGUI is no base for us.** It runs in ph only by a detour, and draws the waves 5 times a second at a full core. It is made for applications like an editor. Its way with text input, selection and long lists is worth copying. It also ships a helper that listens to every scroll on the Mac, which we took out before running it.
 - **Leaving Rust gains nothing.** The same loop takes 2.8 ms in C, 3.9 in Zig, 5.0 in Rust, 9.8 in LuaJIT, 11.3 in Go, 16 in Deno and 37 in Python. Outside Rust and C++, a good 2D library is mostly Skia with a binding.
-- **Look at PixelGUI.** It is an open project from this summer, with about 5,500 stars, that puts React over a Rust engine for the terminal. It draws on the processor, with small shaders there too. We have only read it. It is the fourth download on the list.
 
 ## What an agent writes
 
@@ -161,6 +170,5 @@ A fresh worker tried to break it for 15 minutes and found 33 faults. All are in 
 ## Still open
 
 - ph now costs as much as we do: 12 to 16% of a core at 55 pictures a second. The repeat in `PH-FEEDBACK.md` would help.
-- Letters of other scripts are not in the engine yet. SVG files are not read, only their paths.
-- Clipping, and ways of blending other than adding light, still go to the processor.
+- Skia is not yet under the engine. Until then letters of other scripts are missing there, SVG files are not read, and clipping goes to the processor.
 - Everything moves at up to 60 pictures a second, also what could do with 20. Round 2's pace and its rest are not built in here.

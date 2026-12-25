@@ -50,5 +50,13 @@ path = "play/main.rs"
 name = "effects"
 path = "effects/main.rs"
 
+[[bin]]
+name = "borrow"
+path = "borrow/tiny.rs"
+
+[[bin]]
+name = "letters"
+path = "borrow/letters.rs"
+
 [profile.release]
 debug = 1 # so that a profiler can name the slow function

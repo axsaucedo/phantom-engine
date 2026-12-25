@@ -1,0 +1,20 @@
+# Skia on its own, since it needs the crates and the built archive under tmp of the main checkout. See build.sh.
+[package]
+name = "skia"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSRange", "NSString"] }
+objc2-metal = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "MTLAllocation", "MTLBlitCommandEncoder", "MTLBuffer", "MTLCommandBuffer", "MTLCommandEncoder", "MTLCommandQueue", "MTLDevice", "MTLLibrary", "MTLPixelFormat", "MTLRenderCommandEncoder", "MTLRenderPass", "MTLRenderPipeline", "MTLResource", "MTLTexture", "MTLTypes"] }
+# The least that keeps Metal, laid out text and SVG. The archive holds more, and its size does not change with this.
+skia-safe = { version = "=0.159.0", default-features = false, features = ["binary-cache", "ganesh", "metal", "textlayout", "svg"] }
+
+[profile.release]
+debug = 1
