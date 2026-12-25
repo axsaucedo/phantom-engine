@@ -36,6 +36,9 @@ const COLORS: &str = "neon ink dim purple blue pink amber green red";
 
 type Oops = String;
 
+/// No number in a scene is larger, and no part stands further out. The rasteriser fails on numbers far beyond.
+pub const LARGEST: f32 = 100_000.0;
+
 impl Part {
     pub fn num(&self, k: &str, or: f32) -> f32 {
         self.v.get(k).and_then(Value::as_f64).map_or(or, |v| v as f32)
@@ -67,6 +70,9 @@ fn check(v: &Map<String, Value>, kind: &str, fields: &str, at: &str) -> Result<(
         if !want.1 {
             return Err(format!("{at}: \"{k}\" must be {}, and is {x}", want.0));
         }
+        if x.as_f64().is_some_and(|n| n.abs() > LARGEST as f64) {
+            return Err(format!("{at}: \"{k}\" is {x}, and {LARGEST} is the most"));
+        }
         let one_of = |all: &str| match x.as_str() {
             Some(s) if !all.split(' ').any(|a| a == s) => Err(format!("{at}: \"{k}\" cannot be \"{s}\". It is one of: {all}")),
             _ => Ok(()),
@@ -86,6 +92,9 @@ fn check(v: &Map<String, Value>, kind: &str, fields: &str, at: &str) -> Result<(
 pub fn layout(scene: &Value, fonts: &Fonts) -> Result<Vec<Part>, Oops> {
     let mut parts = vec![];
     build(scene, "scene", "", None, &mut parts, fonts)?;
+    if let Some(p) = parts.iter().find(|p| [p.x, p.y, p.w, p.h].iter().any(|n| n.abs() > LARGEST)) {
+        return Err(format!("\"{}\" stands at {:.0},{:.0} and is {:.0} by {:.0}, and {LARGEST} is the most", p.id, p.x, p.y, p.w, p.h));
+    }
     let mut seen: HashMap<String, usize> = HashMap::new();
     for (i, p) in parts.iter().enumerate() {
         if let Some(_) = seen.insert(p.id.clone(), i) {
