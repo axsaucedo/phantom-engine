@@ -110,12 +110,14 @@ pub fn news() -> bool {
     NEWS.with(|n| n.replace(false))
 }
 
-/// What something said. If it is not what it said before, there is news.
-fn heard(what: String, said: &str) {
+/// What something said. If it is not what it said before, there is news. Gives back whether it is new here, also for the first time.
+fn heard(what: String, said: &str) -> bool {
     let mut h = DefaultHasher::new();
     said.hash(&mut h);
     let h = h.finish();
-    if SAID.with(|s| s.borrow_mut().insert(what, h)).is_some_and(|old| old != h) { NEWS.with(|n| n.set(true)) }
+    let old = SAID.with(|s| s.borrow_mut().insert(what, h));
+    if old.is_some_and(|old| old != h) { NEWS.set(true) }
+    old != Some(h)
 }
 
 // JavaScript.
@@ -308,7 +310,7 @@ fn command(w: &[String], limit: Duration) -> Result<String, String> {
     while c.try_wait().ok().flatten().is_none() && Instant::now() < until && !crate::pane::over() { std::thread::sleep(Duration::from_millis(1)) }
     match finish(&mut c) {
         Some(s) if s.success() => Ok(out.join().unwrap_or_default()),
-        s => Err(format!("{} failed ({}): {}", w[0], s.map_or("it is gone".into(), |s| s.to_string()), err.join().unwrap_or_default().trim())),
+        s => Err(format!("{} failed ({}): {}", w[0], s.map_or("it is gone".into(), |s: std::process::ExitStatus| s.to_string()), err.join().unwrap_or_default().trim())),
     }
 }
 
@@ -324,12 +326,14 @@ struct Jobs {
     active: Vec<u64>,
     send: Sender<Done>,
     done: Receiver<Done>,
+    /// Ended, and not told yet.
+    ended: VecDeque<Done>,
 }
 
 impl Jobs {
     fn new() -> Jobs {
         let (send, done) = channel();
-        Jobs { wait: VecDeque::new(), running: 0, gone: vec![], active: vec![], send, done }
+        Jobs { wait: VecDeque::new(), running: 0, gone: vec![], active: vec![], send, done, ended: VecDeque::new() }
     }
     fn add(&mut self, j: Job) {
         self.wait.push_back(j);
@@ -343,8 +347,14 @@ impl Jobs {
             std::thread::spawn(move || { let said = command(&w, limit); let _ = send.send((id, w.join("\0"), said)); });
         }
     }
+    /// Whether one has ended.
+    fn ready(&mut self) -> bool {
+        if self.ended.is_empty() { let d = self.next(false); self.ended.extend(d) }
+        !self.ended.is_empty()
+    }
     /// What has ended, or None. With a wait, the next one that ends.
     fn next(&mut self, wait: bool) -> Option<Done> {
+        if let Some(d) = self.ended.pop_front() { return Some(d) }
         while self.running > 0 {
             let d = if wait { self.done.recv().ok()? } else { self.done.try_recv().ok()? };
             self.running -= 1;
@@ -357,6 +367,7 @@ impl Jobs {
     }
     fn forget(&mut self) {
         self.wait.clear();
+        self.ended.clear();
         self.gone.append(&mut self.active);
     }
 }
@@ -403,7 +414,7 @@ impl Script {
 
     /// Whether there is a reason to ask it although nothing moves and nothing happened: its file, one that it waits for, a command that ended, a timer.
     pub fn due(&mut self, w: When) -> bool {
-        self.began.is_none() || stamp(&self.file) != self.stamp || !self.broken && (JOBS.with(|j| { let j = j.borrow_mut(); j.running > 0 }) || w.clock >= self.look || self.timer.is_some_and(|t| w.clock >= t))
+        self.began.is_none() || stamp(&self.file) != self.stamp || !self.broken && (JOBS.with(|j| j.borrow_mut().ready()) || w.clock >= self.look || self.timer.is_some_and(|t| w.clock >= t))
     }
 
     /// One moment: the file anew if it was saved, then what the script does at this time, then what is new in the scene.
@@ -440,6 +451,8 @@ impl Script {
         if w.clock >= self.look {
             // Half a second is soon enough for an eye, and costs nothing.
             self.look = w.clock + 0.5;
+            // What grows a little in each frame is not seen while it runs.
+            if memory() > LARGE + BASE.get() { STOPPED.set(Some(FULL)); return Err(FULL.into()) }
             let files: Vec<(String, Stamp, bool)> = FILES.with(|f| f.borrow().iter().map(|(n, s)| (n.clone(), s.0, s.1)).collect());
             for (name, was, wants) in files {
                 let is = stamp(&name);
@@ -447,7 +460,9 @@ impl Script {
                 FILES.with(|f| f.borrow_mut().insert(name.clone(), (is, wants)));
                 let Ok(text) = std::fs::read(&name) else { continue };
                 let text = String::from_utf8_lossy(&text).into_owned();
-                NEWS.with(|n| { let had = n.replace(false); heard(name.clone(), &text); let new = n.get(); n.set(had || new); if new && wants { Some(()) } else { None } }).map(|_| self.js.run(&format!("__file({})", json!(json!([name, text]).to_string())), "file.js")).transpose()?;
+                if !heard(name.clone(), &text) { continue }
+                NEWS.set(true);
+                if wants { self.js.run(&format!("__file({})", json!(json!([name, text]).to_string())), "file.js")?; }
             }
         }
         self.js.run(&format!("__frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
@@ -516,6 +531,8 @@ pub struct Program {
     since: Instant,
     any: bool,
     last: Value,
+    /// Read, and not looked at yet.
+    peek: Option<Result<Value, String>>,
 }
 
 impl Program {
@@ -549,11 +566,16 @@ impl Program {
             let said = said.join().unwrap_or_default();
             let _ = send.send(Err(format!("{ENDED} {said}")));
         });
-        Ok(Program { child, heard, tell, since: Instant::now(), any: false, last: Value::Null })
+        Ok(Program { child, heard, tell, since: Instant::now(), any: false, last: Value::Null, peek: None })
+    }
+    /// Whether it said something, or should have.
+    pub fn waits(&mut self) -> bool {
+        if self.peek.is_none() { self.peek = self.heard.try_recv().ok() }
+        self.peek.is_some() || !self.any && self.since.elapsed().as_secs() >= 5
     }
     pub fn next(&mut self) -> Option<Result<Value, String>> {
         loop {
-            return match self.heard.try_recv() {
+            return match self.peek.take().map_or_else(|| self.heard.try_recv(), Ok) {
                 // One that ends without a word after a scene leaves it standing.
                 Ok(Err(e)) if self.any && e.trim() == ENDED => None,
                 // The same scene again is no news.

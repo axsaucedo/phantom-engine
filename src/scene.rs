@@ -544,12 +544,17 @@ impl Scene {
 
     /// The topmost node under a pixel that hears the hand, itself or a box round it. A shape is hit where it is drawn, and one that is closed also inside.
     pub fn hit(&self, x: f32, y: f32, now: f32, size: (i32, i32)) -> Option<usize> {
+        self.hit_but(None, x, y, now, size)
+    }
+
+    /// The same as if one node were not there, such as the one in the hand.
+    pub fn hit_but(&self, but: Option<usize>, x: f32, y: f32, now: f32, size: (i32, i32)) -> Option<usize> {
         let all = self.places(now, size);
         // In its own places, if it can be turned back.
         let local = |i: usize| all[i].at.back().map(|b| b.map(x, y));
         let within = |n: &Node, (x, y): (f32, f32)| { let (w, h) = (self.num(n, W, now), self.num(n, H, now)); w > 0.0 && h > 0.0 && (0.0..=w).contains(&x) && (0.0..=h).contains(&y) };
         for i in (0..self.nodes.len()).rev() {
-            if !all[i].seen || all[i].alpha <= 0.0 { continue }
+            if !all[i].seen || all[i].alpha <= 0.0 || but.is_some_and(|b| (b..self.ends[b]).contains(&i)) { continue }
             let Some(h) = self.round(i).find(|i| self.nodes[*i].hears) else { continue };
             let (Some(p), n) = (local(i), &self.nodes[i]) else { continue };
             let inside = match n.kind() {

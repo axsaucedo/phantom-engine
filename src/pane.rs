@@ -1,0 +1,349 @@
+//! The terminal side: raw mode, the mouse in pixels, the size of a cell, and pictures sent by file.
+//! The way to send pictures is the 3D renderer's: raw pixels in a file, 8 names in turn, placeholder characters that are written once.
+#![allow(dead_code)]
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::{Duration, Instant};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    /// Pixels from the corner of the pane. The button is 0 left, 1 middle, 2 right, 3 none.
+    Press(u8, f32, f32),
+    Release(u8, f32, f32),
+    Move(u8, f32, f32),
+    /// Up is positive. Sideways is the first number.
+    Wheel(f32, f32, f32, f32, bool),
+    Key(char),
+    Resize,
+    /// The terminal is gone.
+    Gone,
+}
+
+/// A changed part of the picture: which tile it is, where in cells, and its pixels.
+pub struct Part {
+    pub n: u32,
+    pub x: u32,
+    pub y: u32,
+    pub cols: u32,
+    pub rows: u32,
+    pub rgba: Vec<u8>,
+}
+
+pub struct Pane {
+    pub cols: u32,
+    pub rows: u32,
+    pub cell: (u32, u32),
+    /// Whether the terminal told us the size of a cell, or it is a guess.
+    pub cell_known: bool,
+    /// The last bytes of the mouse as they came, for the mouse spike.
+    pub raw: String,
+    pub sent: usize,
+    heard: Receiver<(Vec<u8>, Instant)>,
+    held: Vec<u8>,
+    ready: Vec<(Event, Instant)>,
+    folder: PathBuf,
+    /// Files that are mapped into memory, by their name, with where and how long.
+    maps: HashMap<PathBuf, (*mut u8, usize)>,
+    count: usize,
+    before: libc::termios,
+}
+
+/// The pane is being closed.
+static OVER: AtomicBool = AtomicBool::new(false);
+pub fn over() -> bool {
+    OVER.load(Ordering::Relaxed)
+}
+
+const ON: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[2J";
+const OFF: &str = "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?25h\x1b[0m\x1b[?1049l";
+
+impl Pane {
+    pub fn open() -> Pane {
+        // SAFETY: plain calls on our own standard input, with a struct that tcgetattr fills.
+        let before = unsafe {
+            let mut t: libc::termios = std::mem::zeroed();
+            if libc::tcgetattr(0, &mut t) != 0 {
+                eprintln!("this needs a terminal");
+                std::process::exit(1);
+            }
+            let mut raw = t;
+            libc::cfmakeraw(&mut raw);
+            libc::tcsetattr(0, libc::TCSANOW, &raw);
+            t
+        };
+        // When the pane is closed the files of the pictures are taken away first. ph gives a program a second for that.
+        extern "C" fn over(_: libc::c_int) {
+            OVER.store(true, Ordering::Relaxed);
+        }
+        // SAFETY: the handler only sets a flag.
+        unsafe {
+            for s in [libc::SIGHUP, libc::SIGTERM, libc::SIGINT, libc::SIGQUIT] {
+                libc::signal(s, over as *const () as libc::sighandler_t);
+            }
+        }
+        let (send, heard) = channel();
+        std::thread::spawn(move || {
+            let mut b = [0; 4096];
+            loop {
+                let n = std::io::stdin().read(&mut b).unwrap_or(0);
+                if send.send((b[..n].to_vec(), Instant::now())).is_err() || n == 0 {
+                    return;
+                }
+            }
+        });
+        let tmp = std::env::temp_dir().join("e2d");
+        // Folders of programs that were killed and could not tidy up.
+        for f in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
+            let pid = f.file_name().to_str().and_then(|n| n.strip_prefix("pictures-")?.parse::<i32>().ok());
+            // SAFETY: signal 0 only asks whether the process is there.
+            if pid.is_some_and(|p| unsafe { libc::kill(p, 0) } != 0) {
+                let _ = std::fs::remove_dir_all(f.path());
+            }
+        }
+        let folder = tmp.join(format!("pictures-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder for the pictures");
+        let folder = folder.canonicalize().unwrap();
+        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, raw: String::new(), sent: 0, heard, held: vec![], ready: vec![], folder, maps: HashMap::new(), count: 0, before };
+        (p.cols, p.rows) = size();
+        p.write(ON);
+        p.write("\x1b[16t");
+        // The answer comes in the first moments or not at all.
+        let until = Instant::now() + Duration::from_millis(400);
+        while !p.cell_known && Instant::now() < until {
+            if let Some(e) = p.next(Duration::from_millis(50)) {
+                p.ready.push(e);
+            }
+        }
+        p
+    }
+
+    /// The room for pictures: all rows but the last, which is for a line of text.
+    pub fn pixels(&self) -> (u32, u32) {
+        (self.cols.max(1) * self.cell.0, (self.rows.max(2) - 1) * self.cell.1)
+    }
+
+    pub fn write(&mut self, s: &str) {
+        self.sent += s.len();
+        let mut out = std::io::stdout().lock();
+        let _ = out.write_all(s.as_bytes()).and_then(|_| out.flush());
+    }
+
+    /// The characters that stand for picture `id`, over `c` columns and `r` rows from the cell x, y. Written once.
+    pub fn places(id: u32, x: u32, y: u32, c: u32, r: u32) -> String {
+        let mut s = format!("\x1b[38;2;{};{};{}m", id >> 16 & 255, id >> 8 & 255, id & 255);
+        for row in 0..r {
+            s += &format!("\x1b[{};{}H\u{10eeee}{}{}", y + row + 1, x + 1, mark(row), mark(0));
+            s.extend(std::iter::repeat_n('\u{10eeee}', c as usize - 1));
+        }
+        s + "\x1b[0m"
+    }
+
+    /// The command that sends one picture of RGBA pixels, w wide, over c by r cells.
+    pub fn picture(&mut self, id: u32, rgba: &[u8], w: u32, h: u32, c: u32, r: u32) -> String {
+        let path = self.path(id);
+        self.fill(&path, rgba);
+        self.place(id, w, h, c, r)
+    }
+
+    /// Names in turn for each picture, so that a terminal that is behind never reads a file that is being written.
+    fn path(&self, id: u32) -> PathBuf {
+        self.folder.join(format!("{id}-{}.rgba", self.count % 8))
+    }
+
+    /// The file of the next picture itself, as memory that starts at a page, for who writes it in place. place() then gives the command.
+    pub fn room(&mut self, id: u32, long: usize) -> &mut [u8] {
+        let path = self.path(id);
+        self.map(&path, long);
+        // SAFETY: the map is that long, and it cannot go away while self is lent out.
+        unsafe { std::slice::from_raw_parts_mut(self.maps[&path].0, long) }
+    }
+
+    /// The command that sends what is in the file of the next picture.
+    pub fn place(&self, id: u32, w: u32, h: u32, c: u32, r: u32) -> String {
+        let path = self.path(id);
+        format!("\x1b_Ga=T,U=1,q=2,i={id},f=32,t=f,s={w},v={h},c={c},r={r};{}\x1b\\", base64(path.to_str().unwrap().as_bytes()))
+    }
+
+    /// Sends parts of a picture as pictures of their own, with numbers from `first` on. The first time a part comes its characters go too.
+    pub fn parts(&mut self, first: u32, parts: &[Part], fresh: bool) -> String {
+        let mut s = String::new();
+        for p in parts {
+            let (w, h) = (p.cols * self.cell.0, p.rows * self.cell.1);
+            s += &self.picture(first + p.n, &p.rgba, w, h, p.cols, p.rows);
+            if fresh {
+                s += &Pane::places(first + p.n, p.x, p.y, p.cols, p.rows);
+            }
+        }
+        s
+    }
+
+    /// Writes through a map of the file and not with write(): whole pictures at 60 a second are 800 MB a second, and macOS puts all that write()
+    /// is given on the disk at once, but what is changed in a map only now and then. Who reads the file sees the change at once.
+    fn fill(&mut self, path: &PathBuf, bytes: &[u8]) {
+        if std::env::var_os("PLAIN_FILES").is_some() {
+            return std::fs::write(path, bytes).expect("the picture's file");
+        }
+        self.map(path, bytes.len());
+        // SAFETY: the map is as long as the bytes, and nothing else in this program has it.
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.maps[path].0, bytes.len()) };
+    }
+
+    fn map(&mut self, path: &PathBuf, long: usize) {
+        if self.maps.get(path).is_none_or(|m| m.1 != long) {
+            self.unmap(path);
+            // A new file and not the old one made longer: the terminal may still read that.
+            let _ = std::fs::remove_file(path);
+            let f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path).expect("the picture's file");
+            f.set_len(long as u64).expect("room for the picture");
+            // SAFETY: a new map of a file of just this length, that stays until unmap().
+            let at = unsafe { libc::mmap(std::ptr::null_mut(), long, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, f.as_raw_fd(), 0) };
+            assert!(at != libc::MAP_FAILED, "the picture's file cannot be mapped");
+            self.maps.insert(path.clone(), (at.cast(), long));
+        }
+    }
+
+    fn unmap(&mut self, path: &PathBuf) {
+        if let Some((at, long)) = self.maps.remove(path) {
+            // SAFETY: made by fill() and taken out of the list, so nobody uses it any more.
+            unsafe { libc::munmap(at.cast(), long) };
+        }
+    }
+
+    /// One whole frame, held back until it is all there.
+    pub fn frame(&mut self, s: &str) {
+        self.count += 1;
+        self.write(&format!("\x1b[?2026h{s}\x1b[?2026l"));
+    }
+
+    /// The line of text at the bottom.
+    pub fn line(&self, text: &str) -> String {
+        let text: String = text.chars().take(self.cols as usize).collect();
+        format!("\x1b[{};1H\x1b[0m\x1b[38;2;168;112;255m{text}\x1b[K\x1b[0m", self.rows)
+    }
+
+    /// What happened, and when it reached this program. None when the time is up.
+    pub fn next(&mut self, wait: Duration) -> Option<(Event, Instant)> {
+        let until = Instant::now() + wait;
+        loop {
+            if OVER.load(Ordering::Relaxed) {
+                return Some((Event::Gone, Instant::now()));
+            }
+            if self.cell_known && !self.ready.is_empty() {
+                return Some(self.ready.remove(0));
+            }
+            let now = size();
+            if now != (self.cols, self.rows) && now.0 > 0 {
+                (self.cols, self.rows) = now;
+                // Another size of the letters gives another number of cells.
+                self.write("\x1b[16t");
+                return Some((Event::Resize, Instant::now()));
+            }
+            if !self.ready.is_empty() {
+                return Some(self.ready.remove(0));
+            }
+            let left = until.saturating_duration_since(Instant::now()).min(Duration::from_millis(100));
+            match self.heard.recv_timeout(left) {
+                Ok((b, at)) if b.is_empty() => return Some((Event::Gone, at)),
+                Ok((b, at)) => {
+                    self.held.extend(b);
+                    while let Some(e) = self.parse() {
+                        self.ready.extend(e.map(|e| (e, at)));
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return Some((Event::Gone, Instant::now())),
+                Err(RecvTimeoutError::Timeout) if Instant::now() >= until => return None,
+                Err(_) => {}
+            }
+        }
+    }
+
+    /// Takes one thing off what was typed. Some(None) is something that says nothing to a spike.
+    fn parse(&mut self) -> Option<Option<Event>> {
+        let b = &self.held;
+        let first = *b.first()?;
+        if first != 0x1b || b.len() == 1 {
+            let n = std::str::from_utf8(b).ok().and_then(|s| s.chars().next());
+            self.held.drain(..n.map_or(1, char::len_utf8));
+            return Some(n.map(Event::Key));
+        }
+        // An answer about a picture. Alt and _ begin in the same way.
+        if b[1] == b'_' && b.get(2).is_none_or(|c| *c == b'G') {
+            let end = b.windows(2).position(|w| w == b"\x1b\\")?;
+            self.held.drain(..end + 2);
+            return Some(None);
+        }
+        if b[1] != b'[' {
+            self.held.drain(..1);
+            return Some(Some(Event::Key('\x1b')));
+        }
+        let end = 2 + b[2..].iter().position(|c| (0x40..=0x7e).contains(c))?;
+        let (last, inside) = (b[end], String::from_utf8_lossy(&b[2..end]).into_owned());
+        self.held.drain(..=end);
+        let n: Vec<f32> = inside.trim_start_matches('<').split(';').filter_map(|n| n.parse().ok()).collect();
+        if last == b't' && n.len() == 3 && n[0] == 6.0 {
+            let new = (n[2] as u32, n[1] as u32);
+            let changed = self.cell_known && self.cell != new;
+            (self.cell, self.cell_known) = (new, true);
+            return Some(changed.then_some(Event::Resize));
+        }
+        if inside.starts_with('<') && n.len() == 3 {
+            self.raw = format!("ESC[{inside}{}", last as char);
+            let (b, x, y) = (n[0] as u32, n[1], n[2]);
+            let button = (b & 3) as u8;
+            return Some(Some(match b {
+                _ if b & 64 != 0 => {
+                    let d = if b & 1 == 0 { 1.0 } else { -1.0 };
+                    let (dx, dy) = if b & 2 == 0 { (0.0, d) } else { (d, 0.0) };
+                    Event::Wheel(dx, dy, x, y, b & 16 != 0)
+                }
+                _ if b & 32 != 0 => Event::Move(button, x, y),
+                _ if last == b'M' => Event::Press(button, x, y),
+                _ => Event::Release(button, x, y),
+            }));
+        }
+        Some(None)
+    }
+}
+
+impl Drop for Pane {
+    fn drop(&mut self) {
+        self.write(OFF);
+        // SAFETY: gives back what open() read.
+        unsafe { libc::tcsetattr(0, libc::TCSANOW, &self.before) };
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn size() -> (u32, u32) {
+    // SAFETY: the call fills a struct of its own.
+    unsafe {
+        let mut w: libc::winsize = std::mem::zeroed();
+        libc::ioctl(1, libc::TIOCGWINSZ, &mut w);
+        (w.ws_col as u32, w.ws_row as u32)
+    }
+}
+
+/// The protocol's marks for a row or a column, as far as a window has rows.
+fn mark(n: u32) -> char {
+    const RANGES: [(u32, u32); 26] = [
+        (0x305, 0x305), (0x30d, 0x30e), (0x310, 0x310), (0x312, 0x312), (0x33d, 0x33f), (0x346, 0x346), (0x34a, 0x34c), (0x350, 0x352), (0x357, 0x357),
+        (0x35b, 0x35b), (0x363, 0x36f), (0x483, 0x487), (0x592, 0x595), (0x597, 0x599), (0x59c, 0x5a1), (0x5a8, 0x5a9), (0x5ab, 0x5ac), (0x5af, 0x5af),
+        (0x5c4, 0x5c4), (0x610, 0x617), (0x657, 0x65b), (0x65d, 0x65e), (0x6d6, 0x6dc), (0x6df, 0x6e2), (0x6e4, 0x6e4), (0x6e7, 0x6e8),
+    ];
+    let c = RANGES.iter().flat_map(|(a, b)| *a..=*b).nth(n as usize).unwrap_or(0x305);
+    char::from_u32(c).unwrap()
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::new();
+    for t in bytes.chunks(3) {
+        let n = (t[0] as u32) << 16 | (*t.get(1).unwrap_or(&0) as u32) << 8 | *t.get(2).unwrap_or(&0) as u32;
+        s.extend((0..4).map(|i| if i > t.len() { '=' } else { LETTERS[(n >> (18 - 6 * i)) as usize & 63] as char }));
+    }
+    s
+}
