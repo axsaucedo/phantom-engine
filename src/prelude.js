@@ -6,6 +6,8 @@
   let count = 0, now = 0, clock = 0;
   const frames = new Set(), heard = {}, tweens = new Set(), timers = new Map();
   const hidden = (o, k, value) => Object.defineProperty(o, k, { value, writable: true, enumerable: false });
+  // Handed in before all others, so it runs before them.
+  global.__promises = () => { Promise.resolve().then(() => native("promises", "[]")); };
   const fail = s => { throw new Error(s); };
   // Named here too, so that a wrong one is told where it is written.
   const EASES = ["linear", "ease-in", "ease-out", "ease-in-out", "bounce", "elastic"];

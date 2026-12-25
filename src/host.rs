@@ -41,6 +41,8 @@ unsafe extern "C" {
 
 /// A script gets so many seconds of the processor at a time, and may take so much memory in all.
 const LONG: f64 = 2.0;
+/// How often that is looked at, in seconds.
+const LOOK: f64 = 0.05;
 const LARGE: u64 = 1 << 30;
 /// The most that a program may print in one line.
 const LINE: u64 = 64 << 20;
@@ -165,7 +167,7 @@ impl Js {
         // SAFETY: a context of its own, with the native function that the prelude takes away from the global object.
         unsafe {
             let c = JSGlobalContextCreate(std::ptr::null_mut());
-            JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), 0.05, too_much, std::ptr::null_mut());
+            JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), LOOK, too_much, std::ptr::null_mut());
             let name = words("__native");
             JSObjectSetProperty(c, JSContextGetGlobalObject(c), name, JSObjectMakeFunctionWithCallback(c, name, native), 0, std::ptr::null_mut());
             JSGlobalContextSetUnhandledRejectionCallback(c, JSObjectMakeFunctionWithCallback(c, name, promise), std::ptr::null_mut());
@@ -198,6 +200,8 @@ impl Js {
     fn run(&self, code: &str, name: &str) -> Result<String, String> {
         BEGAN.set(worked());
         let got = self.eval(code, name);
+        // SAFETY: the context is ours.
+        unsafe { JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(self.0), LOOK, too_much, std::ptr::null_mut()) };
         // One that was stopped while its promises ran gives no mistake by itself.
         if let Some(why) = STOPPED.get() { return Err(why.into()) }
         got
@@ -257,6 +261,9 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
     let list = |i: usize| a.get(i).and_then(Value::as_array).into_iter().flatten().filter_map(|w| w.as_str().map(String::from)).collect::<Vec<String>>();
     let read = |f: String| std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{f}: {e}"));
     let done: Result<Value, String> = match name.as_str() {
+        // Promises run after all else, each by itself and so quickly that the limit never sees them. So for them it looks all the time.
+        // SAFETY: the context is the one that calls.
+        "promises" => { unsafe { JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), 0.0, too_much, std::ptr::null_mut()) }; Ok(Value::Null) }
         "log" => { LOG.with(|l| l.borrow_mut().push(s(0))); Ok(Value::Null) }
         "read" => read(s(0)).map(|t| { FILES.with(|f| { let mut f = f.borrow_mut(); let was = f.get(&s(0)).is_some_and(|f| f.1); f.insert(s(0), (stamp(&s(0)), was)) }); heard(s(0), &t); t.into() }),
         "watch" => {
@@ -451,7 +458,7 @@ impl Script {
             self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {};", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
             let code = std::fs::read(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
             let code = String::from_utf8(code).map_err(|_| format!("{}: this file is not text in UTF-8", self.file))?;
-            self.js.run(&code, &self.file)?;
+            self.js.run(&format!("__promises(); {code}"), &self.file)?;
             NEWS.set(true);
         }
         if self.broken { return Ok(None) }
@@ -471,10 +478,10 @@ impl Script {
                 let text = String::from_utf8_lossy(&text).into_owned();
                 if !heard(name.clone(), &text) { continue }
                 NEWS.set(true);
-                if wants { self.js.run(&format!("__file({})", json!(json!([name, text]).to_string())), "file.js")?; }
+                if wants { self.js.run(&format!("__promises(); __file({})", json!(json!([name, text]).to_string())), "file.js")?; }
             }
         }
-        self.js.run(&format!("__frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
+        self.js.run(&format!("__promises(); __frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
         self.seen = w.now;
         let s = self.js.run("__scene()", "frame.js")?;
         self.busy(w)?;
@@ -497,7 +504,7 @@ impl Script {
     fn ended(&mut self, id: u64, what: String, said: Result<String, String>) -> Result<(), String> {
         let (ok, said) = match said { Ok(s) => (true, s), Err(e) => (false, e) };
         heard(what, &said);
-        self.js.run(&format!("__ran({})", json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
+        self.js.run(&format!("__promises(); __ran({})", json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
     }
 
     /// Waits for the commands that run, which a test does before its clock goes on. Whether there were any.
@@ -508,7 +515,7 @@ impl Script {
 
     pub fn tell(&mut self, e: &Value) -> Result<(), String> {
         if self.broken { return Ok(()) }
-        let done = self.js.run(&format!("__event({})", json!(e.to_string())), "event.js").map(|_| ());
+        let done = self.js.run(&format!("__promises(); __event({})", json!(e.to_string())), "event.js").map(|_| ());
         if STOPPED.get().is_some() { self.stop() }
         done
     }
