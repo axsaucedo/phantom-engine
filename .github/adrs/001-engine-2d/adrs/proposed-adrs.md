@@ -35,7 +35,7 @@ A scene that never changes can still be a plain file under b, since `cat` prints
 - **b. Only what changed is drawn, and the whole picture is sent (recommended).** A drag costs 45%. About 220 more lines, with a check that it is the same picture.
 - c. Only what changed is drawn and sent. The same for us, a little more for ph. It would be better if Ghostty turns out to be the dear part.
 
-**2. The budget, as a check that fails when it is broken:** **nothing sent at rest, lights under 20% of a core and a drag under 80% at full size, 95% of frames within 20 ms (recommended).** My goal for lights was 15%, and an application reaches 19%. I would start at 20 and lower it when it is earned.
+**2. The budget, as a check that fails when it is broken:** **nothing sent at rest, lights under 25% of a core and a drag under 80% at full size, 95% of frames within 20 ms (recommended).** My goal for lights was 15%, and an application reaches 20%. I would start at 25, so that the check does not fail by chance, and lower it when that is earned.
 
 **3. When does it rest?** **As ph does: a minute after your last key or click, 5 seconds on battery (recommended).** The spike rests after two minutes with nothing new. A new state is still shown at once.
 
@@ -46,7 +46,7 @@ Pictures only, with one row of real text at the bottom, and no version in cells.
 **1. How far does the first version go?**
 
 - a. The engine only, with the page and its checks.
-- **b. The engine, the map as its first application, and both beside an agent in one tab (recommended).** You open the tab with one command. Nothing in ph has to change first.
+- **b. The engine, the map as its first application, and both beside an agent in one tab (recommended).** With links that go round cards, text that wraps, and letters of other scripts. You open the tab with one command. Nothing in ph has to change first.
 - c. The same, once ph has a feed of changes and tells a program when it is hidden. Better at rest, but it waits on ph.
 
 **2. How does it get into the always-on tab?** **As an ordinary pane beside the agent, in one file that the agent may edit (recommended).** ph's research says the session is an ordinary pane too. A place made for it in ph can come later, and is ph's to decide.

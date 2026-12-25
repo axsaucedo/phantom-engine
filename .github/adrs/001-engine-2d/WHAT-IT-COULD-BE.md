@@ -12,7 +12,7 @@ You say "show me what is left before the release". The agent writes thirty lines
 
 **The smallest useful: the map alone.** It has one purpose and is written in Rust. It is the least work, and an agent can change nothing about it without building it anew.
 
-**Recommended: the engine, its page, and the map as the first application, beside the agent.** The engine is about 2200 lines of Rust. The page is one screen that an agent reads before it writes. The map is about 50 lines of Python. The spikes are close to this, so what is left is to make them solid: links that go round cards, text that wraps, the budget as a check, resting as ph does, and one command that opens the tab.
+**Recommended: the engine, its page, and the map as the first application, beside the agent.** The engine is about 2300 lines of Rust. The page is one screen that an agent reads before it writes. The map is about 50 lines of Python. The spikes are close to this, so what is left is to make them solid: links that go round cards, text that wraps, letters of other scripts, the budget as a check, resting as ph does, and one command that opens the tab.
 
 **Ambitious: a place where applications collect.** The agent keeps those it made, you call them up by name, and ph has a fixed place for them. ph feeds them its changes and tells them when nobody looks. This needs work in ph and grows out of the recommended one without starting over.
 
