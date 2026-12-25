@@ -157,7 +157,8 @@ impl Draw {
         let more = reach * 1.5 + S;
         let r = at.bounds(b.with_outset((w / 2.0, w / 2.0))).with_outset((more, more));
         // What is further outside than the light reaches is not seen.
-        let Some(seen) = Rect::intersect(&r, &Rect::from_wh(self.size.0 as f32, self.size.1 as f32).with_outset((more, more))) else { return };
+        let mut seen = r;
+        if !seen.intersect(Rect::from_wh(self.size.0 as f32, self.size.1 as f32).with_outset((more, more))) { return }
         // Seen from the corner of the shape, so that moving it changes nothing, but for the part that is cut off by the window.
         let q = Rect::from_ltrb(((seen.left - at.x) / S).floor(), ((seen.top - at.y) / S).floor(), ((seen.right - at.x) / S).ceil(), ((seen.bottom - at.y) / S).ceil());
         let mut key = DefaultHasher::new();
@@ -434,7 +435,7 @@ impl Letters {
     fn new() -> Letters {
         // The system's rounded letters, and all fonts of the system behind them for other scripts.
         let system = FontMgr::new();
-        let face = std::fs::read("/System/Library/Fonts/SFNSRounded.ttf").ok().and_then(|b| system.new_from_data(&b, None));
+        let face = std::fs::read("/System/Library/Fonts/SFNSRounded.ttf").ok().and_then(|b| system.new_from_data(Data::new_copy(&b), None));
         let provider = TypefaceFontProvider::new();
         let mut fonts = FontCollection::new();
         fonts.set_asset_font_manager(Some(provider.clone().into()));
@@ -465,7 +466,7 @@ impl Letters {
         let family = format!("e2d {w}");
         if !self.weights.contains(&w) && let Some(f) = &self.face {
             let axis = [font_arguments::variation_position::Coordinate { axis: FourByteTag::from_chars('w', 'g', 'h', 't'), value: w as f32 }];
-            let made = f.clone_with_arguments(&FontArguments::new().set_variation_design_position(font_arguments::VariationPosition { coordinates: &axis }));
+            let made = f.clone_with_arguments(&skia_safe::FontArguments::new().set_variation_design_position(font_arguments::VariationPosition { coordinates: &axis }));
             self.provider.register_typeface(made.unwrap_or(f.clone()), family.as_str());
             self.weights.push(w);
         }

@@ -25,6 +25,8 @@ pub fn run(args: &[String]) {
     // SAFETY: the handler only does what a handler may.
     unsafe { for s in [libc::SIGHUP, libc::SIGTERM, libc::SIGINT, libc::SIGQUIT] { libc::signal(s, over as *const () as libc::sighandler_t); } }
     let mut t = Test { play: Play::new(args, SIZE), now: 0.0, bad: false, said: String::new(), room: gpu::page((SIZE.0 * SIZE.1 * 4) as usize) };
+    // Cells of 14 by 30 pixels.
+    t.play.sized(SIZE.0, SIZE.1, SIZE.0 / 14, SIZE.1 / 30, 0.0);
     let first = Instant::now();
     t.step(0.0);
     while t.play.scene.nodes.is_empty() && t.play.scene.wrong.is_empty() && first.elapsed() < Duration::from_secs(6) { t.step(0.0) }

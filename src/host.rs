@@ -275,7 +275,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         }
         "write" => std::fs::write(s(0), s(1)).map(|_| { heard(s(0), &s(1)); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
         "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3).width.into()),
-        "exec" => { let w = list(0); if w.is_empty() { Err("exec needs the words of a command".into()) } else { let t = command(&w, Duration::from_secs(3)); if let Ok(t) = &t { heard(w.join("\0"), t) } t.map(Value::from) } }
+        "exec" => { let w = list(0); if w.is_empty() { Err("exec needs the words of a command".into()) } else { let t = command(&w, Duration::from_secs(3)); if let Ok(t) = &t { heard(w.join("\0"), t); } t.map(Value::from) } }
         "run" => { let w = list(1); if w.is_empty() { Err("run needs the words of a command".into()) } else { JOBS.with(|j| j.borrow_mut().add((num(0, 0.0) as u64, w, Duration::from_millis(num(2, 60000.0).max(1.0) as u64)))); Ok(Value::Null) } }
         "env" => Ok(std::env::var(s(0)).map_or(Value::Null, Value::from)),
         _ => Err("no such function".into()),
@@ -402,6 +402,8 @@ pub struct Script {
     pub frames: bool,
     /// On the clock of the timers.
     pub timer: Option<f32>,
+    /// Pixels and cells of the pane.
+    screen: [u32; 4],
 }
 
 impl Script {
@@ -409,7 +411,13 @@ impl Script {
         let full = std::fs::canonicalize(file).map_or(file.to_string(), |f| f.display().to_string());
         let _ = HERE.set(full.rsplit_once('/').map_or(".".into(), |f| if f.0.is_empty() { "/".into() } else { f.0.to_string() }));
         ARGS.with(|a| *a.borrow_mut() = args.to_vec());
-        Script { file: file.into(), js: Js::new(), stamp: None, began: None, seen: 0.0, broken: false, look: 0.0, fresh: false, tweens: false, frames: false, timer: None }
+        Script { file: file.into(), js: Js::new(), stamp: None, began: None, seen: 0.0, broken: false, look: 0.0, fresh: false, tweens: false, frames: false, timer: None, screen: [0; 4] }
+    }
+
+    /// The pane has this size now. A script that runs hears of it if it is another one.
+    pub fn sized(&mut self, s: [u32; 4]) -> Result<(), String> {
+        if std::mem::replace(&mut self.screen, s) == s || self.began.is_none() || self.broken { return Ok(()) }
+        self.js.run(&format!("__screen({}, {}, {}, {})", s[0], s[1], s[2], s[3]), "resize.js").map(|_| ())
     }
 
     /// Whether there is a reason to ask it although nothing moves and nothing happened: its file, one that it waits for, a command that ended, a timer.
@@ -439,7 +447,8 @@ impl Script {
             FILES.with(|f| f.borrow_mut().clear());
             (self.stamp, self.js, self.began, self.seen, self.broken, self.fresh) = (now_stamp, Js::new(), Some((w.now, w.clock)), w.now, false, true);
             self.js.run(include_str!("prelude.js"), "prelude.js")?;
-            self.js.run(&format!("globalThis.args = {}; globalThis.here = {};", json!(ARGS.with(|a| a.borrow().clone())), json!(here())), "start.js")?;
+            let [width, height, cols, rows] = self.screen;
+            self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {};", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
             let code = std::fs::read(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
             let code = String::from_utf8(code).map_err(|_| format!("{}: this file is not text in UTF-8", self.file))?;
             self.js.run(&code, &self.file)?;
@@ -533,6 +542,7 @@ pub struct Program {
     last: Value,
     /// Read, and not looked at yet.
     peek: Option<Result<Value, String>>,
+    screen: [u32; 4],
 }
 
 impl Program {
@@ -566,7 +576,15 @@ impl Program {
             let said = said.join().unwrap_or_default();
             let _ = send.send(Err(format!("{ENDED} {said}")));
         });
-        Ok(Program { child, heard, tell, since: Instant::now(), any: false, last: Value::Null, peek: None })
+        Ok(Program { child, heard, tell, since: Instant::now(), any: false, last: Value::Null, peek: None, screen: [0; 4] })
+    }
+    /// The first event says how large the pane is, and one more each time that it changes. A scene for the old size is not worth showing, so its
+    /// next one is waited for a moment.
+    pub fn sized(&mut self, s: [u32; 4]) {
+        if std::mem::replace(&mut self.screen, s) == s { return }
+        let _ = self.tell(&json!({"type": "resize", "width": s[0], "height": s[1], "cols": s[2], "rows": s[3]}));
+        let until = Instant::now() + Duration::from_millis(if self.any { 100 } else { 0 });
+        while !self.waits() && Instant::now() < until { std::thread::sleep(Duration::from_millis(3)) }
     }
     /// Whether it said something, or should have.
     pub fn waits(&mut self) -> bool {
