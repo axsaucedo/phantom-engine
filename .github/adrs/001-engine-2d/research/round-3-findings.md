@@ -1,6 +1,6 @@
 # Round 3: findings
 
-2026-12-25. The question was whether this can be a general 2D engine, like three.js in two dimensions, with shaders and effects, and with the widgets as a library on top. Everything here ran on this Mac, in test mode or in a ph of our own. No Ghostty window was opened and nothing was downloaded. Nobody has judged the look or the feel yet.
+2026-12-25. The question was whether this can be a general 2D engine, like three.js in two dimensions, with shaders and effects, and with the widgets as a library on top. Everything here ran on this Mac, in test mode or in a ph of our own. One Ghostty window of our own was open behind yours for the measurement, as you allowed. Nobody has judged the look or the feel yet.
 
 ## In short
 
@@ -117,13 +117,50 @@ You asked how rounds 1 and 2 got their light. The processor works out every pixe
 
 A shader does the same sums, but the graphics card does them for thousands of pixels at a time.
 
-@BREAK@
+## What Ghostty spends
+
+One window of our own, about the size of yours, behind it, with its own ph and config. It was open three times for 11 minutes in all and was never in front, in 873 looks at two a second. It is closed. The middle of 3 turns, at a load of 23 to 51, in percent of one core, and of the graphics card.
+
+| | Ghostty's processor | its share of the card | the same with ph's shader |
+|---|---|---|---|
+| A still picture | 7% | 2% | 7%, 4% |
+| The orb, 55 pictures a second | 49% | 8% | 49%, 13% |
+| The orb, 30 | 38% | 3% | 36%, 6% |
+| The orb, 20 | 34% | 2% | 32%, 5% |
+| The orb, 55, at half the width and height | 41% | 7% | 39%, 13% |
+| **The orb, 20, at half the width and height** | **19%** | 3% | 19%, 5% |
+| Lights as whole pictures, 20 | 35% | 2% | 33%, 5% |
+| Lights as many small parts, 20 | 49% | 5% | 47%, 9% |
+
+- **Ghostty is the dear part now.** For the orb it takes 49%, ph 12 and we 6.
+- **Whole pictures are right.** Sending only the parts that changed costs Ghostty more, so the open question of round 2 is settled.
+- **What helps is fewer and smaller pictures.** The orb at 20 a second and half the size costs Ghostty 19% in place of 49. Clouds and light lose little by that, and letters do. Whether it looks good enough is for you to say:
+
+```sh
+make -C engine-2d spike-play A=orb/orb F="--fps 20"
+make -C engine-2d spike-play A=orb/orb F="--fps 20 --half"
+```
+
+## What a fresh worker found
+
+A fresh worker tried to break it for 15 minutes and found 33 faults. All are in [break-round-3.md](break-round-3.md) with their inputs.
+
+**Mended,** and tried again with its inputs: shapes that change in every frame filled the memory, 35 MB a minute. A command started by a script could freeze the picture for good. Mistakes in handlers and in promises were silent. A mistake that was undone stayed on the screen. A button on a card kept the card from being dragged. A click on something that moved on was lost.
+
+**Open, and first when building:**
+
+- **A loop without an end in a shader.** Nothing stops it but macOS, and your screen may stand still until then. Nobody tried it.
+- A shader that is turned or mirrored comes out wrong, and clipping does not cut light, sparks or shaders. The pages say so now.
+- The light of a shape that is stretched unevenly is stretched as well, and a shape far larger than the window is soft.
+- The pointer hits the box round a shape and not the shape.
+- 200 large shapes that are equal take 1.9 GB, since each keeps its own picture.
+- A script that fills memory in a loop reaches 3 GB before it is stopped.
+
+**What held:** 142 of 160 random pictures are the same on the card and on the processor but for a mean of 2 of 255. The worst eight were looked at, and all come from light.
 
 ## Still open
 
-- What Ghostty itself spends. It needs a window of ours, and with constant motion that share matters more.
 - ph now costs as much as we do: 12 to 16% of a core at 55 pictures a second. The repeat in `PH-FEEDBACK.md` would help.
-- Skia, `vello_cpu`, Blend2D and PixelGUI, which wait for the downloads.
 - Letters of other scripts are not in the engine yet. SVG files are not read, only their paths.
 - Clipping, and ways of blending other than adding light, still go to the processor.
 - Everything moves at up to 60 pictures a second, also what could do with 20. Round 2's pace and its rest are not built in here.

@@ -53,7 +53,7 @@ make -C engine-2d spike-play A=show/board
 - **b. The same, and in the always-on tab beside the agent: the map, and the agent as a living orb (recommended).** You open the tab with one command. Nothing in ph has to change first.
 - c. All of it, once ph has a feed of changes.
 
-**2. The budget, as a check that fails when it is broken:** **nothing sent at rest, under 15% of a core at 60 pictures a second for the board, the orb and the storm, and 95% of frames within 20 ms (recommended).** What moves by itself goes at 20 or 30 a second, and all rests a minute after your last key, as ph does.
+**2. The budget, as a check that fails when it is broken:** **nothing sent at rest, under 15% of a core at 60 pictures a second for the board, the orb and the storm, and 95% of frames within 20 ms (recommended).** What moves by itself goes at 20 pictures a second, and only your hand gets 60, since each picture costs Ghostty far more than us: 49% of a core at 55 a second and 34 at 20. All rests a minute after your last key, as ph does.
 
 **3. The light of ph's shader?** **As a switch that is off (recommended).** It is free and pretty, but it hangs on a trick. It becomes the rule only if ph promises it.
 
@@ -66,7 +66,6 @@ make -C engine-2d spike-play A=show/board
 1. **Yes, or another letter for a decision:** ADR-001 (1b, 2b, 3), ADR-002 (1c, 2, 3b, 4), ADR-003 (1b, 2, 3, 4).
 2. **The downloads,** in the table at the top of [proposed-research-round-3.md](../research/proposed-research-round-3.md). Skia could turn ADR-001 2 from b to c. An hour with PixelGUI would show what others do better. `vello_cpu` and Blend2D matter less now, since the processor draws each shape only once.
 3. **How do they feel** in the hand and to the eye? No machine can say that.
-4. **One Ghostty window of ours behind yours,** to measure its share.
-5. **The lines for ph:** may they go to the phactory session?
+4. **The lines for ph:** may they go to the phactory session?
 
 After your word I write the ADRs as decided and then the proposed plan, and stop again.
