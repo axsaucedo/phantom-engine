@@ -1,6 +1,6 @@
-# Proposed ADRs
+# The options that were considered
 
-Three records, rewritten after round 3. Each decision has its options in one line and my recommendation in bold. **All are proposed. Nothing is decided until you say so.** The evidence is in [round-3-findings.md](../research/round-3-findings.md), with the options side by side at its top.
+**The owner approved the recommendations as written on 2026-12-25.** What is decided stands in the three ADRs beside this file. Each decision here has its options in one line and the recommendation in bold. The evidence is in [round-3-findings.md](../research/round-3-findings.md), with the options side by side at its top.
 
 Look at these first, in a large ph pane. `ctrl-c` ends each, and `q` the last.
 
