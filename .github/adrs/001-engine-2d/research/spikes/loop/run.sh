@@ -31,6 +31,7 @@ calls)
 deno) shift; exec $deno --allow-read="$2" --allow-write="$2" "$here/loop.ts" "$@" ;;
 deno-map) shift; exec $deno --allow-read="$2" --allow-write="$2" --allow-ffi "$here/loop.ts" "$@" map ;;
 lua) shift; exec /opt/homebrew/bin/luajit "$here/loop.lua" "$@" ;;
+java) shift; exec java "$here/Loop.java" "$@" ;;
 numpy) shift; exec python3 "$here/loop.py" "$@" ;;
 pillow) shift; exec python3 "$here/loop.py" "$@" pillow ;;
 *) name=$1; shift; exec "$bin/$name" "$@" ;;
