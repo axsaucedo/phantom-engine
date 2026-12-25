@@ -4,7 +4,7 @@
 
 ## The answer
 
-1. **Stay with Rust for the engine.** Only C and Zig, and Swift with its checks off, were a little faster in the same loop, and none has better 2D libraries that we could not call from Rust. Leaving would cost about 2,300 lines that work, with the mended faults of two rounds in them, and gain nothing we could name.
+1. **Stay with Rust for the engine.** Only C and Zig, and Swift with its checks off, were a little faster in the same loop, and none has better 2D libraries that we could not call from Rust. Skia, which is C++, now draws both test scenes from Rust in 2 ms (ran, see [borrow.md](borrow.md)). Leaving would cost about 2,300 lines that work, with the mended faults of two rounds in them, and gain nothing we could name.
 2. **The language of the application is a different question,** and there the engine should not care. Printing a scene works from every language already. For motion, a script inside the engine is right, and the choice is between JavaScript and Lua.
 3. **No script may touch pixels.** Even the fastest script needs 10 to 16 ms for a full tab that C fills in 3. Every engine below draws that line in the same place: the script says what is there, and the core or a shader makes the pixels.
 
@@ -77,7 +77,7 @@ The parts of `stage` and its drawing are about 2,300 lines. The drawing, about 6
 | **Solar2D** | C++ | Lua | A tree of objects whose properties the script sets | [a table](https://docs.coronalabs.com/guide/graphics/customEffects.html) with the shader as text and parameters with name, default, least and most |
 | **Rive** | C++ | [Luau](https://rive.app/blog/scripting-is-live-in-rive) | Typed protocols: a script is a node, a path effect or a converter, and not the master | not said |
 | **Flutter** | [Impeller](https://github.com/flutter/flutter/blob/main/engine/src/flutter/impeller/README.md), C++ | Dart | Lists of drawing commands | compiled when the application is built, so that nothing stutters |
-| **PixelGUI** | Rust, tiny-skia | React in Node | A description of the tree, from which the engine finds what changed | [text in a small language](https://github.com/zenbu-labs/terminal-browser/blob/HEAD/pixel/AGENT-DOCS.md#shaders), on the processor |
+| **PixelGUI** (ran) | Rust, tiny-skia | React in Node | A description of the tree, from which the engine finds what changed. Slow for what moves and glows, 5 pictures a second for a full panel | [text in a small language](https://github.com/zenbu-labs/terminal-browser/blob/HEAD/pixel/AGENT-DOCS.md#shaders), on the processor |
 | **PixiJS** 8 | TypeScript, WebGL and WebGPU | the same | A tree. [Shapes are built once and shared](https://pixijs.com/8.x/guides/components/scene-objects/graphics), and building them each frame is advised against | [filters](https://pixijs.com/8.x/guides/components/filters) on any node |
 | **p5.js** 2, Processing | JavaScript, Java | the same | `setup` and `draw` | [shaders written in JavaScript](https://beta.p5js.org/tutorials/intro-to-p5-strands/) |
 | **Ebitengine** 2.10 | Go | Go | `Update` and `Draw` | [Kage](https://ebitengine.org/en/documents/shader.html), looks like Go, compiled at run time, without structs |
@@ -93,7 +93,7 @@ The parts of `stage` and its drawing are about 2,300 lines. The drawing, about 6
 1. **Keep what was drawn until told otherwise** (Godot, PixiJS). It fits drawing only what changed, and a program at rest costs nothing.
 2. **A shader is text on any node, with named parameters and defaults** (Solar2D, Motion Canvas). `time`, `uv` and the size are always there (Godot).
 3. **Two levels of effects** (PixelGUI, PixiJS): a fixed set that the engine does fast, such as glow, blur, shift and ripple, and free shaders for the rest.
-4. **Errors in a shader with line and column** (PixelGUI). Deno shows how bad it is without.
+4. **Errors in a shader with line and column** (PixelGUI, and Skia, which also shows the line). Deno shows how bad it is without.
 5. **`setup` once and a function for every frame** (p5.js, LÖVE, Ebitengine). Every model knows that shape.
 6. **Do not copy** messages between objects, scenes that only an editor can make, or a language of our own.
 
