@@ -4,7 +4,10 @@
 mod bench;
 use bench::*;
 use skia_safe::{gradient_shader as shade, textlayout::*, *};
+#[path = "gpu.rs"]
+mod ours;
 mod metal;
+mod mix;
 #[path = "../../../shared/pane.rs"]
 mod pane;
 mod probe;
@@ -38,32 +41,27 @@ fn down(top: Color, bottom: Color, y0: f32, y1: f32) -> Paint {
     p
 }
 
-/// All that glows is drawn once, blurred and added: on the card in a layer, on the processor in a picture of a quarter of the size, since a blur
-/// at full size takes it 70 ms.
+/// All that glows is drawn once into a picture of a quarter of the size, blurred there and added. A layer at full size takes the processor 70 ms,
+/// and on the card it costs no more time but 130 MB.
 fn light(c: &Canvas, sigma: f32, draw: impl FnOnce(&Canvas)) {
-    if c.recording_context().is_none() {
-        let (size, by) = (c.base_layer_size(), c.local_to_device_as_3x3());
-        let mut small = surfaces::raster_n32_premul((size.width / 4, size.height / 4)).unwrap();
-        small.canvas().scale((0.25, 0.25)).concat(&by);
-        draw(small.canvas());
-        let mut p = Paint::default();
-        let sigma = sigma * by.scale_x() / 4.0;
-        p.set_image_filter(image_filters::blur((sigma, sigma), None, None, None));
-        // Blurred while it is small: a filter in the paint that makes it large would work at the large size.
-        let mut soft = surfaces::raster_n32_premul((size.width / 4, size.height / 4)).unwrap();
-        soft.canvas().draw_image(small.image_snapshot(), (0, 0), Some(&p));
-        let mut p = Paint::default();
-        p.set_blend_mode(BlendMode::Plus);
-        c.save();
-        c.reset_matrix().scale((4.0, 4.0));
-        c.draw_image_with_sampling_options(soft.image_snapshot(), (0, 0), FilterMode::Linear, Some(&p));
-        c.restore();
-        return;
-    }
+    let (size, by) = (c.base_layer_size(), c.local_to_device_as_3x3());
+    let info = ImageInfo::new((size.width / 4, size.height / 4), ColorType::RGBA8888, AlphaType::Premul, None);
+    let picture = |samples: usize| match c.recording_context() {
+        Some(mut card) => gpu::surfaces::render_target(&mut card, gpu::Budgeted::Yes, &info, samples, None, None, None, None).unwrap(),
+        None => surfaces::raster(&info, None, None).unwrap(),
+    };
+    let (mut small, mut soft) = (picture(4), picture(0));
+    small.canvas().clear(Color::TRANSPARENT).scale((0.25, 0.25)).concat(&by);
+    draw(small.canvas());
     let mut p = Paint::default();
-    p.set_image_filter(image_filters::blur((sigma, sigma), None, None, None)).set_blend_mode(BlendMode::Plus);
-    c.save_layer(&canvas::SaveLayerRec::default().paint(&p));
-    draw(c);
+    let sigma = sigma * by.scale_x() / 4.0;
+    p.set_image_filter(image_filters::blur((sigma, sigma), None, None, None)).set_blend_mode(BlendMode::Src);
+    soft.canvas().draw_image(small.image_snapshot(), (0, 0), Some(&p));
+    let mut p = Paint::default();
+    p.set_blend_mode(BlendMode::Plus);
+    c.save();
+    c.reset_matrix().scale((4.0, 4.0));
+    c.draw_image_with_sampling_options(soft.image_snapshot(), (0, 0), FilterMode::Linear, Some(&p));
     c.restore();
 }
 
@@ -237,6 +235,8 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("probe") => return probe::main(),
         Some("pane") => return show(),
+        Some("mix") => return mix::compare(),
+        _ if std::env::args().nth(5).is_some_and(|a| a == "mix") => return run(mix::timed),
         _ => {}
     }
     run(|s, ask, out| {

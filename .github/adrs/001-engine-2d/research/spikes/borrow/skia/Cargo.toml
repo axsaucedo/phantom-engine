@@ -10,7 +10,11 @@ publish = false
 [dependencies]
 libc = "0.2"
 serde_json = "1"
-skia-safe = { version = "=0.159.0", features = ["metal", "textlayout", "svg", "gl"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSRange", "NSString"] }
+objc2-metal = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "MTLAllocation", "MTLBlitCommandEncoder", "MTLBuffer", "MTLCommandBuffer", "MTLCommandEncoder", "MTLCommandQueue", "MTLDevice", "MTLLibrary", "MTLPixelFormat", "MTLRenderCommandEncoder", "MTLRenderPass", "MTLRenderPipeline", "MTLResource", "MTLTexture", "MTLTypes"] }
+# The least that keeps Metal, laid out text and SVG. The archive holds more, and its size does not change with this.
+skia-safe = { version = "=0.159.0", default-features = false, features = ["binary-cache", "ganesh", "metal", "textlayout", "svg"] }
 
 [profile.release]
 debug = 1

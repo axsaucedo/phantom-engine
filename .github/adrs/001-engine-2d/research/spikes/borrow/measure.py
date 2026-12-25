@@ -9,9 +9,9 @@ LOCK = pathlib.Path("tmp/measure.lock")
 LOOP = HERE.parent / "loop"
 if sys.argv[2] == "scene":
     # A name may carry words for the program after a colon: skia:gpu. WHAT is 0 the cards, 1 with the effect, 2 the waves.
-    can = {"tiny": "02", "cairo": "0", "quartz": "01", "web": "01", "webgpu": "01", "skia:cpu": "012", "skia:gpu": "012", "skia:gpu:plain": "012", "vello": "02", "vello:4": "02", "blend": "02", "blend:4": "02"}
+    can = {**{f"skia:mix:{w}": "0" for w in ["plain", "cut", "box", "both", "wait", "copies"]}, "tiny": "02", "cairo": "0", "quartz": "01", "web": "01", "webgpu": "01", "skia:cpu": "012", "skia:gpu": "012", "skia:gpu:plain": "012", "vello": "02", "vello:4": "02", "blend": "02", "blend:4": "02"}
     start = lambda n: ["sh", str(HERE / "webgpu.sh")] if n == "webgpu" else [str(OUT / n.split(":")[0])]
-    jobs = {(n, k, what): [*start(n), k, what] for n in sys.argv[3:] or can for k in ["1", "0.5"] for what in can[n]}
+    jobs = {(n, k, what): [*start(n), k, what] for n in sys.argv[3:] or [n for n in can if ":mix:" not in n] for k in ["1", "0.5"] for what in can[n]}
 else:
     jobs = {(n,): ["sh", str(LOOP / "run.sh"), n] for n in sys.argv[3:]}
 
