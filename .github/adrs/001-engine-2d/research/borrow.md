@@ -1,8 +1,22 @@
 # Build or borrow: who draws the picture
 
-2026-12-25, round 3, spike 4. "Ran" means that I ran it here. "Read" means that I read it online on this day. Skia, `vello_cpu` and Blend2D wait for the owner's word, so they are not in the numbers yet.
+2026-12-25, round 3, spike 4. "Ran" means that I ran it here. "Read" means that I read it online on this day.
 
-## The answer
+## Skia (ran, new)
+
+**Skia on the graphics card draws both scenes anew in 2 ms, and asks 0.6 ms of the processor.** That is the scene of cards against 27 ms for ours, and the waves, the weak point of `play`, against 23. On the processor alone it is no faster than ours. PixelGUI, `vello_cpu` and Blend2D follow, and then this note is written anew.
+
+| Full tab, ms a frame (95%), processor | Cards | Cards and effect | Waves | Memory, MB |
+|---|---|---|---|---|
+| Ours, tiny-skia | 24.5 (25.5), 27.5 | none | 19.9 (20.5), 23.0 | 63 |
+| Skia, processor | 27.0 (28.2), 26.9 | 147 (175), 146 | 26.0 (32.7), 26.2 | 15 |
+| **Skia, Metal, 4 samples** | 1.6 (3.1), 0.6 | 5.0 (14.8), 2.5 | **1.7 (3.6), 0.6** | 241 to 319 |
+| Skia, Metal, no samples | 1.9 (2.2), 0.8 | 2.9 (3.4), 1.0 | 5.0 (6.3), 3.4 | 119 to 359 |
+
+The middle of 3 turns with a load of 67 to 73, waiting for the card and the frame in our map included.
+
+## The answer before Skia
+
 
 1. **Keep our own renderer, and borrow what macOS has for the two things we lack.** No library I could run is faster on the processor: ours, Cairo and Core Graphics all need about 25 ms for a full tab. What we lack is letters of all scripts and effects.
 2. **Letters are solved without a download.** Core Text draws straight into our picture, from Rust, with about 60 lines of bindings and no new package. Japanese, Arabic, Hindi and emoji come out right, and a line costs 0.05 ms once it is laid out. That was an open fault of round 2.

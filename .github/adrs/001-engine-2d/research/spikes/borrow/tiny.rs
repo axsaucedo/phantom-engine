@@ -2,6 +2,8 @@
 #[path = "../shared/ink.rs"]
 mod ink;
 use ink::*;
+#[path = "bench.rs"]
+mod bench;
 use serde_json::Value;
 use std::{fs, time::Instant};
 use tiny_skia::*;
@@ -12,8 +14,42 @@ fn cpu() -> f64 {
     (r.ru_utime.tv_sec + r.ru_stime.tv_sec) as f64 * 1e3 + (r.ru_utime.tv_usec + r.ru_stime.tv_usec) as f64 / 1e3
 }
 
+/// The waves of bench.rs, all drawn anew in every frame.
+fn waves() {
+    use bench::*;
+    run(|_, ask, out| {
+        let (k, mut ink) = (ask.k, Ink::new(ask.w, ask.h));
+        let through = move |p: &[(f32, f32)], close: bool| {
+            let mut b = PathBuilder::new();
+            p.iter().enumerate().for_each(|(i, p)| if i == 0 { b.move_to(p.0 * k, p.1 * k) } else { b.line_to(p.0 * k, p.1 * k) });
+            if close { b.close() }
+            b.finish()
+        };
+        move |t| {
+            let bow = |i: usize, part: f32| through(&(0..=60).map(|j| on_arc(arc(i, t).0, part * j as f32 / 60.0)).collect::<Vec<_>>(), false);
+            for i in 0..3 {
+                let hue = Hue::Of(WAVES[i]);
+                let (mut top, bar) = (wave(i, t), bow(i, arc(i, t).1));
+                let line = through(&top, false);
+                ink.glow(&line, hue, 1.0, 12.0 * k);
+                ink.glow(&bar, hue, 1.0, ARC.1 * k);
+                ink.stroke(bow(i, 1.0), Hue::Of(0x2a1650), 1.0, ARC.1 * k);
+                ink.stroke(bar, hue, 1.0, ARC.1 * k);
+                top.extend([(2372.0, FOOT + 20.0), (-20.0, FOOT + 20.0)]);
+                ink.fill(through(&top, true), Hue::Down(WAVES[i], 0x0d0718, 1000.0 * k, FOOT * k), 0.22);
+                ink.stroke(line, hue, 1.0, 5.0 * k);
+            }
+            ink.finish();
+            out.copy_from_slice(ink.map.data());
+        }
+    });
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    if a[2] == "2" {
+        return waves();
+    }
     let (k, frames): (f32, i32) = (a[1].parse().unwrap(), a[3].parse().unwrap());
     let s: Value = serde_json::from_str(include_str!("scene.json")).unwrap();
     let n = |v: &Value| v.as_f64().unwrap() as f32;

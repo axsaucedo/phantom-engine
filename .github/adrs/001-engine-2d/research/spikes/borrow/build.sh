@@ -11,3 +11,6 @@ clang $mac "$here/quartz.m" -framework CoreGraphics -framework CoreText -framewo
 clang $mac "$here/web.m" -framework AppKit -framework WebKit -o "$out/web"
 cargo build -q -j2 --release --offline --manifest-path "$here/../Cargo.toml" --target-dir "$root/tmp/target" --bin borrow
 cp "$root/tmp/target/release/borrow" "$out/tiny"
+# Skia has a build of its own, with what was fetched for it.
+sh "$here/skia/build.sh"
+cp "$root/tmp/skia-target/release/skia" "$out/skia"
