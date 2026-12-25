@@ -1,0 +1,35 @@
+{
+ "questions": [
+  {
+   "id": "q1",
+   "from": "api",
+   "text": "Run the migration on the staging database?",
+   "answers": [
+    "yes",
+    "no"
+   ],
+   "answer": null
+  },
+  {
+   "id": "q2",
+   "from": "mail",
+   "text": "Which of the two drafts goes out?",
+   "answers": [
+    "short",
+    "long",
+    "neither"
+   ],
+   "answer": null
+  },
+  {
+   "id": "q3",
+   "from": "docs",
+   "text": "Keep the old page as well?",
+   "answers": [
+    "yes",
+    "no"
+   ],
+   "answer": "yes"
+  }
+ ]
+}

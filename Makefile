@@ -10,9 +10,9 @@ spike: ## run a spike in this pane: make spike S=feel (ways mouse vector feel ag
 
 APPS := $(CURDIR)/tmp/apps
 
-spike-app: ## run an application that was built on stage in this pane: make spike-app A=both (both board graph map)
-	@$(CARGO) && mkdir -p $(APPS) && cp $(SPIKES)/stage/built-b/* $(SPIKES)/stage/map.py $(APPS)
-	@$(CURDIR)/tmp/target/release/stage run $(if $(filter map,$(A)),--every 1) --watch $(APPS)/$(A).py python3 $(APPS)/$(A).py
+spike-app: ## run an application that was built on stage in this pane: make spike-app A=both (both board graph ask map)
+	@$(CARGO) && mkdir -p $(APPS) && cp $(SPIKES)/stage/built-b/* $(SPIKES)/stage/built-c/* $(SPIKES)/stage/map.py $(APPS)
+	@$(CURDIR)/tmp/target/release/stage run $(if $(filter map ask,$(A)),--every 1) --watch $(APPS)/$(A).py python3 $(APPS)/$(A).py
 
 spike-measure: ## measure a spike in a ph of its own: make spike-measure S=ways A=2
 	@$(CARGO) && python3 $(SPIKES)/shared/measure.py 5 60 $(CURDIR)/tmp/target/release/$(S) $(A)
