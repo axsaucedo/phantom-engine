@@ -282,13 +282,16 @@ fn live(args: &[String]) {
         let mut s = Scene::new((w, h));
         let mut show = Show::new((w, h), p.cell, &s);
         let (mut fresh, mut grip, mut said, mut mouse, mut mean) = (true, (0.0, 0.0), String::new(), (w as f32 * 0.4, h as f32 * 0.5), [0.0f32; 6]);
-        let mut due = Instant::now();
+        let (mut due, mut last) = (Instant::now(), Instant::now());
         loop {
             let now = Instant::now();
-            if moves && now >= due {
-                s.t += 1.0 / fps;
-                due = (due + Duration::from_secs_f32(1.0 / fps)).max(now);
+            if moves {
+                s.t += (now - last).as_secs_f32().min(0.1);
+                // A frame for the mouse serves the motion as well, so the next one is due a full step after it.
+                let step = Duration::from_secs_f32(1.0 / fps);
+                due = if now >= due { (due + step).max(now) } else { now + step };
             }
+            last = now;
             let mut out = if fresh { "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[0m\x1b[2J".to_string() + &Pane::places(1, 0, 0, cols, rows) } else { String::new() };
             fresh = false;
             let times = show.frame(way, cores, what, many, &s, s.t, mouse, p.room(1, (w * h * 4) as usize));
