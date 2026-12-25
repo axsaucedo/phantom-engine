@@ -14,7 +14,7 @@ Measured on 2026-12-25 on an M1 Max with Metal, at 2352 by 1518 pixels (a full t
 
 ## The numbers
 
-Milliseconds a frame at 30 frames a second, the middle of 3 turns. "Card" is the time the card itself is busy. The load was over 20.
+Milliseconds a frame at 30 frames a second, the middle of 3 turns. "Card" is the time the card itself is busy. The load was 49 at the start, from other work.
 
 | Full tab | Processor, 1 core | 4 cores | Last pass on the card | card | All on the card | card |
 |---|---|---|---|---|---|---|
@@ -53,14 +53,14 @@ ph's daemon costs 4.6, 7 and 14% for 20, 30 and 60 pictures a second on every ro
 
 - At 30 a second there are 33 ms. All but the glass fit, but a scene that moves with a glow then takes a third of a core, and rays more than half. 100,000 sparks with the drawing take 36 ms and do not.
 - **The algorithm wins for what is smooth.** Glow, blur, plasma and rays are worked out 4 or 8 times smaller and stretched. That is why one core needs 4 to 12 ms.
-- **The route wins for what is sharp and different in each pixel.** The glass sends a ray through each pixel, up to 40 steps past 8 balls. It cannot be made small without losing its edge. It is 460 times faster on the card.
+- **The route wins for what is sharp and different in each pixel.** The glass sends a ray through each pixel, up to 40 steps past 8 balls. It cannot be made small without losing its edge. With all the waiting it is about 340 times faster on the card.
 - Four cores help little where the small part runs on one (rays), and cost as much processor in all.
 
 ## The way into the file
 
 Pictures go to ph in a file that is mapped into memory. Metal takes that map as a buffer of its own (`newBufferWithBytesNoCopy`), and the last step of a frame copies into it on the card.
 
-- **It works.** The file, read another way than through our map, is right to the last byte as soon as the command buffer is complete, in all 24 runs. It stays raw RGBA.
+- **It works.** The file, read another way than through our map, is right to the last byte as soon as the command buffer is complete, in all 16 runs. It stays raw RGBA.
 - **It saves about 1.2 ms a frame of 14 MB**: about 1.5 ms in all, against 2.5 to 3 with a copy back and a copy into the file. The first picture into a new file takes 9 to 14 ms, since its memory is taken then. There are 8 files.
 - The start must lie at a memory page, which a map always does. What tiny-skia draws into is so large that it did as well, so nothing is copied on the way in either.
 
@@ -69,7 +69,7 @@ Pictures go to ph in a file that is mapped into memory. Metal takes that map as 
 The language is Shadertoy's: `mainImage`, `iTime`, `iResolution`, `iMouse`, `iFrame`, `iChannel0`, and values by name. Of 18 small texts that check their own sums, 16 are right. Errors name the author's own line.
 
 - **Does not come through:** a part such as `p.xz` handed to a function that changes it (common in ray marchers), `p.st` for `p.xy`, sounds, other pictures, and buffers that remember the frame before.
-- **iChannel1 is an addition:** the picture before all passes. Without it a glow in two passes loses the picture it should lie on. `textureLod` reads smaller copies, and a wide glow is cheap only with those.
+- **iChannel1 is an addition:** the picture before all passes. Without it a glow in two passes loses the picture it should lie on. `textureLod` reads smaller copies, which keeps the samples of a wide glow few (16 here).
 - **Starting:** the card is ready in 35 to 40 ms. A new effect takes about 170 ms to compile, and next to nothing when this program had it before. So it belongs on a thread of its own, or the picture stands still once. The spike does not do that.
 
 **What can go wrong is a dear effect, since all windows share the card.** So the first frame of a new effect is drawn in pieces of a few rows. When these need more than 200 ms, it is refused: "the effect is too dear: a frame would take about 626 ms". An effect that turns dear later is tried again in this way before its next frame. With 22 ms of work in each frame, a small job of another queue waited 1 ms and at most 8. I would warn from 8 ms on, half a frame at 60.
@@ -79,7 +79,7 @@ The language is Shadertoy's: `mainImage`, `iTime`, `iResolution`, `iMouse`, `iFr
 ## What is surprising
 
 - The last pass is hardly worth it without an effect (24 against 22%), and with a glow it saves only 8 points.
-- The card is slower when it has little to do. The same frame takes it 1.1 ms without a pause and 2.7 at 30 a second, because it lowers its clock. So its share looks larger than its work.
+- The card is slower when it has little to do. The same frame takes it 1.1 ms without a pause and 2.7 at 30 a second, most likely because it lowers its clock, as phactory found. So its share looks larger than its work.
 - All on the card keeps the card busier than the last pass, since a link looks at 20 pieces of its curve for each pixel near it. That can be made cheaper, and I did not try.
 - 100,000 sparks need no memory and no list: each works out its place from its number and the time.
 
@@ -89,7 +89,7 @@ I looked at shots of all routes side by side. The effects are the same to the ey
 
 ## How it was measured
 
-`effects bench 30` takes turns between the routes for each effect, 3 times. The pane was measured with `cost/measure.py`, now with the share of the card from `ioreg`, as phactory's perf-100x-a does it. The load on 10 cores was 13 to 50, from other work on this Mac, so read differences under a tenth as none.
+`effects bench 30` takes turns between the routes for each effect, 3 times. The pane was measured with `cost/measure.py`, now with the share of the card from `ioreg`, as phactory's perf-100x-a does it. The load on 10 cores was 13 to 68, from other work on this Mac, so read differences under a tenth as none.
 
 ```sh
 make -C engine-2d spike S=effects A="3 g 30"
