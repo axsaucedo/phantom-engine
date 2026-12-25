@@ -30,7 +30,9 @@ type Room = objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2_metal::
 fn wrap(gpu: &Gpu, context: &mut sk::DirectContext, size: (i32, i32)) -> Result<Surface, String> {
     // SAFETY: the picture lives in Gpu, and Skia keeps a hold of its own.
     let texture = unsafe { sk::backend_textures::make_mtl(size, sk::Mipmapped::Yes, &sk::mtl::TextureInfo::new(gpu.handles()[2]), "") };
-    sk::surfaces::wrap_backend_texture(context, &texture, sk::SurfaceOrigin::TopLeft, 4, ColorType::RGBA8888, None, None).ok_or("Skia cannot draw on the graphics card".into())
+    let how = std::env::var("E2D_AA").unwrap_or_default();
+    let props = SurfaceProps::new_with_text_properties(if how == "d" { SurfacePropsFlags::DYNAMIC_MSAA } else { SurfacePropsFlags::empty() }, PixelGeometry::Unknown, 0.0, 1.0);
+    sk::surfaces::wrap_backend_texture(context, &texture, sk::SurfaceOrigin::TopLeft, if how.is_empty() { 4 } else { 0 }, ColorType::RGBA8888, None, Some(&props)).ok_or("Skia cannot draw on the graphics card".into())
 }
 
 impl Draw {
@@ -352,7 +354,11 @@ fn put(c: &Canvas, s: &Shape, p: &Paint) {
         Shape::Round(r) => { c.draw_rrect(r, p); }
         Shape::Oval(r) => { c.draw_oval(r, p); }
         Shape::Path(l) => { c.draw_path(l, p); }
-        Shape::Text(l) => l.runs.iter().for_each(|b| { c.draw_text_blob(b, (0, 0), p); }),
+        // Large letters are drawn as the shapes that they are, since Skia makes pictures of letters only up to a size, and soft ones before that.
+        Shape::Text(l) => match l.outline.as_ref().filter(|_| { let m = c.local_to_device_as_3x3(); l.size * m.scale_y().hypot(m.skew_x()) > 100.0 }) {
+            Some(o) => { c.draw_path(o, p); }
+            None => l.runs.iter().for_each(|b| { c.draw_text_blob(b, (0, 0), p); }),
+        },
     }
 }
 
@@ -412,6 +418,9 @@ pub struct Laid {
     pub runs: Vec<TextBlob>,
     pub width: f32,
     pub area: Rect,
+    size: f32,
+    /// All letters as one shape, if they have shapes. Pictures such as emoji have none.
+    outline: Option<Path>,
     key: u64,
 }
 
@@ -490,7 +499,7 @@ impl Letters {
         let dx = if width.is_none() { -align * room } else { 0.0 };
         // The first line stands where a line of CSS with this font would, and the others by lineHeight under it.
         let dy = 0.98 * size - p.alphabetic_baseline();
-        let mut runs = vec![];
+        let (mut runs, mut outline) = (vec![], Some(PathBuilder::new()));
         p.visit(|_, info| {
             let Some(i) = info.filter(|i| i.count() > 0) else { return };
             let mut b = TextBlobBuilder::new();
@@ -500,11 +509,15 @@ impl Letters {
             let (o, (glyphs, at)) = (i.origin(), b.alloc_run_pos(&font, i.count(), None));
             glyphs.copy_from_slice(i.glyphs());
             at.iter_mut().zip(i.positions()).for_each(|(a, p)| *a = Point::new(p.x + o.x + dx, p.y + o.y + dy));
+            for (g, p) in i.glyphs().iter().zip(at.iter()) {
+                match (font.get_path(*g), &mut outline) { (Some(g), Some(o)) => { o.add_path_with_offset(&g, *p, path::AddPathMode::Append); } _ => outline = None }
+            }
             runs.extend(b.make());
         });
+        let outline = outline.map(|mut o| o.detach());
         let lines = p.line_number().max(1) as f32;
         let left = dx + align * (room - long);
-        Laid { runs, width: long, area: Rect::from_xywh(left, 0.0, long, lines * tall * size), key }
+        Laid { runs, width: long, area: Rect::from_xywh(left, 0.0, long, lines * tall * size), size, outline, key }
     }
 }
 

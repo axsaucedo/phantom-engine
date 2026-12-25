@@ -33,10 +33,11 @@ f = "/System/Library/Fonts/SFNSRounded.ttf"
 for weight in (450, 700):
     out, code = test("console.log(JSON.stringify(%s.map(w => textWidth(w, 100, %d))));" % (json.dumps(words), weight), "wait 1")
     got = json.loads(out[0][5:])
-    font = ImageFont.truetype(f, 100, layout_engine=ImageFont.Layout.BASIC)
+    # Large, since Pillow rounds each letter to whole pixels.
+    font = ImageFont.truetype(f, 1000, layout_engine=ImageFont.Layout.BASIC)
     axes = font.get_variation_axes()
     font.set_variation_by_axes([weight if b"eight" in x["name"] else x["default"] for x in axes])
-    want = [font.getlength(w) for w in words]
+    want = [font.getlength(w) / 10 for w in words]
     # Kerning moves pairs of letters a little, and the plain measure has none.
     ok(f"widths at weight {weight} are those of the font within 4%", all(abs(a - b) < 0.04 * b for a, b in zip(got, want)), list(zip(got, want)))
 out, _ = test("console.log(textWidth('مرحبا', 100), [...'مرحبا'].reduce((s, c) => s + textWidth(c, 100), 0));", "wait 1")

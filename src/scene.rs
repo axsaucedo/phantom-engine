@@ -341,7 +341,7 @@ impl Scene {
         // Its colours.
         let ink = |k: &str| o.get(k).map(|v| draw::ink(v).map_err(|e| say(format!("\"{k}\": {e}")))).transpose();
         let (own, edge) = (ink("fill")?, ink("stroke")?);
-        (ink("color")?, ink("colorEnd")?);
+        for k in ["color", "colorEnd"] { ink(k)?; }
         // What nobody gave a paint is seen, and a line has no inside.
         let white = || Some(Ink::Flat([0.945, 0.918, 1.0, 1.0]));
         let open = matches!(name, "line" | "polyline" | "arc");
@@ -614,7 +614,7 @@ fn points(o: &Map<String, Value>, close: bool) -> Result<Path, String> {
     for p in list {
         match p { Value::Array(a) if a.len() == 2 => flat.extend(a.iter().map(|v| v.as_f64().unwrap_or(f64::NAN) as f32)), v => flat.push(v.as_f64().unwrap_or(f64::NAN) as f32) }
     }
-    if flat.iter().any(|v| !v.is_finite() || v.abs() > 1e6) || flat.len() % 2 != 0 { return Err(HOW.into()) }
+    if flat.iter().any(|v| !v.is_finite() || v.abs() > 1e6) || !flat.len().is_multiple_of(2) { return Err(HOW.into()) }
     let mut p = PathBuilder::new();
     flat.chunks_exact(2).enumerate().for_each(|(i, q)| if i == 0 { p.move_to((q[0], q[1])); } else { p.line_to((q[0], q[1])); });
     if close { p.close(); }
