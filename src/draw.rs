@@ -435,7 +435,11 @@ impl Letters {
     fn new() -> Letters {
         // The system's rounded letters, and all fonts of the system behind them for other scripts.
         let system = FontMgr::new();
-        let face = std::fs::read("/System/Library/Fonts/SFNSRounded.ttf").ok().and_then(|b| system.new_from_data(Data::new_copy(&b), None));
+        let face = std::fs::read("/System/Library/Fonts/SFNSRounded.ttf").ok().and_then(|mut b| {
+            // The table for the space between letters by size: Skia would put in that for 12 points at every size. Under another name nobody finds it.
+            if let Some(t) = b.get_mut(12..4096).and_then(|h| h.chunks_exact_mut(16).find(|t| t.starts_with(b"trak"))) { t[..4].copy_from_slice(b"none") }
+            system.new_from_data(Data::new_copy(&b), None)
+        });
         let provider = TypefaceFontProvider::new();
         let mut fonts = FontCollection::new();
         fonts.set_asset_font_manager(Some(provider.clone().into()));
@@ -490,7 +494,10 @@ impl Letters {
         p.visit(|_, info| {
             let Some(i) = info.filter(|i| i.count() > 0) else { return };
             let mut b = TextBlobBuilder::new();
-            let (o, (glyphs, at)) = (i.origin(), b.alloc_run_pos(i.font(), i.count(), None));
+            // With hinting macOS makes letters bolder than their outlines are.
+            let mut font = i.font().clone();
+            font.set_hinting(FontHinting::None).set_subpixel(true);
+            let (o, (glyphs, at)) = (i.origin(), b.alloc_run_pos(&font, i.count(), None));
             glyphs.copy_from_slice(i.glyphs());
             at.iter_mut().zip(i.positions()).for_each(|(a, p)| *a = Point::new(p.x + o.x + dx, p.y + o.y + dy));
             runs.extend(b.make());
