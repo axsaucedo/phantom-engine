@@ -43,5 +43,9 @@ path = "cost/main.rs"
 name = "borrow"
 path = "borrow/tiny.rs"
 
+[[bin]]
+name = "letters"
+path = "borrow/letters.rs"
+
 [profile.release]
 debug = 1 # so that a profiler can name the slow function

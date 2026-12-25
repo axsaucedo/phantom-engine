@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
     [NSApplication.sharedApplication setActivationPolicy:NSApplicationActivationPolicyProhibited];
     WKWebViewConfiguration *how = [WKWebViewConfiguration new];
     how.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
-    // Without these two, WebKit slows a page that nobody sees to a frame in 0.3 to 2.4 seconds.
+    // Without these two, one run in two came down to about a frame a second, since nobody sees the page.
     how.preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicyNone;
     id awake = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityLatencyCritical reason:@"frames"];
     (void)awake;
