@@ -1,13 +1,14 @@
 //! The terminal side: raw mode, the mouse in pixels, the size of a cell, and pictures sent by file.
 //! The way to send pictures is the 3D renderer's: raw pixels in a file, 8 names in turn, placeholder characters that are written once.
 #![allow(dead_code)]
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
+use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -48,7 +49,10 @@ pub struct Pane {
     folder: PathBuf,
     /// Files that are mapped into memory, by their name, with where and how long.
     maps: HashMap<PathBuf, (*mut u8, usize)>,
-    count: usize,
+    /// The files of each picture that were sent and that the terminal may still read, oldest first.
+    sent_files: HashMap<u32, VecDeque<(PathBuf, Instant)>>,
+    /// Whether a file on this disk says that it was read.
+    tells: bool,
     before: libc::termios,
 }
 
@@ -104,7 +108,11 @@ impl Pane {
         let folder = tmp.join(format!("pictures-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("a folder for the pictures");
         let folder = folder.canonicalize().unwrap();
-        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, raw: String::new(), sent: 0, heard, held: vec![], ready: vec![], folder, maps: HashMap::new(), count: 0, before };
+        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, raw: String::new(), sent: 0, heard, held: vec![], ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), tells: false, before };
+        let probe = p.folder.join("probe");
+        let _ = std::fs::write(&probe, "x");
+        send_off(&probe);
+        p.tells = !was_read(&probe) && std::fs::read(&probe).is_ok() && was_read(&probe);
         (p.cols, p.rows) = size();
         p.write(ON);
         p.write("\x1b[16t");
@@ -141,27 +149,46 @@ impl Pane {
 
     /// The command that sends one picture of RGBA pixels, w wide, over c by r cells.
     pub fn picture(&mut self, id: u32, rgba: &[u8], w: u32, h: u32, c: u32, r: u32) -> String {
-        let path = self.path(id);
+        let path = self.free(id);
         self.fill(&path, rgba);
         self.place(id, w, h, c, r)
     }
 
-    /// Names in turn for each picture, so that a terminal that is behind never reads a file that is being written.
-    fn path(&self, id: u32) -> PathBuf {
-        self.folder.join(format!("{id}-{}.rgba", self.count % 8))
+    /// A file for the next picture that nobody reads any more. The terminal takes pictures in their order, so once it has begun to read one it is
+    /// done with all before it. It says nothing of that, and ph would not pass it on, but the file does: reading it changes when it was last read.
+    /// So this waits for a terminal that is behind. In a tab that nobody sees nothing is read, and there it goes on once a second.
+    fn free(&mut self, id: u32) -> PathBuf {
+        let most = if self.tells { 3 } else { 8 };
+        loop {
+            let sent = self.sent_files.entry(id).or_default();
+            if let Some(i) = sent.iter().rposition(|s| was_read(&s.0)) {
+                sent.drain(..i);
+            }
+            if sent.len() >= most && (!self.tells || OVER.load(Ordering::Relaxed) || sent.back().unwrap().1.elapsed() > Duration::from_secs(1)) {
+                sent.pop_front();
+            }
+            if sent.len() < most {
+                return (0..most).map(|n| self.folder.join(format!("{id}-{n}.rgba"))).find(|p| sent.iter().all(|s| s.0 != *p)).unwrap();
+            }
+            if !self.hear(Duration::from_millis(1)) {
+                OVER.store(true, Ordering::Relaxed);
+            }
+        }
     }
 
     /// The file of the next picture itself, as memory that starts at a page, for who writes it in place. place() then gives the command.
     pub fn room(&mut self, id: u32, long: usize) -> &mut [u8] {
-        let path = self.path(id);
+        let path = self.free(id);
         self.map(&path, long);
         // SAFETY: the map is that long, and it cannot go away while self is lent out.
         unsafe { std::slice::from_raw_parts_mut(self.maps[&path].0, long) }
     }
 
     /// The command that sends what is in the file of the next picture.
-    pub fn place(&self, id: u32, w: u32, h: u32, c: u32, r: u32) -> String {
-        let path = self.path(id);
+    pub fn place(&mut self, id: u32, w: u32, h: u32, c: u32, r: u32) -> String {
+        let path = self.free(id);
+        send_off(&path);
+        self.sent_files.get_mut(&id).unwrap().push_back((path.clone(), Instant::now()));
         format!("\x1b_Ga=T,U=1,q=2,i={id},f=32,t=f,s={w},v={h},c={c},r={r};{}\x1b\\", base64(path.to_str().unwrap().as_bytes()))
     }
 
@@ -212,7 +239,6 @@ impl Pane {
 
     /// One whole frame, held back until it is all there.
     pub fn frame(&mut self, s: &str) {
-        self.count += 1;
         self.write(&format!("\x1b[?2026h{s}\x1b[?2026l"));
     }
 
@@ -243,19 +269,28 @@ impl Pane {
                 return Some(self.ready.remove(0));
             }
             let left = until.saturating_duration_since(Instant::now()).min(Duration::from_millis(100));
-            match self.heard.recv_timeout(left) {
-                Ok((b, at)) if b.is_empty() => return Some((Event::Gone, at)),
-                Ok((b, at)) => {
-                    self.held.extend(b);
-                    while let Some(e) = self.parse() {
-                        self.ready.extend(e.map(|e| (e, at)));
-                    }
-                }
-                Err(RecvTimeoutError::Disconnected) => return Some((Event::Gone, Instant::now())),
-                Err(RecvTimeoutError::Timeout) if Instant::now() >= until => return None,
-                Err(_) => {}
+            if !self.hear(left) {
+                return Some((Event::Gone, Instant::now()));
+            }
+            if self.ready.is_empty() && Instant::now() >= until {
+                return None;
             }
         }
+    }
+
+    /// Takes in what was typed, for at most so long. False when the terminal is gone.
+    fn hear(&mut self, wait: Duration) -> bool {
+        match self.heard.recv_timeout(wait) {
+            Ok((b, _)) if b.is_empty() => return false,
+            Ok((b, at)) => {
+                self.held.extend(b);
+                while let Some(e) = self.parse() {
+                    self.ready.extend(e.map(|e| (e, at)));
+                }
+            }
+            Err(e) => return e == RecvTimeoutError::Timeout,
+        }
+        true
     }
 
     /// Takes one thing off what was typed. Some(None) is something that says nothing to a spike.
@@ -313,6 +348,16 @@ impl Drop for Pane {
         unsafe { libc::tcsetattr(0, libc::TCSANOW, &self.before) };
         let _ = std::fs::remove_dir_all(&self.folder);
     }
+}
+
+/// Marks a file as never read, just before it is sent. macOS writes down when a file was read only if that is older than its last change.
+fn send_off(path: &PathBuf) {
+    let times = std::fs::FileTimes::new().set_accessed(SystemTime::UNIX_EPOCH).set_modified(SystemTime::now());
+    let _ = std::fs::OpenOptions::new().write(true).open(path).and_then(|f| f.set_times(times));
+}
+
+fn was_read(path: &PathBuf) -> bool {
+    std::fs::metadata(path).is_ok_and(|m| m.atime() > 0)
 }
 
 fn size() -> (u32, u32) {
