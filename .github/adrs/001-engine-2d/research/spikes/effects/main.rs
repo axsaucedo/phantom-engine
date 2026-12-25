@@ -353,6 +353,22 @@ fn probe() {
     let mut want = picture.clone();
     want[long - w as usize * 4..].chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&[255, 0, 0, 255]));
     let pass = || Pass { code, rect: (0.0, 0.0, w as f32, h as f32), time: 0.0, mouse: (0.0, 0.0), values: &values };
+    // The number makes a text that this Mac has never compiled. The second time it comes out of the system's own store.
+    let new = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() % 1_000_000;
+    for turn in ["never seen", "seen before"] {
+        let begun = Instant::now();
+        let mut g = Gpu::new(w, h).unwrap();
+        let ready = begun.elapsed().as_secs_f32() * 1e3;
+        let each: Vec<String> = "gbpwlcm"
+            .chars()
+            .map(|c| {
+                let begun = Instant::now();
+                g.check(&(shaders::code(c).unwrap() + &format!("\nfloat extra() {{ return {new}.0; }}")), &[]).unwrap();
+                format!("{c} {:.0}", begun.elapsed().as_secs_f32() * 1e3)
+            })
+            .collect();
+        println!("{turn}: the card in {ready:.0} ms, then each effect in ms: {}", each.join(", "));
+    }
     // A file as the pane makes it, mapped by hand here since there is no terminal.
     let path = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../../tmp/probe.rgba"));
     let map = |path: &std::path::Path| {
@@ -422,6 +438,39 @@ fn words() {
     }
 }
 
+/// Passes in a row, over parts, at a size that fits no row of memory, against sums done here.
+fn chain() {
+    let (w, h) = (301usize, 203usize);
+    let mut g = Gpu::new(w as u32, h as u32).unwrap();
+    let picture: Vec<u8> = (0..w * h * 4).map(|i| if i % 4 == 3 { 255 } else { (i * 7919 >> 3) as u8 }).collect();
+    let turn = "void mainImage(out vec4 o, in vec2 p) { o = 1.0 - texture(iChannel0, p / iResolution.xy); }";
+    let first = "void mainImage(out vec4 o, in vec2 p) { o = texture(iChannel1, p / iResolution.xy); }";
+    let pass = |code, rect| Pass { code, rect, time: 0.0, mouse: (0.0, 0.0), values: &[] };
+    let (all, part, off) = ((0.0, 0.0, w as f32, h as f32), (10.0, 20.0, 50.0, 30.0), (-20.0, 190.0, 60.0, 90.0));
+    let turned = |inside: &dyn Fn(usize, usize) -> bool| -> Vec<u8> { picture.iter().enumerate().map(|(i, p)| if i % 4 < 3 && inside(i / 4 % w, i / 4 / w) { 255 - p } else { *p }).collect() };
+    let in_part = |x: usize, y: usize| (10..60).contains(&x) && (20..50).contains(&y);
+    for (what, passes, want) in [
+        ("no pass", vec![], picture.clone()),
+        ("all of it", vec![pass(turn, all)], turned(&|_, _| true)),
+        ("a part", vec![pass(turn, part)], turned(&in_part)),
+        ("a part over the edge", vec![pass(turn, off)], turned(&|x, y| x < 40 && y >= 190)),
+        ("a part outside", vec![pass(turn, (400.0, 0.0, 9.0, 9.0))], picture.clone()),
+        ("all, then a part back", vec![pass(turn, all), pass(turn, part)], turned(&|x, y| !in_part(x, y))),
+        ("all, then a part as it was at first", vec![pass(turn, all), pass(first, part)], turned(&|x, y| !in_part(x, y))),
+        ("a part, all, all, a part as at first", vec![pass(turn, part), pass(turn, all), pass(turn, all), pass(first, part)], picture.clone()),
+    ] {
+        let mut out = vec![0; picture.len()];
+        // Twice, since the first frame of an effect also runs its trial.
+        let right: Vec<bool> = (0..2).map(|_| g.run(&picture, &passes, &mut out).map(|_| out == want).unwrap()).collect();
+        println!("{what:45} {}", if right == [true, true] { "right" } else { "WRONG" });
+    }
+    println!("{:45} {:?}", "a list that is too short", g.run(&picture[4..], &[], &mut vec![0; picture.len()]));
+    println!("{:45} {:?}", "an error in the third line", g.check("// one\n/* two */\nvoid mainImage(out vec4 o, in vec2 p) { o = vec4(q); }", &[]));
+    println!("{:45} {:?}", "no mainImage", g.check("float a() { return 1.0; }", &[]));
+    println!("{:45} {:?}", "one bracket too many", g.check("void mainImage(out vec4 o, in vec2 p) { o = vec4(1); } }", &[]));
+    println!("{:45} {:?}", "a value with a bad name", g.check(turn, &["my value".into()]));
+}
+
 /// How long the card is held by a dear effect, what a small job of somebody else waits meanwhile, and where run() says no.
 fn dear() {
     let (w, h) = (2352u32, 1518u32);
@@ -470,7 +519,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(|a| a.as_str()) {
         Some("probe") => probe(),
-        Some("words") => words(),
+        Some("words") => {
+            words();
+            chain();
+        }
         Some("dear") => dear(),
         Some("bench") => bench(args.get(1).and_then(|a| a.parse().ok()).unwrap_or(0.0)),
         Some("shot") => shot(args[1].parse().unwrap(), args[2].chars().next().unwrap(), 10_000, &args[3]),

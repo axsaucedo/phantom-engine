@@ -268,6 +268,9 @@ impl Gpu {
         if self.plans.contains_key(&key) {
             return Ok(());
         }
+        if let Some(n) = names.iter().find(|n| n.is_empty() || n.starts_with(|c: char| c.is_ascii_digit()) || !n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+            return Err(format!("\"{n}\" cannot be the name of a value"));
+        }
         let plan = self.plan(&program(code, names), "corner", "paint", false)?;
         self.plans.insert(key, (plan, false));
         Ok(())
@@ -552,5 +555,8 @@ fn ms(since: Instant) -> f32 {
 /// Of all that the compiler says, only the errors in the author's text, as "line 3: ...".
 fn faults(all: &str) -> String {
     let own: Vec<String> = all.lines().filter_map(|l| l.split_once("effect:")?.1.split_once(": error: ").map(|(at, what)| format!("line {}: {what}", at.split(':').next().unwrap_or("?")))).collect();
+    if all.contains("no member named 'mainImage'") {
+        return "the effect has no mainImage(out vec4 fragColor, in vec2 fragCoord)".into();
+    }
     if own.is_empty() { all.into() } else { own.join("\n") }
 }
