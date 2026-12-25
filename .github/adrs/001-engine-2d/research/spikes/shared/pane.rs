@@ -163,10 +163,11 @@ impl Pane {
         if let Some(p) = self.open_files.get(&id) {
             return p.clone();
         }
-        let most = if self.tells { 3 } else { 8 };
+        let most = if self.tells { 4 } else { 8 };
         loop {
             let sent = self.sent_files.entry(id).or_default();
-            if let Some(i) = sent.iter().rposition(|s| was_read(&s.0)) {
+            // Now and then macOS says so of a file that nobody has read, about one in 25, so two later ones have to say it.
+            if let Some(i) = (0..sent.len()).rev().filter(|i| was_read(&sent[*i].0)).nth(1) {
                 sent.drain(..i);
             }
             if sent.len() >= most && (!self.tells || OVER.load(Ordering::Relaxed) || sent.back().unwrap().1.elapsed() > Duration::from_secs(1)) {
@@ -197,7 +198,7 @@ impl Pane {
         send_off(&path);
         self.open_files.remove(&id);
         self.sent_files.get_mut(&id).unwrap().push_back((path.clone(), Instant::now()));
-        format!("\x1b_Ga=T,U=1,q=2,i={id},f=32,t=f,s={w},v={h},c={c},r={r};{}\x1b\\", base64(path.to_str().unwrap().as_bytes()))
+        format!("\x1b_Ga=T,U=1,q=2,i={id},f=32,t=f,S={},s={w},v={h},c={c},r={r};{}\x1b\\", w * h * 4, base64(path.to_str().unwrap().as_bytes()))
     }
 
     /// Sends parts of a picture as pictures of their own, with numbers from `first` on. The first time a part comes its characters go too.
@@ -225,9 +226,11 @@ impl Pane {
     }
 
     fn map(&mut self, path: &PathBuf, long: usize) {
-        if self.maps.get(path).is_none_or(|m| m.1 != long) {
+        // As large as the largest screen from the start: only what is written takes room, and the command says how much is to be read. So a command that
+        // still waits never finds a file of another length than it says.
+        if self.maps.get(path).is_none_or(|m| m.1 < long) {
+            let long = long.max(64 << 20);
             self.unmap(path);
-            // A new file and not the old one made longer: the terminal may still read that.
             let _ = std::fs::remove_file(path);
             let f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path).expect("the picture's file");
             f.set_len(long as u64).expect("room for the picture");

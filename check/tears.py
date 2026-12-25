@@ -124,10 +124,13 @@ class Ghostty(measure.Terminal):
             self.gone += 1
             return
         some = [os.pread(f, 4096, i * w * 4) for i in range(0, h, 32)]
-        long, got = os.fstat(f).st_size, []
-        while b := os.read(f, 1 << 20):
+        # The command can say how much of the file is the picture. If it does not, that is all of it.
+        got, left = [], int(k.get("S", 0)) or 1 << 40
+        while left and (b := os.read(f, min(left, 1 << 20))):
             got.append(b)
+            left -= len(b)
         px = b"".join(got)
+        long = len(px)
         torn = some != [os.pread(f, 4096, i * w * 4) for i in range(0, h, 32)]
         os.close(f)
         self.sizes += long != w * h * 4
