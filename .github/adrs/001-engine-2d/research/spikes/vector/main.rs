@@ -209,10 +209,10 @@ fn main() {
             }
             // The same blur at true size, as a measure of what an SVG filter costs: only the blurs, without drawing or laying it under.
             let map = Pixmap::new(w, h).unwrap();
-            let mut v: Vec<f32> = map.data().chunks_exact(4).flat_map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]).collect();
+            let mut v: Vec<[f32; 4]> = map.data().chunks_exact(4).map(|p| [p[0] as f32, p[1] as f32, p[2] as f32, 0.0]).collect();
             let start = Instant::now();
-            blur(&mut v, w as usize, h as usize, 4);
-            blur(&mut v, w as usize, h as usize, 20);
+            blur(&mut v, w as usize, 4);
+            blur(&mut v, w as usize, 20);
             println!("{w}x{h} a blur at true size, alone {:5.1} ms", start.elapsed().as_secs_f32() * 1e3);
         }
         return;

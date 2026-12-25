@@ -35,5 +35,9 @@ path = "agents/main.rs"
 name = "stage"
 path = "stage/main.rs"
 
+[[bin]]
+name = "cost"
+path = "cost/main.rs"
+
 [profile.release]
 debug = 1 # so that a profiler can name the slow function
