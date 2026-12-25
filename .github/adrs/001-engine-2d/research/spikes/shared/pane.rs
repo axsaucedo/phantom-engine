@@ -71,7 +71,16 @@ impl Pane {
                 }
             }
         });
-        let folder = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../../tmp")).join(format!("pictures-{}", std::process::id()));
+        let tmp = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../../tmp"));
+        // Folders of programs that were killed and could not tidy up.
+        for f in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
+            let pid = f.file_name().to_str().and_then(|n| n.strip_prefix("pictures-")?.parse::<i32>().ok());
+            // SAFETY: signal 0 only asks whether the process is there.
+            if pid.is_some_and(|p| unsafe { libc::kill(p, 0) } != 0) {
+                let _ = std::fs::remove_dir_all(f.path());
+            }
+        }
+        let folder = tmp.join(format!("pictures-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("a folder for the pictures");
         let folder = folder.canonicalize().unwrap();
         let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, raw: String::new(), sent: 0, heard, held: vec![], ready: vec![], folder, maps: HashMap::new(), count: 0, before };

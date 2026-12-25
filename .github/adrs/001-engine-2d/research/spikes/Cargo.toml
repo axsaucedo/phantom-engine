@@ -27,5 +27,9 @@ path = "vector/main.rs"
 name = "feel"
 path = "feel/main.rs"
 
+[[bin]]
+name = "agents"
+path = "agents/main.rs"
+
 [profile.release]
 debug = 1 # so that a profiler can name the slow function
