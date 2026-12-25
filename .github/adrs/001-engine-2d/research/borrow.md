@@ -63,7 +63,7 @@ error: 2: unknown identifier 'lenght'
             ^^^^^^
 ```
 
-I gave it 27 texts in the language of Shadertoy, those that branch `canvas` tests its own translator with, wrapped in a few lines that give them their names. **18 compile. Of the 12 that check their own sum, 11 are right.** The other 9 need rewriting: `#define`, `%` and whole numbers with bits, loops that end on a second condition, lists made in place, a `vec2` made of a `vec3`, `dFdx`, a function called `half`. Blurred reading with `textureLod` compiles only because I dropped the blur. That is what agents write from memory, so ours, which turns GLSL into Metal, stays.
+I gave it 27 texts in the language of Shadertoy, those that branch `canvas` tests its own translator with, wrapped in a few lines that give them their names. **18 compile. Of the 18 small ones that check their own sum, 11 are right,** where ours gets 16 right (`effects.md`). The other 9 need rewriting: `#define`, `%` and whole numbers with bits, loops that end on a second condition, lists made in place, a `vec2` made of a `vec3`, `dFdx`, a function called `half`. Blurred reading with `textureLod` compiles only because I dropped the blur. That is what agents write from memory, so ours, which turns GLSL into Metal, stays.
 
 **What it would replace in `play`** (branch `canvas`, lines counted there):
 
