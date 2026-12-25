@@ -19,5 +19,9 @@ path = "ways/main.rs"
 name = "mouse"
 path = "mouse/main.rs"
 
+[[bin]]
+name = "vector"
+path = "vector/main.rs"
+
 [profile.release]
 debug = 1 # so that a profiler can name the slow function
