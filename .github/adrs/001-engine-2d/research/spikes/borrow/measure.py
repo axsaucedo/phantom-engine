@@ -22,7 +22,7 @@ def run(argv, frames):
     try:
         return {"mb": mb, **json.loads(p.stdout.splitlines()[-1]), "start": wall}
     except (IndexError, ValueError):
-        return {"failed": (p.stdout + p.stderr)[:200]}
+        return {"failed": (p.stdout + p.stderr)[:200], "start": wall}  # a run of one frame says nothing
 
 
 got = {j: [] for j in jobs}
