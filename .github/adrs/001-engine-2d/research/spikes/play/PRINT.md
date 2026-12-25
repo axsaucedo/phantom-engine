@@ -32,7 +32,7 @@ The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself t
 
 | type | its own fields |
 |---|---|
-| `group` | holds others; `width`, `height` with `clip: true` cut off what is outside |
+| `group` | holds others; `width`, `height` with `clip: true` cut off the shapes, text and images that are outside, and not light, particles or shaders |
 | `rect` | `width` `height` `radius`; x, y is its top left corner |
 | `circle`, `ellipse` | `r`, or `rx` `ry`; x, y is the middle |
 | `arc` | a part of a circle: `r`, `start`, `end` in degrees, 0 to the right and on clockwise |
@@ -51,7 +51,7 @@ Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOf
 
 ## Shaders
 
-`code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
+`code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node, which cannot be turned or mirrored. The pointer hits it, and by the box round it, as every shape but a circle. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
 
 ## The look
 

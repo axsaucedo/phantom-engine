@@ -129,7 +129,7 @@ def bricks():
     r.ask("move 1300,900", "wait 300"); b = r.tree()["paddle"]["x"]
     ok("the paddle follows the pointer", 800 < b - a < 1200, (a, b))
     there = lambda t: [k for k in ids if k in t and " visible=false" not in t[k]["fields"] and " alpha=0 " not in t[k]["fields"] + " "]
-    out, moved, last = 0, 0, None
+    out, moved, last, gone, told = 0, 0, None, 0, False
     # A ball starts at random, so the game gets a minute to lose four bricks.
     for _ in range(750):
         t = r.tree()
@@ -137,15 +137,18 @@ def bricks():
         out += not (-30 <= q["x"] <= 1630 and -30 <= q["y"] <= 1130)
         moved += last is not None and (q["x"], q["y"]) != last
         last = (q["x"], q["y"])
+        # At its best moment, since a missed ball may bring all of them back.
+        now = 24 - len(there(t))
+        if now > gone:
+            gone, told = now, any(str(now + d) in t["score"]["fields"].split(' text="', 1)[-1].split('"')[0] for d in (0, 1))
         r.ask(f"move {min(max(q['x'], 0), 1600):.0f},900", "wait 80")
         if len(there(t)) <= 16:
             break
     t = r.tree()
     ok("the ball moves by itself", moved > 20, moved)
     ok("it stays on the stage", out == 0, out)
-    gone = 24 - len(there(t))
     ok("bricks go when they are hit", gone >= 4, gone)
-    ok("the score counts them", any(str(gone + d) in t["score"]["fields"].split(' text="', 1)[-1].split('"')[0] for d in (0, 1)), (gone, t["score"]))
+    ok("the score counts them", told, (gone, t["score"]))
     # Away from the ball, until it has been missed.
     seen = []
     for _ in range(120):

@@ -7,7 +7,7 @@
   const frames = new Set(), heard = {}, tweens = new Set(), timers = new Map();
   const hidden = (o, k, value) => Object.defineProperty(o, k, { value, writable: true, enumerable: false });
   const methods = {
-    add(...kids) { for (const k of kids.flat()) { if (k.parent) k.parent.remove(k); hidden(k, "parent", this); (this.children ??= []).push(k); } return kids.length === 1 ? kids[0] : kids; },
+    add(...kids) { for (const k of kids.flat()) { for (let a = this; a; a = a.parent) if (a === k) throw new Error("a node cannot be added to itself or to what is in it"); if (k.parent) k.parent.remove(k); hidden(k, "parent", this); (this.children ??= []).push(k); } return kids.length === 1 ? kids[0] : kids; },
     remove(...kids) { if (!kids.length) { this.parent?.remove(this); return this; } this.children = (this.children ?? []).filter(c => !kids.includes(c)); for (const k of kids) k.parent = null; return this; },
     on(event, f) { (this.handlers[event] ??= []).push(f); if (event !== "tick") this.interactive = true; return this; },
     set(props) { return Object.assign(this, props); },

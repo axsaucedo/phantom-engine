@@ -590,7 +590,7 @@ impl Scene {
         enum Do { Lay(u64, Vec<Laid>), Effect(usize) }
         let mut todo = vec![];
         let ground = self.background.to_string();
-        if self.kept.get("").is_none_or(|k| k.from != ground) {
+        if self.kept.get("\0ground").is_none_or(|k| k.from != ground) {
             let full = Rect::from_xywh(0.0, 0.0, w as f32, h as f32).unwrap();
             // A ground is soft, so a small one that the card makes large would do, but for the steps between so few shades.
             let mut m = Pixmap::new(w, h).unwrap();
@@ -601,17 +601,17 @@ impl Scene {
                 let g = ((i as u32).wrapping_mul(0x9e37_79b1).rotate_left(13).wrapping_mul(0x85eb_ca6b) >> 30) as u8;
                 p[..3].iter_mut().for_each(|c| *c = c.saturating_add(g / 2).saturating_sub(g / 3));
             }
-            self.keep("", ground, vec![(m, [0.0, 0.0, w as f32, h as f32])])?;
+            self.keep("\0ground", ground, vec![(m, [0.0, 0.0, w as f32, h as f32])])?;
         }
-        if self.kept.get("*").is_none() {
+        if self.kept.get("\0spark").is_none() {
             let mut m = Pixmap::new(64, 64).unwrap();
             for (i, p) in m.data_mut().chunks_exact_mut(4).enumerate() {
                 let d = (((i % 64) as f32 - 31.5).powi(2) + ((i / 64) as f32 - 31.5).powi(2)) / 1024.0;
                 p.fill(((1.0 - d).max(0.0).powi(2) * 255.0) as u8);
             }
-            self.keep("*", String::new(), vec![(m, [0.0; 4])])?;
+            self.keep("\0spark", String::new(), vec![(m, [0.0; 4])])?;
         }
-        todo.push(Do::Lay(self.kept[""].layers[0].0, vec![Laid { sides: [w as f32, 0.0, 0.0, h as f32], corner: [0.0; 4], tint: [1.0; 4] }]));
+        todo.push(Do::Lay(self.kept["\0ground"].layers[0].0, vec![Laid { sides: [w as f32, 0.0, 0.0, h as f32], corner: [0.0; 4], tint: [1.0; 4] }]));
         for i in 0..self.nodes.len() {
             let (t, alpha, seen) = all[i];
             if !seen || alpha <= 0.0 { continue }
@@ -620,7 +620,7 @@ impl Scene {
                 "group" => {}
                 "shader" => todo.push(Do::Effect(i)),
                 "particles" => {
-                    let id = self.kept["*"].layers[0].0;
+                    let id = self.kept["\0spark"].layers[0].0;
                     let long = self.nodes[i].raw("stretch").unwrap_or(1.0).clamp(1.0, 100.0);
                     todo.push(Do::Lay(id, self.sparks(i, t, alpha, now)?.into_iter().map(|(x, y, s, c, (u, v))| (x, y, s, c, [u * s * long, v * s * long, -v * s, u * s])).map(|(x, y, _, c, [a, b, d, e])| Laid { sides: [2.0 * a, 2.0 * b, 2.0 * d, 2.0 * e], corner: [x - a - d, y - b - e, 0.0, 0.0], tint: [c[0], c[1], c[2], 0.0] }).collect()));
                 }
@@ -653,7 +653,7 @@ impl Scene {
             }
         }
         // What is gone from the scene goes from the card.
-        let there: std::collections::HashSet<&str> = self.nodes.iter().map(|n| n.id.as_str()).chain(["", "*"]).collect();
+        let there: std::collections::HashSet<&str> = self.nodes.iter().map(|n| n.id.as_str()).chain(["\0ground", "\0spark"]).collect();
         self.kept.retain(|k, _| there.contains(k.as_str()));
         let ids: std::collections::HashSet<u64> = self.kept.values().flat_map(|k| k.layers.iter().map(|l| l.0)).collect();
         type Values = Vec<(String, f32)>;

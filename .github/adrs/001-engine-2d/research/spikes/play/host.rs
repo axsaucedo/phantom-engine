@@ -16,6 +16,8 @@ unsafe extern "C" {
     fn JSContextGetGroup(c: Ref) -> Ref;
     /// Not in Apple's headers, but in the framework's list of names since many years.
     fn JSContextGroupSetExecutionTimeLimit(group: Ref, limit: f64, f: Ref, data: Ref);
+    /// The same holds for this one: it tells of promises that failed and that nobody looks after.
+    fn JSGlobalContextSetUnhandledRejectionCallback(c: Ref, f: Ref, e: *mut Ref);
     fn JSContextGetGlobalObject(c: Ref) -> Ref;
     fn JSEvaluateScript(c: Ref, s: Ref, this: Ref, url: Ref, line: i32, e: *mut Ref) -> Ref;
     fn JSStringCreateWithUTF8CString(s: *const c_char) -> Ref;
@@ -46,6 +48,7 @@ impl Js {
             JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), 2.0, std::ptr::null_mut(), std::ptr::null_mut());
             let name = words("__native");
             JSObjectSetProperty(c, JSContextGetGlobalObject(c), name, JSObjectMakeFunctionWithCallback(c, name, native), 0, std::ptr::null_mut());
+            JSGlobalContextSetUnhandledRejectionCallback(c, JSObjectMakeFunctionWithCallback(c, name, lost), std::ptr::null_mut());
             JSStringRelease(name);
             Js(c)
         }
@@ -82,7 +85,7 @@ impl Js {
                 JSStringRelease(k);
                 if v.is_null() { String::new() } else { Js::text(self.0, v) }
             };
-            if said.is_empty() || said.contains("terminated") {
+            if said.is_empty() || said.starts_with("JavaScript execution terminated") {
                 return Err("the script ran for 2 seconds without giving a frame, so it was stopped. Is there a loop without an end?".into());
             }
             // The place in the author's own file, also when a function of the prelude threw it.
@@ -120,12 +123,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         "width" => FONT.with(|f| Ok(f.borrow_mut().entry(a.get(2).and_then(Value::as_f64).unwrap_or(450.0) as u32).or_insert_with(|| crate::ink::Font::new(a.get(2).and_then(Value::as_f64).unwrap_or(450.0) as f32)).width(&s(0), a.get(1).and_then(Value::as_f64).unwrap_or(24.0) as f32).into())),
         "exec" => {
             let w: Vec<String> = a.first().and_then(Value::as_array).into_iter().flatten().filter_map(|w| w.as_str().map(String::from)).collect();
-            match w.first().map(|p| Command::new(p).args(&w[1..]).stdin(Stdio::null()).output()) {
-                None => Err("exec needs the words of a command".into()),
-                Some(Err(e)) => Err(format!("{}: {e}", w[0])),
-                Some(Ok(o)) if !o.status.success() => Err(format!("{} failed: {}", w[0], String::from_utf8_lossy(&o.stderr).trim())),
-                Some(Ok(o)) => Ok(String::from_utf8_lossy(&o.stdout).into()),
-            }
+            if w.is_empty() { Err("exec needs the words of a command".into()) } else { command(&w) }
         }
         _ => Err("no such function".into()),
     };
@@ -137,6 +135,44 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         v
     }
 }
+/// The picture stands while it runs, so it gets 3 seconds and is ended then, with all it has started.
+fn command(w: &[String]) -> Result<Value, String> {
+    let mut c = Command::new(&w[0]).args(&w[1..]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(|e| format!("{}: {e}", w[0]))?;
+    let read = |mut r: Box<dyn std::io::Read + Send>| std::thread::spawn(move || { let mut b = vec![]; let _ = r.read_to_end(&mut b); String::from_utf8_lossy(&b).into_owned() });
+    let (out, err) = (read(Box::new(c.stdout.take().unwrap())), read(Box::new(c.stderr.take().unwrap())));
+    let until = Instant::now() + std::time::Duration::from_secs(3);
+    while !out.is_finished() || !err.is_finished() {
+        if Instant::now() > until {
+            // SAFETY: the group is that of our own child, which is not reaped before this.
+            unsafe { libc::kill(-(c.id() as i32), libc::SIGKILL) };
+            let _ = c.wait();
+            return Err(format!("{} ran for 3 seconds, and the picture stands while it runs, so it was ended", w[0]));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    match c.wait() {
+        Ok(s) if s.success() => Ok(out.join().unwrap_or_default().into()),
+        _ => Err(format!("{} failed: {}", w[0], err.join().unwrap_or_default().trim())),
+    }
+}
+
+/// A promise that failed: what it failed with, and where.
+extern "C" fn lost(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut Ref) -> Ref {
+    // SAFETY: the promise and its reason are handed over, and only read if both are there.
+    unsafe {
+        if n > 1 {
+            let e = *args.add(1);
+            let o = JSValueToObject(c, e, std::ptr::null_mut());
+            let k = words("stack");
+            let at = if o.is_null() { String::new() } else { Js::text(c, JSObjectGetProperty(c, o, k, std::ptr::null_mut())) };
+            JSStringRelease(k);
+            let place = at.lines().find(|l| !l.contains("prelude.js") && l.contains(".js:")).map_or(String::new(), |l| format!(" ({})", l.rsplit(['/', '@']).next().unwrap_or(l)));
+            LOST.with(|l| *l.borrow_mut() = Some(format!("{}{place}, in a promise", Js::text(c, e))));
+        }
+        JSValueMakeUndefined(c)
+    }
+}
+thread_local!(pub static LOST: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) });
 thread_local!(pub static LOG: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) });
 
 pub struct Script {
@@ -147,11 +183,13 @@ pub struct Script {
     began: Option<f32>,
     seen: f32,
     broken: bool,
+    /// The file was read anew, so what was wrong before no longer counts.
+    pub fresh: bool,
 }
 
 impl Script {
     pub fn new(file: &str) -> Script {
-        Script { file: file.into(), js: Js::new(), stamp: None, last: String::new(), began: None, seen: 0.0, broken: false }
+        Script { file: file.into(), js: Js::new(), stamp: None, last: String::new(), began: None, seen: 0.0, broken: false, fresh: false }
     }
 
     /// One frame: the file anew if it was saved, then what the script does at this time, then the scene if it is another one.
@@ -160,6 +198,9 @@ impl Script {
         let mut run = || -> Result<Option<Value>, String> {
             if self.began.is_none() || (stamp.is_some() && stamp != self.stamp) {
                 (self.stamp, self.js, self.began, self.seen, self.broken) = (stamp, Js::new(), Some(now), now, false);
+                // Also the same scene as before is told, since a mistake may stand over it.
+                self.last.clear();
+                self.fresh = true;
                 self.js.run(include_str!("prelude.js"), "prelude.js")?;
                 let code = std::fs::read_to_string(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
                 self.js.run(&code, &self.file)?;

@@ -36,8 +36,11 @@ struct Play {
     host: Host,
     scene: Scene,
     held: Option<Held>,
-    over: Option<String>,
+    /// What was pressed, if anything, and where.
+    over: (Option<String>, f32, f32),
     told: f32,
+    /// A mistake in a handler or a promise. The scene is good, so only a new file takes it away.
+    fault: String,
 }
 
 impl Play {
@@ -50,7 +53,7 @@ impl Play {
             [f] if f.ends_with(".js") => Host::Script(Script::new(f)),
             _ => { eprintln!("play FILE.js | play run PROGRAM ARGS... | play test FILE.js | play test run PROGRAM ARGS..."); std::process::exit(2) }
         };
-        Play { host, scene: Scene::new(size.0, size.1), held: None, over: None, told: 0.0 }
+        Play { host, scene: Scene::new(size.0, size.1), held: None, over: (None, 0.0, 0.0), told: 0.0, fault: String::new() }
     }
 
     /// Whether there is something new to see.
@@ -66,7 +69,10 @@ impl Play {
             let Some(got) = got else { break };
             new = true;
             match got.and_then(|v| self.scene.take(&v, now)) {
-                Ok(()) => self.scene.wrong.clear(),
+                Ok(()) => {
+                    if let Host::Script(s) = &mut self.host && std::mem::take(&mut s.fresh) { self.fault.clear() }
+                    self.scene.wrong.clone_from(&self.fault);
+                }
                 Err(e) => { self.scene.wrong = e; break }
             }
             // A held node stays in the hand, whatever the new scene says of its place.
@@ -77,12 +83,16 @@ impl Play {
             }
             if let Host::Script(_) = self.host { break }
         }
+        if let Some(e) = LOST.with(|l| l.borrow_mut().take()) {
+            (self.fault, self.scene.wrong) = (e.clone(), e);
+            new = true;
+        }
         new
     }
 
     fn tell(&mut self, e: &Value) {
         let done = match &mut self.host { Host::Script(s) => s.tell(e), Host::Program(p) => p.tell(e) };
-        if let Err(e) = done { self.scene.wrong = e }
+        if let Err(e) = done { (self.fault, self.scene.wrong) = (e.clone(), e) }
     }
 
     fn script(&self) -> bool {
@@ -100,12 +110,14 @@ impl Play {
                 self.scene.mouse = (x, y);
                 let hit = self.scene.hit(x, y, now);
                 let id = hit.map(|i| self.scene.nodes[i].id.clone());
-                self.held = hit.filter(|i| self.scene.nodes[*i].is("draggable")).map(|i| {
+                // A button on a card is no obstacle to dragging the card by it.
+                let grip = hit.and_then(|i| std::iter::successors(Some(i), |i| self.scene.nodes[*i].up).find(|i| self.scene.nodes[*i].is("draggable")));
+                self.held = grip.map(|i| {
                     let at = self.scene.stands(i, now);
                     let p = self.scene.inside(i, x, y, now);
                     Held { id: self.scene.nodes[i].id.clone(), grip: (p.0 - at.0, p.1 - at.1), from: (x, y), moved: false, home: at }
                 });
-                self.over = id.clone();
+                self.over = (id.clone(), x, y);
                 say(self, json!({"type": "pointerdown", "id": id, "x": round(w.0), "y": round(w.1)}));
             }
             Event::Move(_, x, y) => {
@@ -141,7 +153,8 @@ impl Play {
                             say(self, json!({"type": "drop", "id": h.id, "on": on, "x": round(w.0), "y": round(w.1), "nodeX": round(at.0), "nodeY": round(at.1)}));
                         }
                     }
-                    _ if hit == self.over => say(self, json!({"type": "click", "id": hit, "x": round(w.0), "y": round(w.1)})),
+                    // What was pressed is meant, also if it has moved on since.
+                    _ if (x - self.over.1).hypot(y - self.over.2) <= 6.0 => say(self, json!({"type": "click", "id": self.over.0.clone(), "x": round(w.0), "y": round(w.1)})),
                     _ => {}
                 }
             }
@@ -178,11 +191,16 @@ fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     // To compare: the processor alone, and the shader of ph, which lights its neon colour in rows that have a neon letter.
     let mut flag = |f: &str| { let was = args.len(); args.retain(|a| a != f); args.len() < was };
-    let (plain, neon) = (flag("--plain"), flag("--neon"));
+    let (plain, neon, half) = (flag("--plain"), flag("--neon"), flag("--half"));
     // The folder that files are named from, for who may not change into it.
     if let Some(i) = args.iter().position(|a| a == "--in") && i + 1 < args.len() {
         let to = args.drain(i..i + 2).nth(1).unwrap();
         if let Err(e) = std::env::set_current_dir(&to) { eprintln!("{to}: {e}"); std::process::exit(2) }
+    }
+    // Two ways to spare the terminal: fewer pictures a second, and pictures of half the size that it makes large.
+    let mut fps = 60f32;
+    if let Some(i) = args.iter().position(|a| a == "--fps") && i + 1 < args.len() {
+        fps = args.drain(i..i + 2).nth(1).unwrap().parse().unwrap_or(60.0f32).clamp(1.0, 60.0);
     }
     if args.first().is_some_and(|a| a == "test") {
         return test(&args[1..]);
@@ -191,18 +209,22 @@ fn main() {
     let mut play = Play::new(&args, (16, 16));
     play.scene.plain = plain;
     let mut p = Pane::open();
-    let (start, mut spent) = (Instant::now(), 0f32);
+    let (start, mut spent, mut said_wrong) = (Instant::now(), 0f32, String::new());
     loop {
         let (mut w, h) = p.pixels();
         let (mut cols, rows) = (p.cols, p.rows - 1);
         if neon && cols > 1 { (w, cols) = (w - p.cell.0, cols - 1) }
+        let by = if half { 2 } else { 1 };
+        let (w, h) = (w / by, h / by);
         play.scene.resize(w, h);
         let (mut fresh, mut said) = (true, String::new());
         'draw: loop {
             let began = Instant::now();
             let now = start.elapsed().as_secs_f32();
             let new = play.next(now);
-            if new || fresh || play.scene.moves(now) || play.held.is_some() {
+            let news = said_wrong != play.scene.wrong;
+            said_wrong.clone_from(&play.scene.wrong);
+            if new || fresh || news || play.scene.moves(now) || play.held.is_some() {
                 // On the card the picture lands in the file that ph reads. What the card cannot do the processor draws.
                 let on_card = match play.scene.on_card(now, p.room(1, (w * h * 4) as usize)) { Ok(b) => b, Err(e) => { play.scene.wrong = e; false } };
                 let mut out = if on_card { p.place(1, w, h, cols, rows) } else { play.draw(now); p.picture(1, play.scene.map.data(), w, h, cols, rows) };
@@ -212,13 +234,13 @@ fn main() {
                 }
                 fresh = false;
                 spent += (began.elapsed().as_secs_f32() * 1000.0 - spent) * 0.1;
-                let log = LOG.with(|l| l.borrow().last().cloned().unwrap_or_default());
+                let log: String = LOG.with(|l| l.borrow().last().cloned().unwrap_or_default()).chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
                 out += &p.line(&format!("{said} {spent:.1} ms a frame   ctrl-c ends   {log}"));
                 p.frame(&out);
             }
             let wants = match &play.host { Host::Script(s) => s.wants(), Host::Program(_) => (play.scene.fps > 0.0).then(|| (1.0 / play.scene.fps - (now - play.told)).max(0.0)) };
             let beat = if play.scene.moves(now) || wants == Some(0.0) { 0.0 } else { wants.unwrap_or(0.05).min(0.05) };
-            let until = began + Duration::from_millis(16).max(Duration::from_secs_f32(beat));
+            let until = began + Duration::from_secs_f32(1.0 / fps - 0.0007).max(Duration::from_secs_f32(beat));
             loop {
                 let Some((e, _)) = p.next(until.saturating_duration_since(Instant::now())) else { break };
                 match e {
@@ -227,6 +249,14 @@ fn main() {
                     _ => {}
                 }
                 if let Event::Move(_, x, y) = e { said = format!("@{x},{y}@") }
+                let k = 1.0 / by as f32;
+                let e = match e {
+                    Event::Press(b, x, y) => Event::Press(b, x * k, y * k),
+                    Event::Release(b, x, y) => Event::Release(b, x * k, y * k),
+                    Event::Move(b, x, y) => Event::Move(b, x * k, y * k),
+                    Event::Wheel(a, b, x, y, c) => Event::Wheel(a, b, x * k, y * k, c),
+                    e => e,
+                };
                 play.hand(&e, start.elapsed().as_secs_f32());
                 if Instant::now() >= until { break }
             }

@@ -20,7 +20,7 @@ ball.on("click", async () => {
 
 - Each type is a function: `rect({...})`, `group({...}, [children])`. A node has `add`, `remove` (itself without an argument), `set({...})`, `to({...}, ms, ease)` (a promise), `toFront()`, and `on(event, f)`. A burst of particles removes itself when it is over.
 - Events: `click pointerdown pointerup wheel drag drop` on a node. The global `on("click", f)` hears them wherever they are, also on empty ground, and `key` (`e.key` is a letter or `Enter Tab Space Escape Backspace`) and `pointermove` as well. A node behind others that hear nothing is hit through them. An event has `x y` on the stage, `target`, and `on` for a drop (the interactive node under it). It goes on to the parent unless `e.stop()`. A node with `draggable: true` follows the hand by itself.
-- `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `readText(file)`, `writeText(file, text)`, `exec("ls", "-l")` (gives what it printed), `load("other.js")`. Files are named from the folder where play was started. There is no `import`, no network and no page.
+- `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `readText(file)`, `writeText(file, text)`, `exec("ls", "-l")` (gives what it printed; the picture stands while it runs, and after 3 seconds it is ended), `load("other.js")`. Files are named from the folder where play was started. There is no `import`, no network and no page.
 - With nothing in `onFrame` and no motion, nothing is drawn and it costs nothing.
 - **Or draw as on the canvas of a browser:** `const ctx = canvas()` has paths, gradients, `fillText`, `save`, `rotate`, `shadowBlur` and the like, in the places of the stage. Call `clearRect` at the start of each frame.
 
@@ -30,7 +30,7 @@ The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself t
 
 | type | its own fields |
 |---|---|
-| `group` | holds others; `width`, `height` with `clip: true` cut off what is outside |
+| `group` | holds others; `width`, `height` with `clip: true` cut off the shapes, text and images that are outside, and not light, particles or shaders |
 | `rect` | `width` `height` `radius`; x, y is its top left corner |
 | `circle`, `ellipse` | `r`, or `rx` `ry`; x, y is the middle |
 | `arc` | a part of a circle: `r`, `start`, `end` in degrees, 0 to the right and on clockwise |
@@ -49,7 +49,7 @@ Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOf
 
 ## Shaders
 
-`code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
+`code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node, which cannot be turned or mirrored. The pointer hits it, and by the box round it, as every shape but a circle. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
 
 ## The look
 
