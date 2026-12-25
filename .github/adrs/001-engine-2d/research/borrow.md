@@ -80,8 +80,7 @@ I gave it 27 texts in the language of Shadertoy, those that branch `canvas` test
 - **The pixels are right.** 20 frames are the same to the last bit as with full copies.
 - **Nobody has to wait between.** 200 frames without waiting are the same as with waiting. Metal runs what one queue is given in its order, and minds who writes a texture. What must not be forgotten: Skia only hands in its work when it is told to, so `flush_and_submit_surface` comes before each pass of ours.
 - **It is short.** `gpu.rs` of branch `canvas` got three methods, 45 lines, and lost nothing but `shapes.metal`. On Skia's side it takes `BackendContext::new` with our device and queue, `make_metal`, `TextureInfo::new` and `make_mtl` on our picture, and once `wrap_backend_texture` with 4 samples.
-- **Wrap the picture once and keep it.** Wrapping it anew for each drawing gave the same pixels and cost 16 ms a frame.
-- The changes are too cheap to tell apart by the clock with this load, so go by the processor. The passes read and write one picture, so a pass over a box also copies the box back.
+- **Wrap the picture once and keep it.** Wrapping it anew for each drawing gave the same pixels and cost 16 ms a frame. The changes are too cheap to tell apart by the clock with this load, so go by the processor. The passes read and write one picture, so a pass over a box also copies the box back.
 
 **What it would replace in `play`** (branch `canvas`, lines counted there):
 
