@@ -24,6 +24,18 @@ key Escape
 wait 300
 expect title text "unit"
 expect no text "follow"
+# h j k l are the arrows, as in the other projects
+key k
+key h
+key k
+wait 300
+expect title text "gen"
+key j
+wait 300
+expect title text "old.txt"
+key Escape
+wait 300
+expect title text "unit"
 click step:old.txt
 wait 300
 expect title text "old.txt"

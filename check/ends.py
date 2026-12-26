@@ -49,6 +49,21 @@ PROGRAM = "import os, sys, time, signal, subprocess\nsignal.signal(signal.SIGTER
 look("a program that ignores SIGTERM, by ctrl-c", lambda p: p.type("\x03"), args=lambda f: ["run", "python3", script(PROGRAM, "app.py"), str(f)])
 look("a program, by SIGHUP", send(signal.SIGHUP), args=lambda f: ["run", "python3", script(PROGRAM, "app.py"), str(f)])
 
+# A shell between the pane and e2d, as in a script, ends first when the pane is closed. Then e2d is in the background of the terminal, and what reads or sets a terminal from there is stopped, for ever.
+app = script("stage.add(rect({}));")
+p = Pane("-i", program="/bin/sh")
+p.go(1)
+p.type(f"/bin/sh -c '{E2D} {app}; echo over'\n")
+p.go(8, b"\x1b_Ga=T")
+mine = lambda: [int(l.split()[0]) for l in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.split("\n") if f"{E2D} {app}" in l and "/bin/sh" not in l]
+before = mine()
+os.kill(p.pid, signal.SIGHUP)
+p.go(1)
+p.kill()
+time.sleep(1)
+ok("e2d in a script ends with its pane", len(before) == 1 and not mine(), (before, mine()))
+for k in mine(): os.kill(k, signal.SIGKILL)
+
 # Pictures of one that was killed go with the next start.
 p = Pane(script("stage.add(rect({}));"))
 p.go(8, b"\x1b_Ga=T")
