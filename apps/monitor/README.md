@@ -1,0 +1,53 @@
+# monitor
+
+A run of `make` as it happens: each step is a card that lights up, with links from what it needs. Below stands the end of the output of the step that runs, or of the one you choose. Your makefile stays as it is.
+
+## Start it
+
+In the folder of the makefile, with the arguments that you give to make:
+
+```sh
+python3 apps/monitor/monitor.py -j4 test
+```
+
+A made build to look at, and with `FAIL=1` behind it one that fails:
+
+```sh
+python3 apps/monitor/monitor.py -j3 -f apps/monitor/demo.mk
+```
+
+It ends with the code of make. It starts `e2d` by itself: the one that `E2D` names, or the one in the path, or the one that `make build` made. `e2d run python3 monitor.py` works too, but e2d does not pass the code on.
+
+`--log FILE` adds the plain output to a file. What several steps say at the same moment can stand in another order there than make has it.
+
+## What a card says
+
+| | |
+|---|---|
+| amber ring | waits |
+| blue and pink, with its time | runs. `12 of 40` and a bar when its own words say so for certain: `cargo test`, `pytest`, `cmake`, or a count that goes up |
+| green | done, with its time |
+| red | failed, with its code |
+| pale | up to date, or not reached because something before it failed |
+
+Steps of a make that a step calls come up when they begin.
+
+## Keys
+
+| Key | Hand | |
+|---|---|---|
+| arrows | click on a card | choose a step |
+| Tab | | the next that runs, or that failed |
+| Escape | click on "follow" | follow what runs again |
+| Enter | click on the output | all of the pane for the output, and back |
+| PageUp PageDown | wheel over the output | read back |
+| m | | what make itself said |
+| r | | run it again, when it is over |
+| q, ctrl-c | | end, with all that make has started |
+| | drag, wheel | move the graph |
+
+The words at the bottom can be clicked too.
+
+## Checks
+
+`check/monitor.py` tries it from outside with `monitor.test` and `made.mk`, `check/monitor_steps.py` compares runs with plain make.
