@@ -3,7 +3,7 @@
 Shows where the space of a folder went: blocks inside blocks, each as large as what it holds, coloured by the kind of file. It only reads.
 
 ```sh
-tmp/judge/e2d apps/disk/disk.js FOLDER
+tmp/target/release/e2d apps/disk/disk.js FOLDER
 ```
 
 Without a folder it takes the one you are in. A saved export of ncdu or of `disk-usage --json` does as well.
