@@ -60,7 +60,7 @@ pub fn end_all() {
 }
 
 fn start(words: &[String], input: Stdio) -> Result<Child, String> {
-    let c = Command::new(&words[0]).args(&words[1..]).stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(|e| format!("{} does not start: {e}", words[0]))?;
+    let c = Command::new(&words[0]).args(&words[1..]).env_remove("JSC_usePollingTraps").stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(|e| format!("{} does not start: {e}", words[0]))?;
     let id = c.id() as i32;
     if !GROUPS.iter().any(|g| g.compare_exchange(0, id, Ordering::Relaxed, Ordering::Relaxed).is_ok()) { eprintln!("too many programs run at once") }
     Ok(c)
@@ -152,7 +152,10 @@ fn memory() -> u64 {
 }
 
 /// Asked now and then while a script runs: whether it has to stop.
-extern "C" fn too_much(_: Ref, _: Ref) -> bool {
+extern "C" fn too_much(c: Ref, _: Ref) -> bool {
+    // JavaScriptCore asks once for each limit that is set.
+    // SAFETY: the context is the one that runs, and this very call is where a new limit may be set.
+    unsafe { JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), LOOK, too_much, std::ptr::null_mut()) };
     let why = if worked() - BEGAN.get() > LONG { Some("the script ran for 2 seconds without giving a frame, so it was stopped. Is there a loop without an end?") } else if memory() > LARGE + BASE.load(Ordering::Relaxed) { Some(FULL) } else { None };
     if why.is_some() { STOPPED.set(why) }
     why.is_some()
@@ -170,7 +173,7 @@ fn spent() -> u64 {
     }
 }
 
-/// JavaScriptCore asks nobody while promises run one after another, or while it sorts or joins something huge. What it cannot stop ends the program,
+/// JavaScriptCore asks nobody while it works in one of its own functions, such as a join of something huge. What it cannot stop ends the program,
 /// with the terminal given back and the reason said, before it takes the memory of the whole Mac.
 fn look_after() {
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -178,8 +181,8 @@ fn look_after() {
         std::thread::sleep(Duration::from_millis(250));
         let began = RUNS.load(Ordering::Relaxed);
         if began == 0 { continue }
-        let why = if memory() > 2 * LARGE + BASE.load(Ordering::Relaxed) { "the script filled 2 GB of memory and could not be stopped, so e2d ended. Do promises wait for each other without end?" }
-            else if spent() + 1 - began > 10_000 { "the script ran for 10 seconds and could not be stopped, so e2d ended. Do promises wait for each other without end?" }
+        let why = if memory() > 2 * LARGE + BASE.load(Ordering::Relaxed) { "the script filled 2 GB of memory and could not be stopped, so e2d ended. Is a single call given too much to do?" }
+            else if spent() + 1 - began > 10_000 { "the script ran for 10 seconds and could not be stopped, so e2d ended. Is a single call given too much to do?" }
             else if crate::pane::over() { "" } else { continue };
         crate::pane::leave();
         end_all();

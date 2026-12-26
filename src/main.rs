@@ -213,6 +213,9 @@ impl Play {
 }
 
 fn main() {
+    // Compiled code only looks whether it has to stop if JavaScriptCore is told so, which it reads when it begins.
+    // SAFETY: there is no other thread yet.
+    unsafe { std::env::set_var("JSC_usePollingTraps", "1") };
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     // What stands behind the file is the application's.
     let own = args.iter().position(|a| a.ends_with(".js") || a == "run").unwrap_or(args.len());
@@ -260,6 +263,8 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
         play.sized(w, h, cols, rows, resting.unwrap_or(clock()) - slept);
         let (w, h) = (play.draw.size.0 as u32, play.draw.size.1 as u32);
         let mut fresh = true;
+        // Since when a picture waits for the terminal to have read those before it.
+        let mut owed = None::<f32>;
         'draw: loop {
             let t = clock();
             if resting.is_none() && t - touched > rests { resting = Some(t) }
@@ -276,7 +281,11 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
             let (fast, slow) = if resting.is_some() { (false, false) } else { play.moves(now) };
             // Something moves in the picture, and not only in what the application thinks.
             let (a, b) = play.scene.moves(now);
-            if new || fresh || other || play.held.is_some() || resting.is_none() && (a || b) {
+            let draw = owed.is_some() || new || fresh || other || play.held.is_some() || resting.is_none() && (a || b);
+            if draw && !p.free(1) {
+                owed.get_or_insert(t);
+            } else if draw {
+                owed = None;
                 let began = Instant::now();
                 // It lands in the file that the terminal reads.
                 play.paint(now, p.room(1, (w * h * 4) as usize));
@@ -297,12 +306,15 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
             loop {
                 let t = clock();
                 let pace = if resting.is_some() { None } else if fast || t < hand { Some(every(60.0)) } else if slow { Some(every(own)) } else { None };
-                let due = pace.map(|s| last + s);
+                // Until a picture that waits can go, only what happens goes on, and nothing moves.
+                let due = if owed.is_some() { None } else { pace.map(|s| last + s) };
+                if owed.is_some() && p.free(1) { break }
                 if due.is_some_and(|d| t >= d) { break }
                 let rest = resting.is_some();
                 let ask = match &mut play.host { Host::Script(s) => t - last >= if rest { 0.9 } else { every(60.0) } && s.due(When { now, clock: t, rest }), Host::Program(p) => p.waits() };
                 if ask || !rest && t - touched > rests { break }
-                let look = if play.script() || rest { 0.05 } else { 0.02 };
+                // A terminal that is behind is soon done, and one that nobody sees is not.
+                let look = if let Some(since) = owed { ((t - since) * 0.2).clamp(0.002, 0.05) } else if play.script() || rest { 0.05 } else { 0.02 };
                 let wait = due.map_or(look, |d| (d - t).clamp(0.0, look));
                 let Some((e, _)) = p.next(Duration::from_secs_f32(wait)) else { continue };
                 match e {
