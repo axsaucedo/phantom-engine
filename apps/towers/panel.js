@@ -106,7 +106,7 @@ function refresh(dt) {
   if (t) { to(put["aim-word"], { text: "aims: " + t.aim }); to(put["sell-word"], { text: "sell " + worth(t) }); }
   if (put.nextWave !== g.wave) {
     put.nextWave = g.wave;
-    const plan = PLAN[g.wave] || [];
+    const plan = L.plan[g.wave] || [];
     to(put.next, { text: plan.length ? "Next, wave " + (g.wave + 1) : "No more waves" });
     for (const c of [...put.nextIcons.children]) c.remove();
     for (let i = 0; i < 3; i++) {

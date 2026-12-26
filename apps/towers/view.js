@@ -27,14 +27,13 @@ function drawLand() {
   land0.add(path({ d: dots, stroke: "#4b3380", strokeWidth: 4 * k }));
   // The road comes in from outside, so all that is beyond the edge is cut off.
   const cut = land0.add(group({ x: mx, y: my, width: COLS * s, height: ROWS * s, clip: true })).add(group({ x: -mx, y: -my }));
-  const road = BENDS.map(([x, y], i) => [X(x), Y(y)]);
   for (const [w, c, glow] of [[0.86, "#5b2f8f", 14], [0.8, "#1f1138", 0]]) {
-    const bed = road.map(([x, y], i) => (i ? "L" : "M") + x + " " + y).join("");
+    const bed = L.roads.map(bends => bends.map(([x, y], i) => (i ? "L" : "M") + X(x) + " " + Y(y)).join("")).join("");
     cut.add(path({ d: bed, stroke: c, strokeWidth: w * s, fill: "none", ...(glow ? { glow: glow * k } : {}) }));
   }
   let marks = "";
-  for (let d = 1.5; d < ROAD - 1.5; d += 2) {
-    const p = along(d), a = 0.09 * s, x = X(p.x), y = Y(p.y);
+  for (const r of ROADS) for (let d = 1.5; d < r.long - 1.5; d += 2) {
+    const p = along(d, r), a = 0.09 * s, x = X(p.x), y = Y(p.y);
     marks += `M${x - a * p.dx - a * p.dy} ${y - a * p.dy + a * p.dx}L${x + a * p.dx} ${y + a * p.dy}L${x - a * p.dx + a * p.dy} ${y - a * p.dy - a * p.dx}`;
   }
   land0.add(path({ d: marks, stroke: "#6d45ad", strokeWidth: 2.5 * k, fill: "none" }));

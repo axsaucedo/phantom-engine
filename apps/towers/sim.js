@@ -1,6 +1,5 @@
 // The rules alone, without a picture: the view and the simulated players both drive this.
 const COLS = 20, ROWS = 14, WAVES = 12, STEP = 1 / 60;
-const BENDS = [[-1, 2], [5, 2], [5, 6], [1, 6], [1, 11], [9, 11], [9, 2], [14, 2], [14, 7], [12, 7], [12, 11], [17, 11], [17, 4]];
 
 // Distances in tiles, times in seconds. Blue and purple is yours, pink is theirs.
 const TOWERS = {
@@ -20,29 +19,54 @@ const FOES = {
   shell: { name: "shell", many: "shells", says: "weak hits bounce off", hp: 90, speed: 1.15, coins: 11, r: 0.3, armour: 6, color: "#d76bff" },
   boss: { name: "BOSS", many: "BOSSES", says: "takes 5 lives", hp: 850, speed: 0.85, coins: 90, r: 0.5, armour: 3, takes: 5, color: "#ff3fd0" },
 };
-const PLAN = [[["plain", 8]], [["plain", 13]], [["plain", 6], ["quick", 9]], [["mite", 26]], [["plain", 9], ["shell", 5]], [["quick", 10], ["boss", 1]],
-  [["mite", 38], ["quick", 10]], [["shell", 13]], [["plain", 18], ["quick", 18]], [["mite", 34], ["boss", 1]], [["shell", 16], ["quick", 20]], [["mite", 40], ["shell", 10], ["boss", 2]]];
+// Each level has roads of its own, and one thing that makes it another game.
+const LEVELS = [
+  { name: "The Long Road", says: "One road that winds. Learn the towers here.", coins: 200, grow: [1.3, 1.11],
+    roads: [[[-1, 2], [5, 2], [5, 6], [1, 6], [1, 11], [9, 11], [9, 2], [14, 2], [14, 7], [12, 7], [12, 11], [17, 11], [17, 4]]],
+    plan: [[["plain", 8]], [["plain", 13]], [["plain", 6], ["quick", 9]], [["mite", 26]], [["plain", 9], ["shell", 7]], [["quick", 16], ["boss", 1]],
+      [["mite", 38], ["quick", 16]], [["shell", 15]], [["plain", 18], ["quick", 24]], [["mite", 34], ["quick", 8], ["boss", 1]], [["shell", 16], ["quick", 24]], [["mite", 44], ["shell", 12], ["boss", 1]]] },
+  { name: "Two Gates", says: "Two short roads at once. Guard both, or the middle.", coins: 300, grow: [1.185, 1.145],
+    roads: [[[-1, 2], [3, 2], [3, 5], [8, 5], [8, 2], [13, 2], [13, 7], [17, 7]], [[-1, 11], [4, 11], [4, 8], [9, 8], [9, 11], [17, 11], [17, 7]]],
+    plan: [[["plain", 8]], [["plain", 14]], [["quick", 12]], [["mite", 30]], [["plain", 12], ["shell", 4]], [["quick", 16], ["shell", 3]],
+      [["mite", 44]], [["shell", 12], ["plain", 8]], [["quick", 30]], [["mite", 40], ["boss", 1]], [["shell", 16], ["quick", 16]], [["mite", 40], ["shell", 10], ["boss", 1]]] },
+  { name: "The Spiral", says: "They heal, unless they are cold.", coins: 220, grow: [1.25, 1.16], heal: 0.05,
+    roads: [[[-1, 1], [18, 1], [18, 12], [2, 12], [2, 4], [15, 4], [15, 8], [8, 8]]],
+    plan: [[["plain", 9]], [["quick", 10]], [["plain", 16]], [["shell", 5]], [["mite", 36]], [["plain", 10], ["boss", 1]],
+      [["quick", 26]], [["shell", 14]], [["mite", 46], ["quick", 12]], [["shell", 10], ["boss", 1]], [["plain", 24], ["quick", 24]], [["shell", 14], ["mite", 40], ["boss", 1]]] },
+];
 const GAP = { plain: 0.9, quick: 0.65, mite: 0.28, shell: 1.4, boss: 6 };
 const AIMS = ["first", "strongest", "nearest"];
 
-const LEGS = BENDS.slice(1).map(([x, y], i) => ({ x: BENDS[i][0], y: BENDS[i][1], dx: Math.sign(x - BENDS[i][0]), dy: Math.sign(y - BENDS[i][1]), long: Math.abs(x - BENDS[i][0]) + Math.abs(y - BENDS[i][1]) }));
-const ROAD = LEGS.reduce((n, l) => n + l.long, 0);
-const CORE = BENDS[BENDS.length - 1];
-function along(d) {
-  for (const l of LEGS) { if (d <= l.long || l === LEGS[LEGS.length - 1]) return { x: l.x + l.dx * d, y: l.y + l.dy * d, dx: l.dx, dy: l.dy }; d -= l.long; }
-}
+let L, ROADS, CORE;
 const taken = new Set();
-for (let d = 0; d <= ROAD; d++) { const p = along(d); taken.add(p.x + "," + p.y); }
-for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) taken.add((CORE[0] + x) + "," + (CORE[1] + y));
-
-function chance(seed) {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+function useLevel(i) {
+  L = LEVELS[i];
+  ROADS = L.roads.map(bends => {
+    const legs = bends.slice(1).map(([x, y], i) => { const [a, b] = bends[i]; return { x: a, y: b, dx: Math.sign(x - a), dy: Math.sign(y - b), long: Math.abs(x - a) + Math.abs(y - b) }; });
+    return { bends, legs, long: legs.reduce((n, l) => n + l.long, 0) };
+  });
+  CORE = L.roads[0][L.roads[0].length - 1];
+  taken.clear();
+  for (const r of ROADS) for (let d = 0; d <= r.long; d++) { const p = along(d, r); taken.add(p.x + "," + p.y); }
+  for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) taken.add((CORE[0] + x) + "," + (CORE[1] + y));
 }
+function along(d, r) {
+  for (const l of r.legs) { if (d <= l.long || l === r.legs[r.legs.length - 1]) return { x: l.x + l.dx * d, y: l.y + l.dy * d, dx: l.dx, dy: l.dy }; d -= l.long; }
+}
+
+// One throw of the dice, and where the dice stand after it: a saved game goes on with the same chance.
+function thrown(a) {
+  a = (a + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return [a, ((t ^ (t >>> 14)) >>> 0) / 4294967296];
+}
+function chance(seed) { let a = seed >>> 0, n; return () => { [a, n] = thrown(a); return n; }; }
+const roll = () => { const [a, n] = thrown(g.dice); g.dice = a; return n; };
 
 let g;
-function begin(seed) {
-  g = { seed, roll: chance(seed), t: 0, coins: 200, lives: 20, wave: 0, wait: null, over: null, foes: [], towers: [], shots: [], queue: [], news: [], next: 1, killed: 0 };
+function begin(seed, level = 0) {
+  useLevel(level);
+  g = { seed, level, dice: seed >>> 0, t: 0, coins: L.coins, lives: 20, wave: 0, wait: null, over: null, foes: [], towers: [], shots: [], queue: [], news: [], next: 1, killed: 0 };
 }
 const tell = (what, more) => g.news.push({ what, ...more });
 const free = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !taken.has(x + "," + y) && !g.towers.some(t => t.x === x && t.y === y);
@@ -77,16 +101,16 @@ function call() {
   if (!callable()) return false;
   g.coins += early(); g.wait = null;
   // Kinds overlap, so that a wave is not one kind after the other.
-  PLAN[g.wave].forEach(([kind, n], i) => { let s = i * 4; for (let j = 0; j < n; j++) { g.queue.push({ kind, at: g.t + s }); s += GAP[kind] * (0.8 + 0.4 * g.roll()); } });
+  L.plan[g.wave].forEach(([kind, n], i) => { let s = i * 4; for (let j = 0; j < n; j++) { g.queue.push({ kind, at: g.t + s }); s += GAP[kind] * (0.8 + 0.4 * roll()); } });
   g.queue.sort((a, b) => a.at - b.at);
   g.wave++; tell("wave", { n: g.wave });
   return true;
 }
 // Steep up to wave 8, where a player without a plan falls, and gentler from there.
-const tough = w => 1.28 ** Math.min(w - 1, 7) * 1.2 ** Math.max(0, w - 8);
+const tough = w => L.grow[0] ** Math.min(w - 1, 7) * L.grow[1] ** Math.max(0, w - 8);
 function spawn(kind) {
   const f = FOES[kind], hp = Math.round(f.hp * tough(g.wave));
-  g.foes.push({ id: g.next++, kind, d: 0.5, side: (g.roll() - 0.5) * 0.36, hp, max: hp, slow: 0, cold: 0, brittle: false, flash: 0, x: -1, y: 2 });
+  g.foes.push({ id: g.next++, kind, d: 0.5, side: (roll() - 0.5) * 0.36, hp, max: hp, slow: 0, cold: 0, brittle: false, flash: 0, road: ROADS[g.next % ROADS.length], x: -9, y: -9 });
 }
 
 function hit(e, hurt, from) {
@@ -112,7 +136,7 @@ function aimAt(t) {
   for (const e of g.foes) {
     const far = Math.hypot(e.x - t.x, e.y - t.y);
     if (far > t.range || e.hp <= 0) continue;
-    const score = t.aim === "first" ? e.d : t.aim === "strongest" ? e.hp : -far;
+    const score = t.aim === "first" ? e.d - e.road.long : t.aim === "strongest" ? e.hp : -far;
     if (score > most) { most = score; best = e; }
   }
   return best;
@@ -135,9 +159,10 @@ function step(dt = STEP) {
   for (const e of g.foes) {
     e.cold -= dt; e.flash = Math.max(0, e.flash - dt * 6);
     if (e.cold <= 0) { e.slow = 0; e.brittle = false; }
+    if (L.heal && e.cold <= 0) e.hp = Math.min(e.max, e.hp + e.max * L.heal * dt);
     e.d += FOES[e.kind].speed * (1 - e.slow) * dt;
-    const p = along(e.d); e.x = p.x - p.dy * e.side; e.y = p.y + p.dx * e.side; e.dx = p.dx; e.dy = p.dy;
-    if (e.d >= ROAD) { e.hp = 0; g.lives = Math.max(0, g.lives - (FOES[e.kind].takes || 1)); tell("core", { x: e.x, y: e.y }); }
+    const p = along(e.d, e.road); e.x = p.x - p.dy * e.side; e.y = p.y + p.dx * e.side; e.dx = p.dx; e.dy = p.dy;
+    if (e.d >= e.road.long) { e.hp = 0; g.lives = Math.max(0, g.lives - (FOES[e.kind].takes || 1)); tell("core", { x: e.x, y: e.y }); }
   }
   for (const t of g.towers) {
     t.rest -= dt; t.kick = Math.max(0, t.kick - dt * 6);
