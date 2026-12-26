@@ -2,7 +2,10 @@
 load("sim.js");
 load("view.js");
 const seedAt = args.indexOf("--seed");
-begin(seedAt >= 0 ? Number(args[seedAt + 1]) || 1 : Date.now() % 1000000);
+let seed = seedAt >= 0 ? Number(args[seedAt + 1]) || 1 : Date.now() % 1000000, opened = false;
+begin(seed);
+load("store.js");
+readKept();
 
 let pick = "spark", sel = null, cur = { x: 3, y: 4 }, at = { x: 3, y: 4, r: 0 }, paused = false, speed = 1, preview = null;
 const KINDS = Object.keys(TOWERS);
@@ -11,6 +14,9 @@ const under = () => g.towers.find(t => t.x === cur.x && t.y === cur.y);
 function layout() {
   const w = stage.width = screen.width, h = stage.height = screen.height;
   k = Math.min(1.5, Math.max(1, Math.min(w / 1600, h / 990)));
+  const playing = home.visible = view !== "game";
+  for (const n of [land0, reachIn, panel]) n.visible = !playing;
+  if (playing) { if (stop) { stop(); stop = null; } ctx.clearRect(0, 0, w, h); buildHome(w, h); return; }
   const u = n => n * k, pad = u(14), side = u(350), longest = tall(KEYLINE, w - side - 3 * pad), lower = tall(KEYLINE, w - 2 * pad);
   // Beside the map, or under it in one or two columns: whatever leaves the larger map.
   const two = w >= 2 * side + 3 * pad, under = two ? u(440) : u(832);
@@ -29,7 +35,7 @@ function layout() {
     : { two: [x0, y0], shop: [x0, y0 + u(58)], one: [x0, y0 + u(392)], next: [x0, y0 + u(648)] };
   drawLand(); build(at, side, top, low, beside ? wide : w - 2 * pad, beside ? mx : pad); wake();
 }
-const KEYLINE = "1-4 tower   arrows move   enter place or select   u i improve   t aim   x sell   n wave   p pause   f speed   q quit";
+const KEYLINE = "1-4 tower   arrows move   enter place or select   u i improve   t aim   x sell   n wave   p pause   f speed   m levels   q quit";
 const tall = (words, width) => textHeight(words, 20 * k, width) + 18 * k;
 
 function drawCursor() {
@@ -54,12 +60,14 @@ function glide(dt) {
   return true;
 }
 
-let stop = null, left = 0;
+let stop = null, left = 0, byTimer = false;
 function frame(t, dt) {
-  dt = Math.min(dt, 0.1); seenAt = Date.now();
+  dt = Math.min(dt, 0.1); seenAt = Date.now(); byTimer = false;
   const runs = !paused && !g.over && g.wave > 0;
   if (runs) { left += dt * speed; while (left >= STEP) { step(); left -= STEP; } }
+  const told = g.news.some(n => n.what === "wave" || n.what === "clear" || n.what === "over");
   g.news.forEach(show); g.news.length = 0;
+  if (told) keep();
   moveFx(dt);
   const glides = glide(dt);
   draw(drawCursor);
@@ -67,7 +75,7 @@ function frame(t, dt) {
   // Nothing is drawn while nothing moves.
   if (!runs && !glides && !counts && !fx.length && !shake) { stop(); stop = null; }
 }
-function wake() { stage.fps = 60; if (!stop) stop = onFrame(frame); }
+function wake() { if (view !== "game") return; stage.fps = 60; if (!stop) { seenAt = Date.now(); stop = onFrame(frame); } }
 
 function refuse(says) { fx.push({ what: "word", ...(sel || cur), says, t: 0, life: 1.2 }); }
 const lacks = price => refuse(price - g.coins + " coins short");
@@ -86,26 +94,32 @@ function use() {
 }
 function drop(t) { if (!t) return; sell(t); sel = null; }
 const mine = () => sel || under();
+// What belongs to the hand and not to the game starts anew with each game.
+function fresh() { sel = null; pick = "spark"; fx = []; shake = 0; paused = false; left = 0; cur = { x: 3, y: 4 }; at = { x: 3, y: 4, r: 0 }; field = { text: kept.name, at: kept.name.length }; }
+function play(i) { begin(seed++, i); fresh(); opened = true; kept.game = null; go("game"); }
 const KEYS = {
   Enter: use, Space: use, Escape: () => { if (sel) sel = null; else pick = null; },
-  n: call, p: () => { paused = !paused && !g.over; }, f: () => { speed = 3 - speed; }, q: () => quit(0),
+  n: call, p: () => { paused = !paused && !g.over; }, f: () => { speed = 3 - speed; }, q: () => { keep(); quit(0); }, m: () => { keep(); paused = g.wave > 0; go("start"); },
   u: () => better(0), i: () => better(1), x: () => drop(sel),
   t: () => { const t = sel; if (t) t.aim = AIMS[(AIMS.indexOf(t.aim) + 1) % 3]; },
-  r: () => { if (g.over) { begin(g.seed + 1); paused = false; sel = null; fx = []; } },
 };
 KINDS.forEach((kind, i) => { KEYS[i + 1] = () => choose(kind); });
 const WAYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 on("key", e => {
+  if (view !== "game") return homeKey(e.key);
+  if (g.over) return e.key === "Enter" ? enterName() : e.key === "Escape" ? leave(-1) : fieldKey(e.key);
   if (WAYS[e.key]) { const n = e.shift ? 4 : 1; sel = null; cur = { x: Math.max(0, Math.min(COLS - 1, cur.x + WAYS[e.key][0] * n)), y: Math.max(0, Math.min(ROWS - 1, cur.y + WAYS[e.key][1] * n)) }; }
   else if (KEYS[e.key]) KEYS[e.key]();
-  wake();
+  if (view === "game") { keep(); wake(); }
 });
 const tileAt = e => { const x = Math.floor((e.x - mx) / s), y = Math.floor((e.y - my) / s); return x >= 0 && y >= 0 && x < COLS && y < ROWS ? { x, y } : null; };
-on("pointermove", e => { hover(e); const c = tileAt(e); if (c && !(c.x === cur.x && c.y === cur.y)) { cur = c; wake(); } });
-on("click", e => { const c = tileAt(e); if (c) { cur = c; use(); wake(); } });
+on("pointermove", e => { hover(e); if (view !== "game" || g.over) return; const c = tileAt(e); if (c && !(c.x === cur.x && c.y === cur.y)) { cur = c; wake(); } });
+on("click", e => { if (view !== "game" || g.over) return; const c = tileAt(e); if (c) { cur = c; use(); keep(); wake(); } });
 load("panel.js");
-// e2d stops the picture after a minute without a hand. Then the game says that it waits, and does not just stand still.
+load("field.js");
+load("screens.js");
+// e2d stops the frames after a minute without a hand, but timers go on. Who watches a wave is not to be stopped, so a timer then takes the place of the frames.
 let seenAt = Date.now();
-setInterval(() => { if (stop && !paused && Date.now() - seenAt > 3000) { paused = true; refresh(0); } }, 1000);
+setInterval(() => { const gap = Date.now() - seenAt; if (stop && (gap > 600 || byTimer)) { byTimer = true; frame(0, gap / 1000); byTimer = true; } }, 33);
 on("resize", layout);
 layout();

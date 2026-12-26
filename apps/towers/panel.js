@@ -9,8 +9,8 @@ const word = (parent, id, x, y, size, more) => put[id] = parent.add(text({ id, x
 function button(parent, id, x, y, w, h, does) {
   const b = parent.add(group({ id, x, y, width: w, height: h }));
   const face = b.add(rect({ width: w, height: h, radius: 10 * k, fill: BOX, stroke: EDGE, strokeWidth: 2 }));
-  b.on("click", e => { e.stop(); if (!b.data.off) flash(b); does(); wake(); });
-  b.data = { face, x, y, w, h, off: false, on: false };
+  b.on("click", e => { e.stop(); if (!b.data.off) flash(b); does(); if (view === "game") keep(); wake(); });
+  b.data = { face, x, y, w, h, off: false, on: false, color: "#a870ff" };
   buttons[id] = b;
   return b;
 }
@@ -73,11 +73,14 @@ function build(at, pw, from, low, keysWide, keysX) {
   // The end lies over the map and is there only then.
   const end = put.end = panel.add(group({ id: "end", x: mx, y: my, visible: false, alpha: 0 })), w = COLS * s, h = ROWS * s;
   end.add(rect({ width: w, height: h, radius: 14 * k, fill: "#0d0718dd" }));
-  word(end, "verdict", w / 2, h / 2 - u(110), 64, { align: "center", fontWeight: 700 }); word(end, "sum", w / 2, h / 2 - u(20), 24, { align: "center" });
-  const a = button(end, "again", w / 2 - u(110), h / 2 + u(40), u(220), u(50), KEYS.r);
-  // Its place on the stage, for the hover: it is the only button inside a group that is moved.
-  a.data.x += mx; a.data.y += my;
-  cap(a, u(10), u(11), "r"); word(a, "again-word", u(52), u(10), 24, { fontWeight: 700, text: "play again" });
+  word(end, "verdict", w / 2, h / 2 - u(140), 64, { align: "center", fontWeight: 700 }); word(end, "sum", w / 2, h / 2 - u(54), 24, { align: "center" });
+  const fw = Math.min(w - u(40), u(520));
+  end.add(text({ x: w / 2 - fw / 2, y: h / 2 - u(4), text: "Your name for the table", fontSize: u(18), fill: DIM }));
+  makeField(end, w / 2 - fw / 2, h / 2 + u(24), fw);
+  const half = (fw - pad) / 2, by = h / 2 + u(90);
+  wordButton(end, "write", w / 2 - fw / 2, by, half, "enter", "write it", enterName); wordButton(end, "skip", w / 2 + pad / 2, by, half, "esc", "go on", () => leave(-1));
+  // Their places on the stage, for the hover: they are the only buttons inside a group that is moved.
+  for (const b of [buttons.write, buttons.skip]) { b.data.x += mx; b.data.y += my; state(b, false); }
   put.nextWave = -1; refresh(0);
 }
 
@@ -93,7 +96,7 @@ function refresh(dt) {
   const after = Math.max(put.coins.x + textWidth(put.coins.text, 28 * k, 700) + 24 * k, mx + 340 * k), narrow = COLS * s < 860 * k;
   to(put.wave, { x: after }); to(put.news, { x: narrow ? mx + 2 : Math.max(mx + 530 * k, after + textWidth(put.wave.text, 28 * k, 700) + 20 * k), y: put.wave.y + (narrow ? 38 : 4) * k });
   const waits = g.wait !== null && !g.over;
-  to(put.news, { text: g.over ? "" : paused ? "paused, p goes on" : waits ? "next wave in " + Math.ceil(g.wait) : g.wave ? g.foes.length + g.queue.length + " to come" : "place your towers, then n", fill: paused || waits ? "#ffb020" : DIM });
+  to(put.news, { text: g.over ? "" : paused ? "paused, p goes on" : waits ? "next wave in " + Math.ceil(g.wait) : g.wave ? g.foes.length + g.queue.length + " to come" : L.says, fill: paused || waits ? "#ffb020" : DIM });
   to(put["pause-word"], { text: paused ? "go on" : "pause" }); to(put["speed-word"], { text: speed === 1 ? "speed x1" : "speed x2" });
   state(buttons.pause, !!g.over, paused, "#ffb020"); state(buttons.speed, !!g.over, speed === 2, "#00b0ff");
   for (const id of KINDS) state(buttons["buy-" + id], g.coins < TOWERS[id].price, pick === id && !sel, TOWERS[id].color);
@@ -124,14 +127,13 @@ function refresh(dt) {
     to(put.sum, { text: g.over === "won" ? `${g.lives} of 20 lives left, ${g.killed} enemies stopped` : `in wave ${g.wave} of ${WAVES}, ${g.killed} enemies stopped` });
     put.end.visible = true; put.end.to({ alpha: 1 }, 200, "ease-out");
   } else if (!g.over && put.end.visible) { put.end.visible = false; put.end.alpha = 0; }
-  state(buttons.again, !g.over);
   to(put["call-word"], { text: g.over ? "it is over" : !callable() ? g.queue.length ? "still coming" : "the last wave" : g.wave ? `send it now, +${early() + (g.wait === null ? cleared() : 0)}` : "send the first wave" });
   state(buttons.call, !callable(), false);
-  to(put.keys, { text: g.over ? "r  play again     q  quit" : KEYLINE });
+  to(put.keys, { text: g.over ? "enter  write it down   esc  go on without   ctrl-c  quit" : KEYLINE });
   return coinsSeen !== g.coins;
 }
 function hover(e) {
   let id = null;
   for (const b in buttons) { const d = buttons[b].data, y = d.y; if (buttons[b].visible !== false && e.x >= d.x && e.x < d.x + d.w && e.y >= y && e.y < y + d.h) id = b; }
-  if (id !== hot) { hot = id; wake(); }
+  if (id !== hot) { hot = id; view === "game" ? wake() : paint(); }
 }
