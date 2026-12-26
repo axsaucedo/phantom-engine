@@ -1,6 +1,6 @@
 # Getting started with e2d and its four projects
 
-READER_LINE
+**Read this in a ph pane, with a second pane beside it for the commands.** A fresh agent that built nothing here got through all of it on 2026-12-26, in ten minutes, in a ph of its own with a stand-in for the window. It could not try real Ghostty, a real agent in the tab (it used a small stand-in program), and how things look and feel to a person.
 
 ## 1. What it is
 
@@ -31,6 +31,8 @@ A project knows nothing about terminals, and e2d knows nothing about agents or f
                                │ ph, then Ghostty          │
                                └───────────────────────────┘
 ```
+
+A sheet is one picture with several moments and sizes of a scene. An agent looks at it as you would look at the screen.
 
 The same, drawn by e2d itself from `docs/pictures/parts.js`:
 
@@ -90,7 +92,13 @@ It opens a tab with a shell or an agent at the left and home at the right. If th
 make -C engine-2d tab
 ```
 
-You should see the orb of the agent at the left. Until an agent runs there, it is a plain shell and the orb is idle. To start with an agent, put its command in front, for example `HOME_COMMAND=claude make -C engine-2d tab`. This has an effect only when the tab is not open yet.
+You should see the orb of the agent at the left. Until an agent runs there, it is a plain shell and the orb is idle. **Your keys go to the shell first. Click the orb once, and then Space, Tab and the others reach it.** The pane is narrow, so the list of who waits stands below the map and not beside it. Ctrl-c in the orb ends it, and the same command brings it back.
+
+To start with an agent, put its command in front, when the tab is not open yet. This starts the program `claude` itself, and not a shell function of yours with that name. Nobody has tried it with the real one:
+
+```sh
+HOME_COMMAND=claude make -C engine-2d tab
+```
 
 The orb is one agent and the map is all of them:
 
@@ -111,13 +119,13 @@ The orb is one agent and the map is all of them:
 | + - | wheel | zoom |
 | | drag | move the ground |
 | F | | see all of them |
-| Escape | click the ground | let go, then back to the orb |
+| Escape | click the ground | let go. Escape once more goes back to the orb |
 
-Verified: V_HOME
+Verified: run by a fresh agent on 2026-12-26, with twelve made-up agents and every key, and `make tab` with two stand-in agents, where Enter went to the right pane. Nobody has seen it with real agents that work, wait and fail.
 
 ### Timeline: what your agents did
 
-One lane for each session of Claude Code, grouped by project, for the last 7 days. It reads the session files and never writes to them. The first start takes a few seconds, and later ones about one, since it keeps a small summary of each file in `~/Library/Caches/e2d-timeline`.
+One lane for each session of Claude Code, grouped by project, for the last 7 days. It reads the session files and never writes to them. The first start takes about ten seconds, and later ones about one, since it keeps a small summary of each file in `~/Library/Caches/e2d-timeline`.
 
 ```sh
 make -C engine-2d timeline
@@ -146,13 +154,17 @@ Press **j**, then **Enter**, for the story of the first session:
 |---|---|---|
 | + - | wheel | zoom, from all days to a minute |
 | h l | drag | earlier and later |
-| j k | wheel over the names | choose a lane |
+| j k | | choose a lane |
+| page down, page up | wheel over the names | move the list, when there are more lanes than fit |
+| a | | from one thing that you asked to the next |
 | Enter | click | the story of a session, and Escape closes it |
 | / | click the field | find a project or words of what you asked |
 | n p | point at it | from mark to mark, with what it was |
 | 0, Space | | all of it, and back to now |
 
-Verified: V_TIME
+Ctrl-c ends it.
+
+Verified: run by a fresh agent on 2026-12-26, every key with the made-up sessions, and the start with the real ones.
 
 ### Disk: where the space goes
 
@@ -179,11 +191,13 @@ make -C engine-2d disk A=apps/disk/made.json
 | c | click "path" | show the path as a shell takes it. It is not copied |
 | r | click "scan again" | scan again, and stay where you are |
 
-Verified: V_DISK
+Ctrl-c ends it.
+
+Verified: run by a fresh agent on 2026-12-26, all of the table, on this repository and on the made-up folder. An earlier one compared 2,555 folders with `du`: the same to the byte.
 
 ### Monitor: a run of make as it happens
 
-Each step is a card that lights up when it runs. Below stands what it says. It ends with the same code as make, and your makefile stays as it is.
+Each step is a card that lights up when it runs. Below stands what it says. Your makefile stays as it is. `monitor.py` ends with the same code as make (`make monitor` always ends with 0, since it is only for looking).
 
 A made-up build that fails on purpose, 13 seconds:
 
@@ -211,16 +225,17 @@ You should see two green cards, `build` and `test`, and `0 failed` below. **Take
 |---|---|---|
 | arrows, or h j k l | click a card | choose a step and read what it said |
 | Tab | | the next that runs, or that failed |
+| Escape | click on "follow" | let go of the step, and follow what runs |
 | Enter | click the words | the whole pane for the words, and back |
 | m | | what make itself said |
 | r | | run it again, when it is over |
 | q | | end, with all that make has started |
 
-Verified: V_MON
+Verified: run by a fresh agent on 2026-12-26, all of the table, with both builds. After `q` in the middle of a run nothing of make was left.
 
 ### Write your own
 
-Paste this. It writes a scene of nine lines and starts it.
+Paste this. It writes a scene of eight lines and starts it.
 
 ```sh
 cat > tmp/hello.js <<'END'
@@ -236,11 +251,11 @@ END
 make -C engine-2d run A=tmp/hello.js
 ```
 
-You should see a purple ball. Drag it. Click it, and it swells, turns pink and springs back. Leave it open, change `#a870ff` in the file from another pane and save: the picture follows at once. Ctrl-c ends it.
+You should see a purple ball. Drag it. Click it, and it swells, turns pink and springs back. Leave it open, change `#a870ff` in the file from another pane (it stands there twice) and save: the scene starts anew with the other colour, and the ball is back in the middle. Ctrl-c ends it.
 
 All that one can use stands on one page, `docs/PAGE.md`.
 
-Verified: V_OWN
+Verified: run by a fresh agent on 2026-12-26, also the change of colour while it runs.
 
 ### Agents see what they made
 
@@ -277,11 +292,11 @@ ok: ball fill #a870ff
 ok: rest
 ```
 
-Verified: V_AGENT
+Verified: run by a fresh agent on 2026-12-26. Two more agents built an application of their own from the page alone.
 
 ### The lines across the picture are gone
 
-You saw lines across the storm and the waves in a zoomed pane. The program wrote a new picture into a file that the terminal was still reading. Now it waits until a file has been read. Open any project, zoom its pane and drag something: no lines should come.
+In the first trials (two moving pictures, a storm and waves) you saw lines across a zoomed pane. The program wrote a new picture into a file that the terminal was still reading. Now it waits until a file has been read. Open any project, zoom its pane and drag something: no lines should come.
 
 The check that looks for them opens a ph of its own, zooms and resizes it, and reads each picture. It takes about 35 seconds:
 
@@ -293,7 +308,7 @@ python3 check/tears.py | tail -1
 all pictures are whole and in place
 ```
 
-Verified: V_LINES
+Verified: run by a fresh agent on 2026-12-26, which also zoomed and dragged home: 209 pictures, none torn. In a real Ghostty window the builder counted 0 torn in 389, and 1 in 292 the old way. Nobody has looked with their eyes yet.
 
 ## 5. Decisions made without you
 
@@ -301,8 +316,8 @@ Verified: V_LINES
 |---|---|---|---|
 | How often does it draw? | 20 pictures a second for what moves by itself, 60 under your hand, none at rest | 60 always, which costs Ghostty much more | `HOME_FPS=60` in front of `make ... home`, or `stage.fps = 60` in a scene |
 | The orb sharp or cheap? | Sharp. It costs Ghostty 35% of a core while it moves | Half size, softer, 19% | `F=--half`, as in question 4 below |
-| Send only what changed? | No, always the whole picture | In bands, 44% cheaper for a small sign that turns, but ph sometimes shows bands of two moments | Once ph holds pictures until a frame ends: `learnings/speed-learnings.md` |
-| When does it rest? | One minute without a hand or news stops all motion | Never | `--rest N` before the file, in seconds |
+| Send only what changed? | No, always the whole picture | Cut the picture into 4 strips and send only those that changed: 44% cheaper for a small sign that turns, but ph sometimes shows strips of two moments | Once ph holds pictures until a frame ends. [The numbers](.github/adrs/001-engine-2d/learnings/speed-learnings.md) |
+| When does it rest? | One minute without a hand or news stops all motion | Never | `make -C engine-2d run A=tmp/hello.js F="--rest 5"` rests after 5 seconds, and any number does |
 | How often does timeline read? | Every 15 seconds, and once a minute after five minutes without a hand | Always every 15 seconds, 4 to 5% of a core | `300000` in `apps/timeline/timeline.js` |
 | What runs at the left of the tab? | A shell | An agent | `HOME_COMMAND`, or change `apps/home/open.sh` |
 | What colour is media in disk? | Magenta, since red means failed | Red | the kinds in `apps/disk/disk.js` |
@@ -314,7 +329,14 @@ The smaller ones are in `DECISIONS.md`.
 1. **Should `q` end timeline and disk too, as it does monitor?** I say yes. Home stays, since it is meant to be always on.
 2. **Should F show all everywhere?** It is F in home and 0 in timeline. I say yes, and 0 goes on working.
 3. **Should the wheel zoom in monitor too?** It moves the graph there and zooms in home and timeline. I say yes.
-4. **Does the orb stay sharp?** I say yes. Compare: `HOME_FPS=60 make -C engine-2d home` is the smoothest, and `make -C engine-2d run A=apps/home/home.js F=--half` the cheapest.
+4. **Does the orb stay sharp?** I say yes. The first of these is the smoothest, the second how it is, the third the cheapest:
+
+   ```sh
+   HOME_FPS=60 make -C engine-2d home A="--data apps/home/agents/12.json"
+   make -C engine-2d home A="--data apps/home/agents/12.json"
+   make -C engine-2d run A="apps/home/home.js --data apps/home/agents/12.json" F=--half
+   ```
+
 5. **May the note about pictures go to ph?** `PH-FEEDBACK.md` has it. With it, moving panels would cost almost half. I say yes.
 
 ## 6. Known limits and what nobody verified
