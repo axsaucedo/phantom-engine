@@ -59,6 +59,34 @@ Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOf
 
 `code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node, which cannot be turned or mirrored. The pointer hits it, and by the box round it, as every shape but a circle. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
 
+## Or a program in any language
+
+`e2d run python3 app.py` (and `e2d look run python3 app.py`, `e2d test run ...`) starts a program that prints the whole scene as **one line of JSON** whenever something has changed, and flushes. It reads events as lines of JSON from standard input. The nodes and fields are the same, with `"type"` and `"children"`.
+
+```python
+import json, sys
+
+hits, y, size = 0, 200, {"width": 1600, "height": 1000}
+
+def show():
+    print(json.dumps({"width": size["width"], "height": size["height"], "children": [
+        {"type": "text", "x": size["width"] / 2, "y": 40, "text": f"{hits} hits", "fontSize": 40, "align": "center"},
+        {"type": "circle", "id": "ball", "x": size["width"] / 2, "y": y, "r": 60, "fill": "#ff5e87", "glow": 40, "interactive": True, "transition": 300}]}), flush=True)
+
+show()
+for line in sys.stdin:
+    e = json.loads(line)
+    if e["type"] == "resize": size = e
+    elif e["type"] == "click" and e["id"] == "ball": hits, y = hits + 1, size["height"] - y
+    else: continue
+    show()
+```
+
+- Print the whole scene every time, never a change. A node with the same `id` stays the same node: its animations go on, and with `"transition": 300` its numbers glide to the new ones.
+- The first event is `{"type": "resize", "width", "height", "cols", "rows"}`, and it comes again whenever the pane changes. Then `click pointerdown pointerup wheel` with `id` (null on empty ground), `x`, `y`, and `key`. A node hears the hand if it or a group round it has `"interactive": true`. One with `"draggable": true` follows the hand by itself, and at the end you get `{"type": "drop", "id", "on", "nodeX", "nodeY"}`. It glides back unless your next scene has it there.
+- With `"fps": 30` on the stage you also get `{"type": "frame", "t": seconds, "dt": seconds}` and `pointermove`. Leave it out if `animate` and `transition` are enough: then nothing runs when nothing moves.
+- Standard output is only for scenes. What goes to standard error is shown if the program ends.
+
 ## The look
 
 Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, ink `#f1eaff`, on `#0d0718`. Amber `#ffb020`, green `#2ee6a0` and red `#ff3b4e` only mean waiting, done and failed.
