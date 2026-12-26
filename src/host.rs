@@ -518,6 +518,7 @@ impl Script {
         let s = self.js.run("__scene()", "frame.js")?;
         self.busy(w)?;
         if s.is_empty() { return Ok(None) }
+        let s = whole(s);
         let v: Value = serde_json::from_str(&s).map_err(|e| if e.to_string().contains("recursion") { deep(&s, e.column()) } else { format!("the scene is no JSON: {e}") })?;
         let Value::Object(mut o) = v else { return Err("the scene is no object".into()) };
         if let Some(all) = o.remove("all") { return Ok(Some(News::All(all))) }
@@ -559,6 +560,20 @@ impl Script {
         let _ = self.js.run("__again()", "frame.js");
         place.map_or(why.to_string(), |p| format!("{why} (made at {p})"))
     }
+}
+
+/// Half a letter, as in the name of a file that is no UTF-8, becomes the mark for a letter that nobody knows. JSON may not have it, and one odd name
+/// must not take the whole picture away.
+fn whole(s: String) -> String {
+    if !s.contains("\\ud") { return s }
+    let (mut out, mut rest) = (String::with_capacity(s.len()), s.as_str());
+    while let Some(i) = rest.find('\\') {
+        out.push_str(&rest[..i]);
+        let half = |r: &str| r.len() >= 6 && r.starts_with("\\ud") && r.as_bytes()[3] >= b'8';
+        // What JavaScript writes as such a sign is always half a letter, since it writes whole ones as they are.
+        if half(&rest[i..]) { out.push('\u{fffd}'); rest = &rest[i + 6..] } else { out.push_str(&rest[i..i + 2]); rest = &rest[i + 2..] }
+    }
+    out + rest
 }
 
 /// The node where a tree became too deep to read: the last one that is named before that place.

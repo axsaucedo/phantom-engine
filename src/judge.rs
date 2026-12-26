@@ -75,7 +75,10 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
         }
         // The smallest box under it that holds the beginning of the text is the one that it is meant to stand in.
         let start = (t.area.left + 1.0, t.area.center_y());
-        let holder = all.iter().filter(|b| b.i < t.i && b.kind == "rect" && b.alpha > 0.15 && b.area.left <= start.0 && b.area.right > start.0 && b.area.top <= start.1 && b.area.bottom > start.1).min_by(|a, b| (a.area.width() * a.area.height()).total_cmp(&(b.area.width() * b.area.height())));
+        let holder = all.iter().filter(|b| b.i < t.i && b.kind == "rect" && b.alpha > 0.15 && b.area.left <= start.0 && b.area.right > start.0 && b.area.top <= start.1 && b.area.bottom > start.1)
+            // Not one that a card between them hides.
+            .filter(|b| !all.iter().any(|c| c.i > b.i && c.i < t.i && c.kind == "rect" && c.alpha > 0.5 && filled(s, c) && covers(c.area, b.area)))
+            .min_by(|a, b| (a.area.width() * a.area.height()).total_cmp(&(b.area.width() * b.area.height())));
         if let Some(b) = holder {
             let by = (t.area.right - b.area.right).max(t.area.bottom - b.area.bottom - tall * 0.3);
             // A bar that is filled as far as something is, is no box for a text.
