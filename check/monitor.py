@@ -13,6 +13,10 @@ r = subprocess.run([E2D, "test", "run", sys.executable, APP / "monitor.py", "-f"
 bad = [l for l in r.stdout.split("\n") if l and not l.startswith(("ok", "event"))]
 ok("monitor.test", r.returncode == 0 and not bad and r.stdout.count("ok: ") == (APP / "monitor.test").read_text().count("\nexpect "), bad or r.stdout[-300:] + r.stderr[-300:])
 
+# A graph wider than any number that e2d takes.
+(d / "Makefile").write_text("all: t0\n" + "".join(f"t{i}: t{i + 1}\n" for i in range(900)) + "t900:\n\t@echo first\n")
+r = subprocess.run([E2D, "test", "run", sys.executable, APP / "monitor.py", "-C", d], input="size 100x30\nwait 6000\nexpect title text t900\nkey ArrowLeft\nkey ArrowRight\nwait 300\nexpect step:t899\ndrag 800,150 500,150\nwait 300\nexpect rest\n", capture_output=True, text=True, timeout=60)
+ok("900 steps in a row are drawn", r.returncode == 0 and "wrong" not in r.stdout, r.stdout[-400:])
 (d / "Makefile").write_text("fine:\n\t@echo fine\nbad:\n\techo oh; exit 9\nlong:\n\t@trap '' TERM; echo $$$$ > pid; while :; do sleep 0.2; done\nask:\n\t@read x; echo \"got $$x.\"\n")
 lib.E2D = sys.executable   # so that the terminal starts monitor.py as a person does
 def run(goal, key, wait=2.5, *more):

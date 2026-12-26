@@ -16,7 +16,7 @@ A made build to look at, and with `FAIL=1` behind it one that fails:
 python3 apps/monitor/monitor.py -j3 -f apps/monitor/demo.mk
 ```
 
-It ends with the code of make. It starts `e2d` by itself: the one that `E2D` names, or the one in the path, or the one that `make build` made. `e2d run python3 monitor.py` works too, but e2d does not pass the code on.
+It ends with the code of make. It starts `e2d` by itself: the one that `E2D` names, or the one in the path, or the one that `make build` made. `e2d run python3 monitor.py` works too, but then the code is 0 after ctrl-c.
 
 `--log FILE` adds the plain output to a file. What several steps say at the same moment can stand in another order there than make has it.
 
@@ -24,13 +24,15 @@ It ends with the code of make. It starts `e2d` by itself: the one that `E2D` nam
 
 | | |
 |---|---|
-| amber ring | waits |
+| pale ring | has not begun |
 | blue and pink, with its time | runs. `12 of 40` and a bar when its own words say so for certain: `cargo test`, `pytest`, `cmake`, or a count that goes up |
 | green | done, with its time |
 | red | failed, with its code |
 | pale | up to date, or not reached because something before it failed |
 
-Steps of a make that a step calls come up when they begin.
+Steps of a make that a step calls come up when they begin. If its output goes through a pipe, as in `$(MAKE) x | tee log`, they do not.
+
+The lines of recipes run in a small shell script of ours, so a makefile that prints or compares `$(SHELL)` sees that, and a `SHELL` set for one target alone is not heeded.
 
 ## Keys
 

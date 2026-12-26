@@ -137,9 +137,12 @@ class Monitor:
     def scene(self):
         self.layout()
         (w, h), across = self.pane, self.across
-        x, y = across / 2 - self.middle[0] * self.scale, TOP + self.view / 2 - self.middle[1] * self.scale
+        # No number may be over 100000, and a long graph is, so it is drawn from a place near what is seen.
+        self.base = [m // 50000 * 50000 for m in self.middle]
+        near = [m - b for m, b in zip(self.middle, self.base)]
+        x, y = across / 2 - near[0] * self.scale, TOP + self.view / 2 - near[1] * self.scale
         graph = {"type": "group", "id": "graph", "x": round(x, 1), "y": round(y, 1), "scale": round(self.scale, 4), "draggable": True, "interactive": True, "transition": MOVE, "children": [
-            {"type": "rect", "x": -w, "y": -h, "width": self.long + 2 * w, "height": self.tall + 2 * h, "fill": "#0d071801"}, *([] if self.big else [*self.lines(), *self.cards()])]}
+            {"type": "rect", "x": near[0] - 2 * across / self.scale, "y": near[1] - 2 * h / self.scale, "width": 4 * across / self.scale, "height": 4 * h / self.scale, "fill": "#0d071801"}, *([] if self.big else [*self.lines(), *self.cards()])]}
         fade = [{"type": "rect", "x": x, "y": y, "width": wide, "height": high, "fill": {"type": "linear", "x1": a, "y1": b, "x2": c, "y2": d, "stops": [[0, GROUND], [1, GROUND + "00"]]}}
                 for x, y, wide, high, a, b, c, d in ((0, TOP, SIDE, self.view, 0, 0, 1, 0), (across - SIDE, TOP, SIDE, self.view, 1, 0, 0, 0), (0, TOP, across, 14, 0, 0, 0, 1), (0, TOP + self.view - 14, across, 14, 0, 1, 0, 0))]
         if not self.at:
@@ -170,7 +173,7 @@ class Monitor:
                          {"type": "rect", "id": "far:" + id, "x": 14, "y": HIGH - 7, "width": max(4, (self.card - 28) * far[0]), "height": 4, "radius": 2, "fill": BLUE, "transition": MOVE}]
             if name == self.chosen:
                 card.insert(0, {"type": "rect", "x": -7, "y": -7, "width": self.card + 14, "height": HIGH + 14, "radius": 20, "stroke": INK, "strokeWidth": 2.5})
-            out.append({"type": "group", "id": "step:" + id, "x": round(x, 1), "y": round(y, 1), "interactive": True, "transition": MOVE, "children": card})
+            out.append({"type": "group", "id": "step:" + id, "x": round(x - self.base[0], 1), "y": round(y - self.base[1], 1), "interactive": True, "transition": MOVE, "children": card})
         return out
 
     def mark(self, state, fresh, id):
@@ -192,7 +195,7 @@ class Monitor:
             if end < self.middle[0] - half[0] or x > self.middle[0] + half[0] or max(ya, yb) < self.middle[1] - half[1] or min(ya, yb) > self.middle[1] + half[1]:
                 continue
             kind = "chosen" if self.chosen in those or self.chosen in to else "runs" if any(steps[n]["state"] == "working" for n in to) else "done" if all(steps[n]["state"] == "done" for n in those) else "waits"
-            m = BETWEEN / 2
+            m, x, end, ya, yb = BETWEEN / 2, x - self.base[0], end - self.base[0], ya - self.base[1], yb - self.base[1]
             ways.setdefault(kind, []).append(f"M {x:.0f} {ya:.1f} C {x + m:.0f} {ya:.1f} {end - m:.0f} {yb:.1f} {end:.0f} {yb:.1f}" + (f" H {end + self.card:.0f}" if lane else ""))
         out = []
         for kind, colour, width in (("waits", EDGE, 2), ("done", PURPLE + "90", 2), ("runs", BLUE + "80", 2.5), ("chosen", INK, 2.5)):
@@ -305,7 +308,7 @@ class Monitor:
         elif kind == "click" and id == "output":
             self.key("Enter")
         elif kind == "drop" and id == "graph":
-            self.middle = [(self.across / 2 - e["nodeX"]) / self.scale, (TOP + self.view / 2 - e["nodeY"]) / self.scale]
+            self.middle = [self.base[0] + (self.across / 2 - e["nodeX"]) / self.scale, self.base[1] + (TOP + self.view / 2 - e["nodeY"]) / self.scale]
             self.hand = True
         elif kind == "wheel" and id == "output":
             self.scroll(3 * e["deltaY"])
