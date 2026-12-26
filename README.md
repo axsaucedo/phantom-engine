@@ -7,6 +7,8 @@ const ball = stage.add(circle({ x: 800, y: 400, r: 60, fill: "#ff5e87", glow: 40
 ball.on("click", () => ball.to({ scale: 1.4 }, 200));
 ```
 
+**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md).**
+
 Four projects stand on it. In a pane of ph:
 
 ```sh
