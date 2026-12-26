@@ -405,3 +405,14 @@ wait 400
 js who.kids[1].kids[0].value === "phantom" && who.kids[2].kids[0].value === "stations"
 js made(l => l)
 wait 400
+
+# The name of a project can be read in a narrow pane too.
+js made(l => l.map(p => p.pane === "forecast" ? { ...p, parent: "" } : p))
+size 60x40
+wait 400
+expect text "weather"
+expect no hints
+size 105x61
+js made(l => l)
+wait 400
+expect rest

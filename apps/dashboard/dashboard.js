@@ -132,7 +132,7 @@ function show() {
     const open = p === at, o = p.o, want = p.group ? null : { name: p.name, state: p.is, age: p.waits ? age(p) : undefined, helpers: p.helpers, size: open ? "large" : o.size, lines: open ? undefined : o.lines, says: p.fold ? (open ? p.words : "") : open ? whole(p) : p.words };
     let i = items.get(p.id); const fresh = !i;
     if (!i) {
-      const node = cards.add(p.group ? ui.label(p.group, { style: { ink: "#b18cf0", size: 22 * k }, width: p.wide }) : ui.session({ id: "session-" + p.id, width: p.wide, ...want })), from = !p.group && items.get(p.parent?.id);
+      const node = cards.add(p.group ? ui.label(p.group, { style: { ink: "#b18cf0", size: Math.max(18, 22 * k) }, width: p.wide }) : ui.session({ id: "session-" + p.id, width: p.wide, ...want })), from = !p.group && items.get(p.parent?.id);
       items.set(p.id, i = { p, node, key: p.key, link: from && !p.parent.group ? under.add(ui.link(from.node, node, { state: p.is })) : null });
       if (!still) { node.alpha = 0; node.to({ alpha: 1 }, 200); }
     } else if (want) { i.node.set(want); if (i.link) i.link.state = p.is; } else i.node.value = p.group;
