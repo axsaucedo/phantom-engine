@@ -47,15 +47,8 @@ async function scan() {
   picked = same ? { node: same, s: same.s, folder: same.up } : null;
   draw();
 }
-// Gives each node the one above it, and a folder the kind that most of its bytes are.
-function prepare(n, up) {
-  n.up = up; all.push(n);
-  if (!n.d) return { [n.k]: n.s };
-  const sums = {};
-  for (const k of n.c ??= []) { const s = prepare(k, n); for (const i in s) sums[i] = (sums[i] ?? 0) + s[i]; }
-  n.k = Object.keys(sums).sort((a, b) => sums[b] - sums[a])[0] ?? "other";
-  return sums;
-}
+// Gives each node the one above it.
+function prepare(n, up) { n.up = up; all.push(n); for (const k of n.c ?? []) prepare(k, n); }
 const trail = n => n ? [...trail(n.up), n] : [];
 
 // ---- the map
@@ -109,7 +102,7 @@ function build(folder) {
     }
     g.add(rect({ x, y, width: w, height: h, radius: Math.min(5, w / 4, h / 4), fill: c, ...(node ? {} : { stroke: "#5a4685", strokeWidth: 1 }) }));
     if (w < 84 || h < 32) return;
-    const words = node ? name(node) + (node.d ? "/" : "") : count(b.rest) + " smaller";
+    const words = node ? name(node) + (node.d ? "/" : "") : !b.rest ? "folders only" : count(b.rest) + (textWidth(count(b.rest) + " smaller", SMALL) > w - 14 ? "" : " smaller");
     const y0 = y + Math.max(0, Math.min(6, (h - 28) / 2));
     g.add(label(words, x + 8, y0, w - 14));
     if (h >= 66 && textWidth(size(b.s), SMALL) <= w - 14) g.add(label(size(b.s), x + 8, y0 + 27, w - 14, { fill: "#d3c6ef" }));
@@ -274,7 +267,7 @@ function light(anew) {
   }
   if (!picked || !M.info) return;
   const { x, y, w, h, lines } = M.info, n = picked.node, put = (s, dy, o) => info.add(text({ x: x + 16, y: y + dy, width: w - 32, maxLines: 1, text: s, fontSize: BODY, fill: DIM, ...o }));
-  const what = n ? n.d ? files(n.f) + ", mostly " + n.k : n.k + " file" : files(picked.rest) + ", each too small to show";
+  const what = n ? n.d ? files(n.f) + (n.b ? ", " + share(n.b, n.s) + " " + n.k : "") : n.k + " file" : picked.rest ? files(picked.rest) + ", each too small to show" : "what the folders themselves take";
   const part = share(picked.s, cur.s) + " of " + name(cur), where = clean(path(n ?? picked.folder)) + (n && !n.d ? "" : "/");
   info.add(rect({ x, y, width: w, height: h, radius: 10, fill: PANEL, stroke: "#2f2050", strokeWidth: 1 }));
   const shown = tail(where.replace("//", "/"), w - 32, lines, BODY), th = textHeight(shown, BODY, w - 32);

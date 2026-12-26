@@ -25,7 +25,7 @@ expect text "code file"
 move 1300,470
 wait 300
 expect text /home/ada/work/names/
-expect text "5 files, mostly text"
+expect text "5 files, 30.0% text"
 
 # the arrows and h j k l go to the neighbour, and stay where there is none
 move 1300,390
