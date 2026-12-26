@@ -136,8 +136,9 @@ function show() {
     } else if (want) { i.node.set(want); if (i.link) i.link.state = p.is; } else i.node.value = p.group;
     if (want && i.node.chosen !== open) { i.node.chosen = open; if (open) cards.add(i.node); }
     // The one that is open says all, and lies over its neighbours where the pane has room for it.
-    // It is moved up into the pane once, when it opens, and then stays there, or the wheel would never reach its end.
-    i.up = open ? i.up ?? p.y - Math.max(scroll, Math.min(p.y, scroll + H - i.node.h - 8)) : undefined;
+    // It is moved up into the pane when it opens and when its session gets another place, and not at each turn of the wheel, which would never reach its end.
+    const view = Math.min(scroll, Math.max(0, map.high - H));
+    if (!open) i.up = i.of = undefined; else if (i.of !== p.y) { i.of = p.y; i.up = p.y - Math.max(view, Math.min(p.y, view + H - i.node.h - 8)); }
     const y = p.y - (i.up ?? 0);
     if (open) extent = Math.max(extent, y + i.node.h + 8);
     glide(i.node, { x: p.x, y }, fresh || still);

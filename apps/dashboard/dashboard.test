@@ -355,3 +355,19 @@ expect text "letters"
 expect no text "work/letters"
 js made(l => l)
 wait 400
+
+# An open card goes with its session when the order changes, and stays in the picture.
+copy 27.json live.json
+wait 800
+js but("maps", { about: words(120) })
+wait 400
+move session-maps
+wait 500
+js node("maps").chosen && node("maps").y < at("maps").y
+js but("maps", { about: words(120), state: "blocked", kind: "question", message: "Now?", waiting_since: 1798200000 })
+wait 500
+js node("maps").chosen && at("maps").y < 200 && node("maps").y >= scroll && node("maps").y === at("maps").y
+move 1500,40
+wait 500
+js made(l => l)
+wait 400
