@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""The applications that agents built from the page of the spike, unchanged, in e2d. Expected: the rules of their tasks, which the spike's own check.py
+"""The applications that agents built from the page of the spike, unchanged but for the size of the stage in the orb, in e2d. Expected: the rules of their tasks, which the spike's own check.py
 asks for and which is used as it is, and for the orb the five moods of its TASK.md."""
-import shutil
 from lib import *
 import numpy as np
 
@@ -18,7 +17,8 @@ for folder_, way in [("script", "script"), ("canvas", "script"), ("print", "prin
     ok(f"{folder_}: {len(lines)} checks of the spike", r.returncode in (0, 1) and not bad and len(lines) >= 20, r.stdout[-300:] + r.stderr[-300:])
 
 d = folder()
-shutil.copy(SPIKE / "built/orb/orb.js", d)
+# Written when each stage was of this size, which it did not have to say.
+(d / "orb.js").write_text(STAGE + (SPIKE / "built/orb/orb.js").read_text())
 def mood(state, load=0, says="", waiting=0):
     (d / "mood.json").write_text(json.dumps({"state": state, "load": load, "says": says, "waiting": waiting}))
 mood("idle")

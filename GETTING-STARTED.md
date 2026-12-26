@@ -100,16 +100,17 @@ The program itself has five commands:
 
 In the commands of this guide e2d stands with its full path, since it is not installed anywhere else.
 
-**The whole of a small example.** This is a complete project, and the first thing on the page. A ball falls and bounces, you can drag it, and a click throws it up and counts. I have not run it for this guide.
+**The whole of a small example.** This is a complete project, and the first thing on the page. A ball falls and bounces, you can drag it, and a click throws it up and counts. It was run on 2026-12-26.
 
 ```js
-const ball = stage.add(circle({ id: "ball", x: 800, y: 200, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
-const label = stage.add(text({ x: 800, y: 40, text: "0 hits", fontSize: 40, align: "center" }));
+const ball = stage.add(circle({ id: "ball", x: stage.width / 2, y: 200, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
+const label = stage.add(text({ x: stage.width / 2, y: 40, text: "0 hits", fontSize: 40, align: "center" }));
 let speed = 0, hits = 0;
 onFrame((t, dt) => {
   if (pointer.down) return;
   speed += 1800 * dt; ball.y += speed * dt;
-  if (ball.y > 900) { ball.y = 900; speed *= -0.8; }
+  const floor = stage.height - 100;
+  if (ball.y > floor) { ball.y = floor; speed *= -0.8; }
 });
 ball.on("click", async () => {
   speed = -900; label.text = ++hits + " hits";
@@ -118,14 +119,14 @@ ball.on("click", async () => {
 });
 ```
 
-- **`const ball = ...`** puts a circle on the `stage`, which is what the pane shows. Yes, `stage` is a global that the engine puts there before your file runs, like `document` in a browser. So are `circle`, `onFrame` and the others. The stage is 1600 wide and 1000 high in any pane. `draggable: true` is all that it takes to follow your hand. `ball` is now a living thing: change `ball.y`, and it stands elsewhere.
+- **`const ball = ...`** puts a circle on the `stage`, which is what the pane shows. Yes, `stage` is a global that the engine puts there before your file runs, like `document` in a browser. So are `circle`, `onFrame` and the others. The stage is as large as your pane, so `stage.width / 2` is its middle. `draggable: true` is all that it takes to follow your hand. `ball` is now a living thing: change `ball.y`, and it stands elsewhere.
   It is a circle only because a ball is round. There are also `rect`, `ellipse`, `arc`, `line`, `polyline`, `polygon`, `path` for any outline as in SVG, `text`, `image`, `particles` and `shader`, and `group` to hold several. Many engines cut all of these into triangles and show the corners when you zoom. Skia draws the true curve at every size, so a circle stays a circle.
 - **`const label = ...`** puts the words "0 hits" at the top, in the middle.
 - **`let speed = 0, hits = 0`** are two plain numbers of our own.
 - **`onFrame(...)`** is called for each picture. `dt` is the time since the last one, in seconds.
 - **`if (pointer.down) return`** lets the ball rest in your hand while you hold it.
 - **`speed += 1800 * dt; ball.y += speed * dt`** is gravity: it gets faster, and moves by its speed.
-- **`if (ball.y > 900)`** is the floor: the ball turns round and loses a fifth of its speed.
+- **`const floor = ...`** is a line 100 pixels above the lower edge, and the next line lets the ball bounce there: it turns round and loses a fifth of its speed.
 - **`ball.on("click", ...)`** says what a click does. This is the events framework, and it is small: `click`, `pointerdown`, `pointerup`, `wheel`, `drag` and `drop` on any shape, and `key`, `resize` and `pointermove` for the whole. A click goes to the shape, then to the group round it, as on a web page. The next line throws it upwards and writes the new count.
 - **`await ball.to({ scale: 1.4 }, 100)`** makes it larger, in 100 milliseconds, and waits for that. The last line brings it back in 500, with a bounce.
 
@@ -136,7 +137,7 @@ There is no window to open, no drawing, and nothing about terminals.
 ```python
 import json, sys
 
-hits, y, size = 0, 200, {"width": 1600, "height": 1000}
+hits, y, size = 0, 200, {"width": 2352, "height": 1470}
 
 def show():
     print(json.dumps({"width": size["width"], "height": size["height"], "children": [
