@@ -6,6 +6,8 @@ import codecs, os, pathlib, re, shutil, signal, subprocess, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 NONE = "e2d-no-such-goal"
+# What SHELL is for make: our line.sh, told the target in quotes, since a name can have blanks and quotes of its own.
+LINE = r"""SHELL=%s/line ':$(subst ','\'',$@)'"""
 CODES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -28,17 +30,27 @@ def goals(args):
     return out, rest
 
 
+def asks(args, letters, *words):
+    """Whether one of these flags is there, also among others such as -kt."""
+    return any(a in words or re.fullmatch(rf"-[a-zA-Z]*[{letters}][a-zA-Z]*(j\d*)?", a) and a[1] not in "CfIoWjl" for a in args)
+
+
 def rules(args, cwd, program="make"):
     """The steps that the goals can lead to: name -> {"needs": [...]}, in make's order. And the shell that the makefile wants."""
     want, rest = goals(args)
-    rest = [a for a in rest if not re.fullmatch(r"-j\d*|-k|-s|-B|--jobs(=\d+)?", a)]
-    ask = lambda *more, **env: subprocess.run([program, *more], cwd=cwd, env=os.environ | env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="surrogateescape", timeout=60).stdout
+    rest = [a.replace("t", "") if asks([a], "t") else a for a in rest if not re.fullmatch(r"-j\d*|-[kstB]|--touch|--jobs(=\d+)?", a)]   # -t would touch the files even now
+
+    def ask(*more, **env):
+        try:
+            return subprocess.run([program, *more], cwd=cwd, env=os.environ | env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="surrogateescape", timeout=60).stdout
+        except subprocess.TimeoutExpired:   # then the steps come up as they begin
+            return ""
     db = ask("-pq", *rest, NONE)
     shell = re.findall(r"^SHELL :?= (.+)$", db, re.M)
     # Only with the real goals does make look for what its patterns, such as %.o, lead to.
     with tempfile.TemporaryDirectory(prefix="e2d-make-") as t:
         os.symlink(HERE / "line.sh", t + "/line")
-        whole = ask("-pn", *rest, *want, f"SHELL={t}/line $@", E2D_STEPS="", E2D_SHELL=shell[-1] if shell else "/bin/sh")
+        whole = ask("-pn", *rest, *want, LINE % t, E2D_STEPS="", E2D_SHELL=shell[-1] if shell else "/bin/sh")
     db = whole if "\n# Files\n" in whole else db
     first = re.findall(r"^\.DEFAULT_GOAL :?= (.+)$", db, re.M)
     known, no_target = {}, False
@@ -91,7 +103,7 @@ class Make:
         link = self.folder / "line"
         os.symlink(HERE / "line.sh", link)
         self.main = open(self.folder / "make.out", "wb")
-        self.p = subprocess.Popen([program, *self.args, f"SHELL={link} $@"], cwd=self.cwd, env=env, stdin=subprocess.DEVNULL, stdout=self.main, stderr=subprocess.STDOUT, start_new_session=True)
+        self.p = subprocess.Popen([program, *self.args, LINE % self.folder], cwd=self.cwd, env=env, stdin=subprocess.DEVNULL, stdout=self.main, stderr=subprocess.STDOUT, start_new_session=True)
         self.outs["make"] = [open(self.folder / "make.out", "rb"), None, codecs.getincrementaldecoder("utf-8")("replace"), False]
         # Whoever ends us with kill -9, as e2d does at ctrl-c, leaves us no time to end make. This one hears of it, since its input ends with us.
         self.guard = subprocess.Popen(["/bin/sh", "-c", 'read x || { kill -TERM -- "-$0"; sleep 1.5; kill -KILL -- "-$0"; }; cat >/dev/null; rm -rf "$1"', str(self.p.pid), str(self.folder)],
@@ -194,7 +206,7 @@ class Make:
             for n, s in self.steps.items():
                 if self.code == 0 and not s["runs"] and self.ran(n):
                     s["state"] = "done"
-                s["fresh"] = s["state"] == "skipped" and (s["fresh"] or self.code == 0)
+                s["fresh"] = s["state"] == "skipped" and (s["fresh"] or self.code == 0) and not asks(self.args, "nt", "--dry-run", "--just-print", "--recon", "--touch")
             if self.log:
                 self.log.close()
         return new

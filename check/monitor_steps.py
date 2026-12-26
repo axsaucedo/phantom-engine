@@ -25,6 +25,11 @@ CASES = {
   "variables": (["NAME=a b", "all"], "all:\n\t@echo '$(NAME)' $(words $(NAME)) $(MAKECMDGOALS)\n"),
   "exports": (["all"], "export WHO = me\nall:\n\t@echo $$WHO\n"),
   "loops and many lines": (["all"], "define body\necho 1\necho 2\nendef\nall:\n\t@for i in 1 2 3; do \\\n\t  echo $$i; \\\n\tdone\n\t@$(body)\n"),
+  "what a called make says goes to a file": (["all"], "all:\n\t@$(MAKE) -s x > out.txt 2> err.txt\nx:\n\t@echo said; echo wrong >&2\n"),
+  "names with blanks and quotes": (["all"], "all: a\\ b it's c\"d\n\t@echo all\na\\ b:\n\t@echo ab\nit's c\"d:\n\t@echo '$(subst ','\\'',$@)'\n"),
+  "only touched": (["-t", "all"], "all: a\n\techo all\na:\n\techo a\n"),
+  "only told": (["-n", "all"], "all: a\n\techo all\na:\n\techo a\n"),
+  "the shell runs a file": (["all"], "V := $(shell echo echo hi > s.sh; $(SHELL) s.sh)\nall:\n\t@echo $(V)\n"),
   "nothing to do": (["all"], "all:\n"),
   "no such goal": (["nowhere"], "all:\n\t@echo x\n"),
   "broken": (["all"], "all:\n    no tab\n"),
@@ -49,6 +54,7 @@ try:
             ok("the graph and its end", {n: (s["needs"], s["state"]) for n, s in last.steps.items()} == {"all": (["a", "b"], "done"), "a": (["c"], "done"), "b": ([], "done"), "c": ([], "done")}, last.steps)
             ok("each step has its own words", last.text["a"] == "a\nto err\na again\n", last.text)
         if name == "fails": ok("the failed step is told, and what never ran", {n: s["state"] for n, s in last.steps.items()} == {"all": "skipped", "a": "error", "b": "skipped"}, last.steps)
+        if name == "only told": ok("what was only told is not up to date", not any(s["fresh"] for s in last.steps.values()), last.steps)
         if name == "forgiven": ok("a line that may fail does not", last.steps["all"]["state"] == "done", last.steps)
         if name == "in a folder": ok("a make in a folder has its own steps", any("sub" in n and "x" in n for n in last.steps), list(last.steps))
     d = T / "side by side"; d.mkdir(); (d / "Makefile").write_text("all: " + " ".join(f"t{i}" for i in range(12)) + "\n" + "".join(f"t{i}:\n\t@sleep 0.2; echo {i}; sleep 0.2\n" for i in range(12)))
