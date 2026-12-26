@@ -76,8 +76,8 @@ const items = new Map(), sizes = new Map(), folds = new Map();   // what stands 
 const world = group({}), under = world.add(group({})), cards = world.add(group({}));
 const shown = () => known.get(over ?? chosen);
 function clear() { for (const i of items.values()) { i.link?.remove(); i.node.remove(); } items.clear(); sizes.clear(); }
-// How a session is shown when the room is full: 0 all are cards, 1 who rests is a slim line, 2 those fold into one line, 3 all others are lines and a question has two lines, 4 one.
-const kind = (p, l) => p.fold ? { size: "line" } : p === lead || p.waits ? (l < 4 ? { size: "large", lines: l < 3 ? 3 : 2 } : { size: "card" }) : { size: l >= (p.is === "idle" ? 1 : 3) ? "line" : "card" };
+// How a session is shown when the room is full: 0 all are cards, 1 who rests is a slim line, 2 those fold into one line, 3 all others are lines too, 4 a question has two lines, 5 one.
+const kind = (p, l) => p.fold ? { size: "line" } : p === lead || p.waits ? (l < 5 ? { size: "large", lines: l < 4 ? 3 : 2 } : { size: "card" }) : { size: l >= (p.is === "idle" ? 1 : 3) ? "line" : "card" };
 // How high a card will be. Only a part itself knows that, so one that is never shown is asked.
 const tall = o => { const key = JSON.stringify(o); if (!sizes.has(key)) sizes.set(key, ui.session(o).h); return sizes.get(key); };
 function kids(p, l) {
@@ -100,6 +100,8 @@ function plan(l) {
     all.push(p); let at = p.wrap ? y + p.h + gap : y + (p.block - p.below) / 2;
     for (const c of p.kids) { put(c, at); at += c.block + gap; }
     const a = p.kids[0], b = p.kids.at(-1); p.y = Math.round(p.wrap || !a ? y : clamp((a.y + a.h / 2 + b.y + b.h / 2 - p.h) / 2, y, y + p.block - p.h));
+    // With more below than the pane shows, the phantom is still seen at the start.
+    if (p === lead) p.y = Math.min(p.y, Math.max(y, Math.round((H - p.h) / 2)));
   };
   let y = 4; for (const p of top) { size(p, 0); put(p, y); y += p.block + 2.5 * gap; }
   return { all, high: y - 2.5 * gap + 4 };
@@ -111,7 +113,7 @@ function show() {
   const deep = p => Math.max(0, ...p.all.map(c => deep(c) + (p.group ? 0 : 1))), D = Math.max(1, ...top.map(deep));
   const c = Math.min(D + 1, Math.max(2, 1 + Math.floor((W / 0.75 - 290) / 424))), full = 290 + (c - 1) * 424, z = clamp(W / full, 0.75, 1), s = clamp(W / (full * z), 1, 1.5);
   if (z !== k || c !== cols || s !== wider) { k = z; cols = c; wider = s; ui.theme.size = 24 * k; clear(); }
-  let map; for (level = 0; (map = plan(level)).high > H && level < 4;) level++;
+  let map; for (level = 0; (map = plan(level)).high > H && level < 5;) level++;
   // A part is as wide as it was made, and a link knows its ends: when one of that changes, all is made anew.
   for (const p of map.all) { p.key = p.wide + " " + (p.parent?.id ?? ""); if (items.has(p.id) && items.get(p.id).key !== p.key) { clear(); still = true; } }
   const at = shown(), live = new Set(map.all.map(p => p.id));
@@ -128,7 +130,9 @@ function show() {
     } else if (want) { i.node.set(want); if (i.link) i.link.state = p.is; }
     if (want && i.node.chosen !== open) { i.node.chosen = open; if (open) cards.add(i.node); }
     // The one that is open says all, and lies over its neighbours where the pane has room for it.
-    const y = open ? clamp(p.y, scroll, Math.max(scroll, scroll + H - i.node.h - 8)) : p.y;
+    // It is moved up into the pane once, when it opens, and then stays there, or the wheel would never reach its end.
+    i.up = open ? i.up ?? p.y - Math.max(scroll, Math.min(p.y, scroll + H - i.node.h - 8)) : undefined;
+    const y = p.y - (i.up ?? 0);
     if (open) extent = Math.max(extent, y + i.node.h + 8);
     glide(i.node, { x: p.x, y }, fresh || still);
   }
@@ -170,13 +174,15 @@ function under_(e) {
   const all = [...items.values()].filter(hit); return (all.find(i => i.p === shown()) ?? all[0])?.p ?? null;
 }
 // The terminal does not say when the pointer leaves the pane, so what it was over is let go after a while.
-// A pointer that moves is looked at 20 times a second, and draws only when it has come to another card.
-let hand = 0, away = 0, end = 0, bad = 0;
-on("pointermove", () => { hand ||= setTimeout(() => {
+// A pointer that moves is looked at 20 times a second. A card opens when it has stayed there for a tenth of a second, so one that passes draws nothing.
+let hand = 0, near = null, away = 0, end = 0, bad = 0;
+function look() {
   hand = 0; const a = under_(pointer)?.id ?? null;
+  if (a !== near) { near = a; hand = setTimeout(look, 100); return; }
   clearTimeout(away); if (a) away = setTimeout(() => { over = null; show(); }, 30000);
   if (a !== over) { over = a; show(); }
-}, 50); });
+}
+on("pointermove", () => { hand ||= setTimeout(look, 50); });
 space.on("click", e => { const a = under_(e); if (a) go(a); else if (chosen) { chosen = null; show(); } });
 on("wheel", e => { scroll += e.deltaY * 60; show(); });
 async function go(a) {
