@@ -163,9 +163,11 @@ function head() {
   const ends = queue.map(a => cut(a.name, 24)), names = queue.map((a, i) => ends.indexOf(ends[i]) !== ends.lastIndexOf(ends[i]) ? middle(a.name, 24) : ends[i]);
   let room = stage.width - 2 * EDGE - first.wide(), n = 0;
   for (const a of queue) {
-    const pair = ui.row([ui.label(names[n], { bold: true, style: plain }), ui.label(age(a), { style: { ...plain, ink: AMBER } })], { gap: 10 });
-    if (pair.wide() + 28 + (n < queue.length - 1 ? 70 : 0) > room) break;
-    room -= pair.wide() + 28; parts.push(pair); n++;
+    const more = n < queue.length - 1 ? 70 : 0, wide = s => textWidth(s, 24, 700) + 12 + textWidth(age(a), 24) + 28;
+    // The oldest is always there, with as much of its name as there is room for.
+    let name = names[n]; if (!n) for (let m = 23; m > 3 && wide(name) + more > room; m--) name = cut(a.name, m);
+    if (n && wide(name) + more > room) break;
+    room -= wide(name); parts.push(ui.row([ui.label(name, { bold: true, style: plain }), ui.label(age(a), { style: { ...plain, ink: AMBER } })], { gap: 10 })); n++;
   }
   if (n < queue.length) parts.push(ui.label("+" + (queue.length - n), { bold: true, style: { ...plain, ink: AMBER } }));
   who.show(parts);

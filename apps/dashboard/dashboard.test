@@ -322,3 +322,14 @@ wait 800
 js made(l => l.map(p => ["stations", "basket"].includes(p.pane) ? { ...p, pane: "migrate-billing-service-" + p.pane } : p.pane === "stock" ? { ...p, pane: "a-name-that-is-much-longer-than-the-line-has-room" } : p))
 wait 400
 js (n => n[0] !== n[1] && n[0].length <= 24 && n[0].includes("...") && n[0].endsWith("stations") && n[1].endsWith("basket") && n[2] === "a-name-that-is-much-l...")(who.kids.slice(1, 4).map(c => c.kids[0].value))
+
+# The oldest that waits is always named with its age, with a shorter name where the pane is narrow.
+js made(l => l.map(p => p.pane === "stations" ? { ...p, pane: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW-first" } : p))
+size 60x40
+wait 400
+js who.kids.length >= 3 && who.kids[1].kids[0].value.startsWith("WWW") && who.kids[1].kids[0].value.endsWith("...") && who.kids[1].kids[1].value.startsWith("2 h") && who.kids.reduce((s, c) => s + c.wide() + 28, -28) <= stage.width - 2 * EDGE
+size 40x20
+wait 400
+js who.kids[1].kids[0].value.startsWith("W") && who.kids[1].kids[1].value.startsWith("2 h") && who.kids.reduce((s, c) => s + c.wide() + 28, -28) <= stage.width - 2 * EDGE
+size 105x61
+wait 400
