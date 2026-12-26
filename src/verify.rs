@@ -125,7 +125,7 @@ impl Test {
         let begun = self.now;
         at.iter().map(|ms| {
             self.step((begun + ms / 1000.0 - self.now).max(0.0) * 1000.0);
-            (format!("{:.1} s", self.now), self.picture())
+            (format!("{:.2} s", self.now), self.picture())
         }).collect()
     }
 
@@ -358,10 +358,10 @@ impl Test {
             ["changes"] => return self.changes(1000.0),
             ["changes", ms] if ms.parse::<f32>().is_ok_and(|m| (0.0..1e7).contains(&m)) => return self.changes(ms.parse().unwrap()),
             ["expect", ref what @ ..] => return self.expect(what),
-            ["write", file, ref more @ ..] => return self.done(std::fs::write(file, more.join(" ")).map_err(|e| format!("{file}: {e}"))),
+            ["write", file, ..] => return self.done(std::fs::write(file, rest(line, 2)).map_err(|e| format!("{file}: {e}"))),
             ["copy", from, to] => return self.done(std::fs::copy(from, to).map(|_| ()).map_err(|e| format!("{from}: {e}"))),
             ["remove", file] => return self.done(std::fs::remove_file(file).map_err(|e| format!("{file}: {e}"))),
-            ["set", file, path, ref more @ ..] if !more.is_empty() => return self.done(set(file, path, &more.join(" "))),
+            ["set", file, path, _, ..] => return self.done(set(file, path, rest(line, 3))),
             ["wait", ms] if ms.parse::<f32>().is_ok_and(|m| (0.0..1e9).contains(&m)) => self.step(ms.parse().unwrap()),
             ["tree"] => {
                 let s = &self.play.scene;
@@ -437,6 +437,11 @@ pub fn save(rgba: &[u8], size: (i32, i32), file: &str) -> Result<(), String> {
     let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Premul, None);
     let png = images::raster_from_data(&info, Data::new_copy(rgba), size.0 as usize * 4).and_then(|i| i.encode(None, EncodedImageFormat::PNG, None)).ok_or("the picture cannot be written as PNG")?;
     std::fs::write(file, png.as_bytes()).map_err(|e| format!("{file}: {e}"))
+}
+
+/// What stands behind so many words of a line, as it is, since JSON has quotes of its own.
+fn rest(line: &str, words: usize) -> &str {
+    (0..words).fold(line.trim(), |l, _| l.split_once(char::is_whitespace).map_or("", |l| l.1.trim_start()))
 }
 
 /// Changes one value in a JSON file: gauges.0.value. What is missing on the way is made.

@@ -37,6 +37,12 @@ ok("who asks for frames and moves nothing is told", any("though nothing in them 
 out, _, code = look("stage.add(rect({ widht: 3 }));")
 ok("a mistake is wrong, with its line, and does not end with 0", any(l.startswith("wrong") and ":1" in l for l in out) and code != 0, (code, out))
 
+VEIL = CLEAN + '''const layer = stage.add(group({}, [rect({ id: "veil", width: 1600, height: 1000, fill: "#0d0718cc" }), rect({ id: "big", x: 90, y: 90, width: 1300, height: 700, radius: 20, fill: "#211339" }), text({ id: "large", x: 150, y: 152, text: "The large view", fontSize: 60 })])); layer.on("click", () => {});'''
+out, _, _ = look(VEIL)
+ok("a large view over the rest has no hints for what it covers", "hints: none" in out, out)
+r = subprocess.run([E2D, "look", script(CLEAN), "--out", "x.png"], capture_output=True, text=True, timeout=60)
+ok("--out behind the file is refused, and not passed by", r.returncode == 2 and "before the file" in r.stderr, r)
+
 APP = '''const n = stage.add(text({ id: "n", x: 100, y: 100, text: "none", fontSize: 40 }));
 const b = stage.add(rect({ id: "b", x: 100, y: 300, width: 200, height: 100, fill: "#a870ff" }));
 b.on("click", () => b.to({ x: 600 }, 200));
@@ -56,6 +62,8 @@ good("expect: what is there", "expect b", "expect no c", 'expect text "count 3"'
 good("a click moves it, and it stands at the end", "click b", "expect b moves 100", "wait 300", "expect b at 600,300 1", "expect b still 300")
 good("a value of a file is changed on the way", "set data.json list.0.count 7", "wait 1500", 'expect text "count 7"')
 ok("  and the rest of the file is as it was", json.loads((at / "data.json").read_text()) == {"list": [{"count": 7}], "other": 1}, (at / "data.json").read_text())
+good("a whole object is set, with its quotes", 'set data.json list.0 {"count": 8, "name": "a b"}', "wait 1500", 'expect text "count 8"')
+good("  and a file is written with its quotes", 'write data.json {"list": [{"count": 7}], "other": 1}', "wait 1500", 'expect text "count 7"')
 good("another pane is told to the application", "size 100x31", "wait 100", "expect n y 100", "size 60x41", "wait 100", "expect n y 60")
 not_so("expect says what is there instead: a text", "count 7", 'expect text "count 8"')
 not_so("  a field", "width is 200", "expect b width 300")

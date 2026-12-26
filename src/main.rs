@@ -241,6 +241,7 @@ fn main() {
         _ => {}
     }
     if test { return verify::run(&theirs, None) }
+    if let Some(f) = ["--out", "--in"].iter().find(|f| (look || test) && theirs.contains(&f.to_string())) { fail(format!("{f} stands before the file: e2d {f} WHERE look app.js")) }
     if look { return verify::run(&theirs, Some(out.as_deref().unwrap_or("e2d-look.png"))) }
     // An argument that is wrong is said before the terminal is taken.
     let mut play = Play::new(&theirs, (16, 16));

@@ -58,7 +58,9 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
     // The same words in the same trouble many times are said once, with how many.
     let mut many: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     let mut say = |what: &'static str, who: String| many.entry(what).or_default().push(who);
-    for t in &texts {
+    // A large view over the rest, with a veil between: what is under it is out of play until it closes, and no fault.
+    let under = |a: Rect, i: usize, before: usize| all.iter().any(|v| v.i > i && v.i < before && matches!(v.kind, "rect" | "shader" | "path") && v.alpha > 0.3 && covers(v.area, a) && v.area.width() * v.area.height() > a.width() * a.height() * 3.0 && filled(s, v));
+    for t in texts.iter().filter(|t| !under(t.area, t.i, usize::MAX)) {
         let tall = s.nodes[t.i].v.get("fontSize").and_then(|v| v.as_f64()).unwrap_or(24.0) as f32 * places[t.i].at.grow();
         let name = format!("{} \"{}\"", t.id, short(&t.text));
         if tall < SMALL { say("too small to read in this pane", format!("{name}: its letters have {tall:.0} pixels, those of the terminal 26")) }
@@ -86,7 +88,7 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
             let (x, y) = (a.area.right.min(b.area.right) - b.area.left, a.area.bottom.min(b.area.bottom) - a.area.top.max(b.area.top));
             let least = a.area.height().min(b.area.height());
             // The same words twice are a shadow or a glow, and a box of letters has air above and below.
-            if x > 4.0 && y > least * 0.35 && a.text != b.text && a.alpha.min(b.alpha) > 0.3 { say("stand on each other", format!("{} \"{}\" and {} \"{}\"", a.id, short(&a.text), b.id, short(&b.text))) }
+            if x > 4.0 && y > least * 0.35 && a.text != b.text && a.alpha.min(b.alpha) > 0.3 && !under(if a.i < b.i { a.area } else { b.area }, a.i.min(b.i), a.i.max(b.i)) { say("stand on each other", format!("{} \"{}\" and {} \"{}\"", a.id, short(&a.text), b.id, short(&b.text))) }
         }
     }
     for n in s.nodes.iter().filter(|n| n.v.get("interactive").or(n.v.get("draggable")).and_then(|v| v.as_bool()).unwrap_or(false)).take(80) {
@@ -97,13 +99,30 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
             let p = (a.left + a.width() * x, a.top + a.height() * y);
             s.hit(p.0, p.1, now, size).is_some_and(|h| h == i || s.round(h).any(|u| u == i))
         }));
-        if !mine.is_empty() && !hit { say("can never be hit, though it listens", format!("{} ({})", n.id, n.kind())) }
+        if !mine.is_empty() && !hit && !mine.iter().all(|a| under(*a, s.ends[i] - 1, usize::MAX) && veiled(&all, *a, s.ends[i] - 1, w * h)) { say("can never be hit, though it listens", format!("{} ({})", n.id, n.kind())) }
     }
     for (what, who) in many {
         for one in who.iter().take(4) { out.push(format!("{what}: {one}")) }
         if who.len() > 4 { out.push(format!("{what}: {} more", who.len() - 4)) }
     }
     out
+}
+
+fn covers(a: Rect, b: Rect) -> bool {
+    a.left <= b.left + 1.0 && a.top <= b.top + 1.0 && a.right >= b.right - 1.0 && a.bottom >= b.bottom - 1.0
+}
+
+/// Whether something as large as most of the picture lies over a place, which is a veil and not a mistake.
+fn veiled(all: &[Seen], a: Rect, i: usize, whole: f32) -> bool {
+    all.iter().any(|v| v.i > i && covers(v.area, a) && v.area.width() * v.area.height() > whole * 0.4)
+}
+
+fn filled(s: &Scene, v: &Seen) -> bool {
+    match s.nodes[v.i].v.get("fill") {
+        // A shader covers as it likes.
+        None => v.kind == "shader",
+        Some(f) => f.as_str().is_none_or(|f| crate::draw::colour(f).is_ok_and(|c| c[3] > 0.3)),
+    }
 }
 
 /// How a text stands out from what is round its letters: 1 is not at all, 21 is white on black.

@@ -18,7 +18,7 @@ ball.on("click", async () => {
 });
 ```
 
-- Each type is a function: `rect({...})`, `group({...}, [children])`. A node has `add`, `remove` (itself without an argument), `set({...})`, `to({...}, ms, ease)` (a promise), `toFront()`, and `on(event, f)`. A burst of particles removes itself when it is over.
+- Each type is a function: `rect({...})`, `group({...}, [children])`. A node has `add`, `remove` (itself without an argument), `set({...})`, `to({...}, ms, ease)` (a promise), `toFront()`, and `on(event, f)`. `onFrame` gives back a function that ends it: to move something for a while, end it when it is there, so that the picture rests. A burst of particles removes itself when it is over.
 - Events: `click pointerdown pointerup wheel drag drop` on a node. The global `on("click", f)` hears them wherever they are, also on empty ground, and `key` (`e.key` is a letter or `Enter Tab Space Escape Backspace`) and `pointermove` as well. A node behind others that hear nothing is hit through them. An event has `x y` on the stage, `target`, and `on` for a drop (the interactive node under it). It goes on to the parent unless `e.stop()`. A node with `draggable: true` follows the hand by itself.
 - `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `readText(file)`, `writeText(file, text)`, `load("other.js")` (looks beside your file). Files are named from the folder where e2d was started. There is no `import`, no network and no page.
 - With nothing in `onFrame` and no motion, nothing is drawn and it costs nothing.
@@ -44,7 +44,7 @@ The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself t
 | `arc` | a part of a circle: `r`, `start`, `end` in degrees, 0 to the right and on clockwise |
 | `line`, `polyline`, `polygon` | `x1 y1 x2 y2`, or `points: [[x, y], ..]` |
 | `path` | `d`, all of SVG's path language |
-| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `align` left center right, `lineHeight`; x, y is the top left. Without a `width`, center and right are round x |
+| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `align` left center right, `lineHeight`; x, y is the top left, and the letters stand on y + 0.98 `fontSize`, so for two sizes on one line move the smaller one down by 0.98 of the difference. Without a `width`, center and right are round x |
 | `image` | `src` a PNG file, `width`, `height` |
 | `particles` | round sparks of light. `rate` a second, or `burst`: so many at once, and then no more. `stretch: 10` makes them streaks, as rain. `life` in ms, `speed` in units a second, `direction` (-90 is up), `spread`, `gravity`, `size`, `sizeEnd`, `color`, `colorEnd`, `width` `height` of the area where they begin, with x, y as its top left corner. `life`, `speed` and the sizes can be `[least, most]` |
 | `shader` | `width` `height` (the whole stage if not said), `code`, `values`. See Shaders |
@@ -85,6 +85,6 @@ expect rest
 ```
 
 - The hand: `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K`. AT is an id or a place on the stage such as `400,300`. `wait MS` lets time pass.
-- Expectations end the test with 1 if they are not so, and say what is there instead: `ID`, `no ID`, `text WORDS`, `no text WORDS`, `ID FIELD VALUE`, `ID at X,Y [WITHIN]`, `ID moves MS`, `ID still MS`, `picture moves MS`, `picture still MS`, `rest`, `no hints`.
-- Data: `write FILE TEXT`, `set FILE a.0.b JSON`, `copy FROM TO`, `remove FILE`. `size 100x31` makes the pane another size, in cells.
-- Looking: `sheet FILE.png 0 100 200 400` (moments in one image, such as those of a motion), `zoom AT FILE.png` (one place at full size), `sizes FILE.png`, `shot FILE.png`, `changes 500` (what is another after so long), `find WORD`, `texts`, `tree`, `hints`, `time`.
+- Expectations end the test with 1 if they are not so, and say what is there instead: `ID`, `no ID`, `text WORDS`, `no text WORDS`, `ID FIELD VALUE`, `ID at X,Y [WITHIN]`, `ID moves MS` (more than a pixel in the next MS, from now), `ID still MS`, `picture moves MS`, `picture still MS`, `rest`, `no hints`.
+- Data: `write FILE TEXT`, `set FILE a.0.b JSON`, `copy FROM TO`, `remove FILE`. `size 100x31` makes the pane another size, in cells; one row of it is for the line at the bottom. **These change your real files.** Try with a copy of the data: `e2d --in COPY test app.js`, or give the file as an argument.
+- Looking: `look FILE.png` in a test looks from all sides at the state that you have brought it to, such as an open view. `sheet FILE.png 0 100 200 400` (moments in one image, such as those of a motion), `zoom AT FILE.png` (one place at full size), `sizes FILE.png`, `shot FILE.png`, `changes 500` (what is another after so long), `find WORD`, `texts`, `tree`, `hints`, `time`.
