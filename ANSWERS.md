@@ -214,3 +214,88 @@ In the guide: part 9
 Before all three I would build the better verification, so that they are checked with it.
 
 In the guide: part 10
+
+# Second round
+
+Your 15 notes of 26 December 2026, 08:53 UTC, in your order. The proposal that you asked for is the next thing that I write.
+
+> **You, on measuring the speed of JavaScript first:** ok measure, spike
+
+It is a spike of the proposal: more and more moving shapes, until 60 pictures a second no longer hold. It will say whether the script, the scene or the drawing gives in first.
+
+> **You:** ok initially we sait we wanted to support svg. is this better than svg? ie this is native and best for agents? trying to think which graphic sinterface would be native for agents, esp now that opus 5.6 is comign with such powerful capabilities for design, etc.
+
+**For a still picture, SVG is probably the most native thing for a model, and ours is not better.** Models have seen a great deal of it. For a scene that moves and answers clicks, SVG alone is not enough: in a web page, too, it is JavaScript that brings it to life.
+
+**What we took from SVG:** `rect`, `circle`, `polygon`, `fill`, `stroke`, and all of its outline language in `path`. **What differs:** a circle has `x` and `y` and not `cx` and `cy`, text hangs from its top and does not stand on its line, and glow, sparks, shaders and clicks are ours. An SVG file can be shown today, but only as one flat picture: its parts cannot be clicked or moved.
+
+**I recommend both: an agent designs in SVG, and the engine makes each part of it a living shape.** So `svg("<svg>...")` would give shapes that JavaScript can move and that hear clicks. The cost is that SVG is large, and we would have to say plainly which part of it we read. Whether agents then make better pictures is a spike, not a fact.
+
+> **You, on the key that is let go:** ok make sure that you capture these things. also in roadmap, as this sounds quite basic. no? any other bsaic things?
+
+Yes, it is basic, and there are more. These are missing, and they are in the roadmap now:
+
+- **Keys:** a key that is let go, and Ctrl, Alt and Cmd with a key or a click.
+- **Mouse:** right click, double click, and another pointer over something that can be clicked. Our page names none of them.
+- **Writing:** a text field with a cursor, selecting text, copy and paste.
+- **Long content:** a list that scrolls. Today each project builds its own.
+- **For games:** "do these two touch?", many copies of one picture drawn cheaply, a camera, and sound. Sound was left out by choice.
+- **To know:** whether anybody looks at the pane.
+
+> **You:** ok so we do inject an sdk / global variables no?
+
+Yes. My "no" in the guide was hair-splitting. The honest name is **a built-in SDK of about forty global words**. You do not install or import it, since the engine puts it there.
+
+> **You:** ok but this means that we'd support python and js natively? then why would we not support other languages like rust or etc? It sounds like it's bascially just addding the words for each of the language? or what are laterntives here that could help us support a broad range of variables langauges? I am trying to gauge the cost of us just saying that we only support js, s vs saying we support everything. and pros/cons, etc.
+
+No, only JavaScript is native. Every other language, Rust as well as Python, already works in the same second way: it runs as a program of its own and sends the scene to e2d. What it lacks is the comfortable words. You are right that this is mostly adding the words for each language, and Python has no special right to them.
+
+| | For | Against | Cost |
+|---|---|---|---|
+| **Only JavaScript** | One way, one page, one set of tests. An agent can write JavaScript in any project | A tool in Rust or Python must hand over its data by file or by a command | Nothing, and we could even remove code |
+| **JavaScript, and plain JSON for all others** (today) | Every language works | Clumsy outside JavaScript | Small, and paid |
+| **A library for each language** | The same words everywhere | Each new word is added, documented and tested in every language | A few hundred lines for each language, a guess, and upkeep for ever |
+| **Libraries made by a program from one list of our words** | The same words everywhere, and a new word is added once | The generator must be built, and the result can feel foreign in some languages | More at the start, little for each language after that |
+| **Other languages inside the engine, by WebAssembly** | Rust, C and Go could run at full speed inside | Python hardly fits. Each file must be compiled before it can be seen. Untried | The largest, and unknown |
+
+**I now recommend: JavaScript is the one native language, and JSON stays open for all others.** I take back "yes for Python" until a spike shows that agents do better with the words. If they do, I would make the libraries from one list, so that Rust and Go come nearly free.
+
+> **You, on "it runs inside e2d":** how? does it load a js engine? or how?
+
+Yes. macOS brings a JavaScript engine as a library, JavaScriptCore, the one that Safari uses. e2d is a Rust program that loads this library, hands it your file, and gives it our words. When your code says `circle(...)`, our code in the engine is called.
+
+> **You:** ok but python is not run by our engine? or you mean that our engine runs the js which runs the python?
+
+The second. In disk, the engine runs the JavaScript, and the JavaScript starts Python as a separate program, as you would in a shell. When it ends, the JavaScript gets what it printed. In monitor it is the other way round: Python is the program, sends scenes to the engine, and there is no JavaScript at all.
+
+> **You:** + this question also links to my question above.
+
+It does. Inside the engine there is only JavaScript. All other languages stand outside, and the open question is only how comfortable that is. The table above is the answer to both.
+
+> **You:** ok so this is jut enabled by the safari javsacript? so it can just run...?
+
+Not by Safari's part. Its JavaScript alone can only calculate: it has no files, no programs and no network. `run` and `onFile` are ours, written in Rust and given to the script. With `run` a scene can start any program that you can start, so yes, it can just run anything. If you ever want a fence, it is we who hold the gate, and it would be a small change.
+
+> **You:** ok run a few spikes, and also research what other engines do. I want us to think about both, tests but more improtantly sdk / debugging tools that allow the agents to do this programmatically. Let's not purely think this ias aa static framework, because agents can test much more richtly than humans, so we shoudl instead think of rich debugging tools for eagents. think abou tit.
+
+I agree, and it changes what I recommended. A test framework answers questions that were written down before. **An agent should be able to ask new questions of a running scene:** stop it, look into it, change a value, go back three seconds, try five versions from the same moment, and only then keep what it learned as a test. This is the main subject of the proposal, with spikes and a look at other engines.
+
+> **You:** relevant to my comment above, think about the tools that are tofr testing but for debugging, dynamically for agents to then iterate effectively, and where relevant also aparallelise.
+
+Yes. A scene that runs without a screen and on its own clock can run many times at once. So one agent could try twenty variants or sizes together, or several agents could each take a copy of the same moment. How many this Mac carries is part of the spike, since each scene takes 110 to 260 MB today.
+
+> **You, on whether it is the right approach:** linked to cmment above
+
+Then the answer moves too. Running without a screen, with a clock of its own, stays as the base. The fixed list of commands becomes one small use of a richer tool.
+
+> **You, on 100,000 separate shapes:** is this within expected range in toher engines? or are we just inefficeint and need better?
+
+**I do not know, and I said more than we measured.** We measured 20,000 small rectangles drawn one by one: about 100 ms a picture, which is 10 pictures a second. That looks slow to me. Game engines draw many copies of one shape in a single step, and as far as I remember they reach tens of thousands and more at 60 a second. We do not do that. We measured no other engine, so a fair comparison on this Mac is a spike.
+
+> **You, on the 48 calls:** ok
+
+Closed.
+
+> **You:** ok as part of everythin i just talked about i want a proposal for the neext iteration + research + dev + etc. if needed start with research and then adr for the next batch ro etc.
+
+It comes right after this page, as a new design record that begins with research. Nothing in it starts before you approve it.

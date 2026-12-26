@@ -372,7 +372,7 @@ make -C engine-2d home A="--data apps/home/agents/12.json"
 
 **Tests:** very wide scenes, long text, and 100,000 marks at once.
 
-**Taught:** 100,000 separate shapes are too many, but one `path` with all marks of a colour is cheap: 6.7 milliseconds a picture. The author has to know that, and the page says it now.
+**Taught:** drawing small shapes one by one is slow: 20,000 of them took about 100 milliseconds a picture. One `path` with all marks of a colour is cheap, and 100,000 marks then take 6.7. Whether other engines do better with separate shapes is not measured yet.
 
 **Found:** no number may be over 100,000, which one meets when zooming far in. What scrolls needs a cover above and below, since cutting off does not cut the glow.
 
@@ -503,7 +503,7 @@ All four that we built are things to look at. None is a game, and in none do you
 | 2 | The verification framework: tests in JavaScript, rules, random clicks | All later work is checked with it |
 | 3 | The game, with keys that are let go | Strains motion and speed |
 | 4 | The same words for Python | One interface for agents |
-| 5 | The writing program, with a text field and the clipboard | Strains text and input |
+| 5 | The basics that are missing: a key that is let go, Ctrl and Alt, right and double click, a text field, copy and paste, a list that scrolls, whether two shapes touch, whether anybody looks | Every tool and game needs some of them. The writing program then tests them |
 | 6 | Only the changed part of a picture, once ph can wait | Up to 44% cheaper |
 | 7 | A repository that builds from a fresh copy | Needed before anybody else uses it |
 | 8 | Interactive parts inside terminal output | Needs work in ph first |
