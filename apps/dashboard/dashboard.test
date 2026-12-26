@@ -1,0 +1,159 @@
+# Runs in a folder with copies of the made lists: check/dashboard.py starts it. Expected: the lists in data/, and the rules in README.md.
+# A file is heard within 500 ms and a glide takes 200, so a change waits for 800. Each js here has to say true.
+size 105x61
+
+# There is no list yet, then there is one.
+wait 2000
+expect text "There is no list at live.json"
+copy 27.json live.json
+wait 800
+expect no text "There is no list at live.json"
+expect text "Reads what the parser session has written"
+expect rest
+expect no hints
+
+# Four wait and come in, the one that broke comes in too, and nobody else. Who rests says only its name.
+expect bubble-basket
+expect bubble-lexer
+expect bubble-stations
+expect bubble-stock
+expect bubble-errors
+expect no bubble-search
+expect text "2 h 12 min"
+expect no text "Smaller pictures for the pages"
+expect no session-shell-1
+expect no session-phantom
+
+# Who has waited longer is larger, and what broke is smaller than all.
+js ["stations", "basket", "stock", "lexer", "errors"].every((id, i, all) => !i || bubbles.get(id).r < bubbles.get(all[i - 1]).r)
+
+# One more begins to wait and one has its answer: nobody at the rim moves.
+js globalThis.places = () => JSON.stringify(list.map(a => [a.id, a.x, a.y])), globalThis.before = places(), true
+set live.json 1.state "working"
+set live.json 1.waiting_since null
+set live.json 1.needs ""
+wait 800
+expect no bubble-basket
+expect rest
+js before === places()
+set live.json 6.state "blocked"
+set live.json 6.waiting_since 1798299970
+wait 800
+expect bubble-search
+expect rest
+js before === places()
+
+# One ends: its place stays free. A new one comes to the end of its project.
+copy 27.json live.json
+wait 800
+js globalThis.one = JSON.parse(raw), globalThis.before = new Map(list.map(a => [a.id, a.x + " " + a.y])), take(JSON.stringify(one.filter(p => p.pane !== "pictures"))), true
+wait 400
+expect no session-pictures
+js list.length === 24 && list.every(a => before.get(a.id) === a.x + " " + a.y)
+js take(JSON.stringify([...one, { ...one[1], pane: "newcomer", state: "working", needs: "", waiting_since: null }])), true
+wait 400
+expect session-newcomer
+js arcs.find(r => r.name === "shop").of.at(-1) === "newcomer"
+js take(JSON.stringify(one)), true
+wait 400
+
+# The hand: over a session all that it says, with its family, and gone again on empty ground.
+move light-grammar
+wait 300
+expect card
+expect clear
+expect text "A grammar that reads nested lists"
+expect text "fuzz the lexer"
+expect rest
+move 840,1900
+wait 300
+expect no card
+expect no clear
+click bubble-lexer
+wait 300
+expect text "there is no pane to go to"
+wait 4500
+expect no text "there is no pane to go to"
+move 840,1900
+
+# Tab goes round those that wait, the longest first, then what broke. Escape lets go.
+key Tab
+wait 300
+expect text "Joins the numbers of 80 stations"
+key Tab
+wait 300
+expect text "The basket keeps its things"
+key Shift+Tab
+key Shift+Tab
+wait 300
+expect text "Says in plain words what is wrong in a line"
+key ArrowUp
+wait 300
+expect text "Makes the lexer twice as fast"
+key ArrowLeft
+wait 300
+expect no text "Makes the lexer twice as fast"
+expect card
+key Escape
+wait 300
+expect no card
+expect rest
+
+# A torn list changes nothing, and is told only if it stays so.
+write live.json [{"pane":"a
+wait 800
+expect bubble-basket
+expect no text "cannot be read"
+wait 1500
+expect text "The list of sessions cannot be read"
+expect bubble-basket
+copy 27.json live.json
+wait 800
+expect no text "cannot be read"
+
+# More than five.
+copy many.json live.json
+wait 800
+expect text "and 6 more wait"
+js bubbles.size === 5
+expect no hints
+expect rest
+
+# None that waits, and none at all.
+copy calm.json live.json
+wait 800
+js bubbles.size === 0
+expect no hints
+copy 0.json live.json
+wait 800
+expect text "No sessions are open"
+expect rest
+copy odd.json live.json
+wait 800
+expect text "The phantom is not there"
+expect text "twin p7"
+expect text "+26"
+expect no hints
+expect rest
+
+# Every size, and back.
+copy 40.json live.json
+wait 800
+size 40x20
+wait 300
+expect no hints
+expect rest
+size 60x40
+wait 300
+expect text "Sign in to the test shop"
+expect no hints
+size 80x50
+wait 300
+expect no hints
+size 211x64
+wait 300
+expect no hints
+size 105x61
+wait 300
+expect no hints
+expect rest
