@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Checks apps/monitor/steps.py: what a makefile does under it must be what plain make does, which is run beside it. The states are our own rule."""
+import os, pathlib, shutil, subprocess, sys, tempfile, time
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "apps/monitor")); sys.dont_write_bytecode = True
+import steps
+os.environ.pop("MAKEFLAGS", None)   # whoever runs us may have set his own, and what runs side by side would differ
+bad = 0
+def ok(what, is_ok, more=""):
+    global bad; bad += not is_ok
+    print(("ok    " if is_ok else "FAIL  ") + what + ("" if is_ok else f"  {str(more)[:500]}"), flush=True)
+(ROOT / "tmp").mkdir(exist_ok=True)
+T = pathlib.Path(tempfile.mkdtemp(prefix="with blank ", dir=ROOT / "tmp"))
+CASES = {
+  "chain": (["all"], "all: a b\n\t@echo all $(X)\na: c\n\t@echo a; echo to err >&2\n\t@echo a again\nb:\n\techo 'b  with  \"quotes\" $$HOME' | tr a-z A-Z > b.txt; cat b.txt\nc:\n\t@echo c\nX = 7\n.PHONY: all a b c\n"),
+  "fails": (["all"], "all: a b\na:\n\t@echo a\n\t@exit 3\nb:\n\t@echo b\n"),
+  "keeps on": (["-k", "all"], "all: a b\na:\n\t@exit 3\nb:\n\t@echo b\n"),
+  "forgiven": (["all"], "all:\n\t-@rm no-such-file 2>/dev/null\n\t@echo on\n"),
+  "bash": (["all"], "SHELL := /bin/bash\nall:\n\t@shopt -q posix && echo posix || echo real bash\n"),
+  "asks the shell": (["all"], "V := $(shell echo from the shell)\nall:\n\t@echo $(V) $(shell echo late)\n"),
+  "calls itself": (["all"], "all: one\n\t@$(MAKE) -s two\none:\n\t@echo one\ntwo:\n\t@echo two level $$MAKELEVEL\n"),
+  "in a folder": (["all"], "all:\n\t@mkdir -p sub; printf 'x:\\n\\t@echo in x\\n' > sub/Makefile; $(MAKE) -s -C sub x\n"),
+  "files": (["out.txt"], "out.txt: in.txt\n\tcp in.txt out.txt\nin.txt:\n\techo in > in.txt\n"),
+  "patterns": (["all"], "all: a.o b.o\n\t@cat a.o b.o\n%.o: %.c\n\t@cp $< $@\na.c b.c:\n\t@echo $@ > $@\n"),
+  "variables": (["NAME=a b", "all"], "all:\n\t@echo '$(NAME)' $(words $(NAME)) $(MAKECMDGOALS)\n"),
+  "exports": (["all"], "export WHO = me\nall:\n\t@echo $$WHO\n"),
+  "loops and many lines": (["all"], "define body\necho 1\necho 2\nendef\nall:\n\t@for i in 1 2 3; do \\\n\t  echo $$i; \\\n\tdone\n\t@$(body)\n"),
+  "nothing to do": (["all"], "all:\n"),
+  "no such goal": (["nowhere"], "all:\n\t@echo x\n"),
+  "broken": (["all"], "all:\n    no tab\n"),
+}
+def under(args, cwd, limit=30):
+    m = steps.Make(args, cwd); end = time.time() + limit
+    while m.code is None and time.time() < end: m.look(); time.sleep(0.02)
+    time.sleep(0.05); m.look(); m.end(); return m
+try:
+    for name, (args, text) in CASES.items():
+        got = []
+        for how in ("make", "ours"):
+            d = T / f"{name} {how}"; d.mkdir(); (d / "Makefile").write_text(text)
+            left = lambda: sorted((str(f.relative_to(d)), f.read_text()) for f in d.rglob("*") if f.is_file())
+            clean = lambda out: sorted(out.replace(str(d), "D").splitlines())
+            if how == "make":
+                r = subprocess.run(["make", *args], cwd=d, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True); got.append((r.returncode, clean(r.stdout), left()))
+            else:
+                last = under(args, d); got.append((last.code, clean("".join(last.text.values())), left()))
+        ok(f"{name}: same code, same words, same files", got[0] == got[1], got)
+        if name == "chain":
+            ok("the graph and its end", {n: (s["needs"], s["state"]) for n, s in last.steps.items()} == {"all": (["a", "b"], "done"), "a": (["c"], "done"), "b": ([], "done"), "c": ([], "done")}, last.steps)
+            ok("each step has its own words", last.text["a"] == "a\nto err\na again\n", last.text)
+        if name == "fails": ok("the failed step is told, and what never ran", {n: s["state"] for n, s in last.steps.items()} == {"all": "skipped", "a": "error", "b": "skipped"}, last.steps)
+        if name == "forgiven": ok("a line that may fail does not", last.steps["all"]["state"] == "done", last.steps)
+        if name == "in a folder": ok("a make in a folder has its own steps", any("sub" in n and "x" in n for n in last.steps), list(last.steps))
+    d = T / "side by side"; d.mkdir(); (d / "Makefile").write_text("all: " + " ".join(f"t{i}" for i in range(12)) + "\n" + "".join(f"t{i}:\n\t@sleep 0.2; echo {i}; sleep 0.2\n" for i in range(12)))
+    m = steps.Make(["-j6"], d); most = 0; t = time.time()
+    while m.code is None and time.time() - t < 30: m.look(); most = max(most, sum(s["open"] > 0 for s in m.steps.values())); time.sleep(0.02)
+    ok("with -j6 six run at once and are seen to", most == 6 and m.code == 0, (most, m.code)); m.end()
+    d = T / "ended"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98765 & sleep 98765\n"); m = steps.Make([], d); time.sleep(1); m.look(); m.end(); time.sleep(0.3)
+    ok("ended by us it leaves nothing", not subprocess.run(["/usr/bin/pgrep", "-f", "^sleep 98765"], capture_output=True, text=True).stdout and not m.folder.exists())
+    ok("codes and lines written over are cleaned", steps.plain("\x1b[31mred\x1b[0m\n10%\r50%\r100%\nx\x07") == "red\n100%\nx")
+    s, _ = steps.rules([], ROOT); ok("the makefile of this repository is read and nothing is run", "help" in s, s)
+finally:
+    shutil.rmtree(T, ignore_errors=True)
+print(f"{bad} failed"); sys.exit(bad > 0)
