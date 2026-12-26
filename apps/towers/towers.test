@@ -304,6 +304,24 @@ size 100x31
 wait 300
 js if (mark < scroll || mark >= scroll + rows.seen) throw Error("the own line is out of sight")
 js kept.scores = []; 1
+# With the mouse alone a running game can be left for the levels, and there is a button to quit in both places.
+size 100x31
+js play(0); 1
+wait 300
+expect quit
+click menu
+wait 300
+expect text "best results"
+expect leave
+expect no hints
+size 60x41
+js play(0); 1
+wait 300
+expect no hints
+click menu
+wait 300
+expect text "best results"
+expect no hints
 # Who watches is not stopped: when the frames stay away, a timer takes their place.
 js play(0); call(); 1
 wait 300

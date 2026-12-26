@@ -67,9 +67,10 @@ function buildStart(w, h) {
     say(b, pad, ty + u(114), 18, !open ? "Win " + LEVELS[i - 1].name + " first" : !best ? "Not played yet" : best.won ? `Won, ${best.lives} of 20 lives left` : "Best: wave " + best.wave, { fill: best && best.won ? "#2ee6a0" : INK, width: iw, maxLines: 1 });
   });
   y += (row ? ch : 3 * ch + 2 * pad) + pad;
-  const bw = row ? Math.min(u(620), W - u(250) - pad) : W;
+  const bw = row ? Math.min(u(620), W - u(390) - 2 * pad) : W;
   if (o) wordButton(home, "go-on", x0, y, bw, "c", `go on: ${LEVELS[o.level].name}, wave ${o.wave + (opened && !g.over && begun() && (g.foes.length || g.queue.length) ? 0 : 1)}, ${o.lives} ${o.lives === 1 ? "life" : "lives"}`, goOn);
   wordButton(home, "results", row && o ? x0 + bw + pad : x0, !row && o ? y + u(64) : y, u(250), "b", "best results", HOMEKEYS.start.b);
+  wordButton(home, "leave", (row && o ? x0 + bw + pad : x0) + u(250) + pad, !row && o ? y + u(64) : y, u(140), "q", "quit", HOMEKEYS.start.q);
   say(home, x0, y + below, 20, cannot || (row ? "1-3 or arrows and enter  choose a level   " : "1-3 choose   ") + (o ? "c  go on   " : "") + "b  best results   q  quit", { fill: DIM, width: W, maxLines: 2 });
 }
 

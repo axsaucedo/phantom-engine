@@ -28,7 +28,7 @@ const cap = (parent, x, y, key) => {
 };
 const icon = (parent, kind, x, y, r, turn, color) => parent.add(polygon({ x, y, points: SHAPES[kind].map(([a, b]) => [a * r, b * r]), rotation: turn, fill: color }));
 
-// `at` says where the four parts of the panel are: the two small buttons, the shop, one tower, and what comes next.
+// `at` says where the parts of the panel are: two pairs of small buttons, the shop, one tower, and what comes next.
 function build(at, pw, from, low, keysWide, keysX) {
   for (const c of [...panel.children]) c.remove();
   buttons = {}; put = {}; coinsSeen = g.coins;
@@ -41,6 +41,10 @@ function build(at, pw, from, low, keysWide, keysX) {
   for (const [i, id, key, does] of [[0, "pause", "p", KEYS.p], [1, "speed", "f", KEYS.f]]) {
     const b = button(panel, id, at.two[0] + i * (third + pad), at.two[1], third, u(44), does);
     cap(b, u(8), u(8), key); word(b, id + "-word", u(46), u(9), 22);
+  }
+  for (const [i, id, key, says] of [[0, "menu", "m", "levels"], [1, "quit", "q", "quit"]]) {
+    const b = button(panel, id, at.menu[0] + i * (third + pad), at.menu[1], third, u(44), KEYS[key]);
+    cap(b, u(8), u(8), key); word(b, id + "-word", u(46), u(9), 22, { text: says });
   }
   // The four towers.
   const ch = u(74);
@@ -99,6 +103,7 @@ function refresh(dt) {
   to(put.news, { text: g.over ? "" : paused ? "paused, p goes on" : waits ? "next wave in " + Math.ceil(g.wait) : g.wave ? g.foes.length + g.queue.length + " to come" : L.says, fill: paused || waits ? "#ffb020" : DIM });
   to(put["pause-word"], { text: paused ? "go on" : "pause" }); to(put["speed-word"], { text: speed === 1 ? "speed x1" : "speed x2" });
   state(buttons.pause, !!g.over, paused, "#ffb020"); state(buttons.speed, !!g.over, speed === 2, "#00b0ff");
+  state(buttons.menu, !!g.over); state(buttons.quit, false);
   for (const id of KINDS) state(buttons["buy-" + id], g.coins < TOWERS[id].price, pick === id && !sel, TOWERS[id].color);
   to(put.tower, { text: t ? k0.name + (sel ? "" : ", enter to choose it") : kind ? "Place a " + k0.name : "No tower chosen", fill: kind ? k0.color : DIM });
   const now = t || k0;

@@ -19,7 +19,7 @@ function layout() {
   if (playing) { if (stop) { stop(); stop = null; } ctx.clearRect(0, 0, w, h); buildHome(w, h); return; }
   const u = n => n * k, pad = u(14), side = u(350), longest = tall(KEYLINE, w - side - 3 * pad), lower = tall(KEYLINE, w - 2 * pad);
   // Beside the map, or under it in one or two columns: whatever leaves the larger map.
-  const two = w >= 2 * side + 3 * pad, under = two ? u(440) : u(832);
+  const two = w >= 2 * side + 3 * pad, under = two ? u(440) : u(890);
   const tile = (wide, high) => Math.floor(Math.min(wide / COLS, high / ROWS));
   const headOf = wide => wide < u(860) ? u(98) : u(64);
   const s1 = tile(w - side - 3 * pad, h - headOf(w - side - 3 * pad) - longest), s2 = tile(w - 2 * pad, h - headOf(w - 2 * pad) - lower - under - 2 * pad);
@@ -27,12 +27,12 @@ function layout() {
   s = Math.max(8, s1, s2);
   const wide = COLS * s, head = headOf(wide), foot = beside ? longest : lower;
   // All of it stays together in the middle, whatever the shape of the pane.
-  const high = beside ? Math.min(h, Math.max(head + ROWS * s + foot, u(880))) : head + ROWS * s + 2 * pad + under + foot, top = Math.max(0, Math.round((h - high) / 2));
+  const high = beside ? Math.min(h, Math.max(head + ROWS * s + foot, u(930))) : head + ROWS * s + 2 * pad + under + foot, top = Math.max(0, Math.round((h - high) / 2));
   mx = Math.round((w - wide - (beside ? pad + side : 0)) / 2); my = Math.round(top + head);
   const low = top + high - foot, y0 = my + ROWS * s + pad, x0 = (w - (two ? 2 * side + pad : side)) / 2;
-  const at = beside ? { shop: [mx + wide + pad, my], one: [mx + wide + pad, my + u(334)], next: [mx + wide + pad, low - u(184)], two: [mx + wide + pad, top + u(10)] }
-    : two ? { two: [x0, y0], shop: [x0, y0 + u(58)], one: [x0 + side + pad, y0], next: [x0 + side + pad, y0 + u(256)] }
-    : { two: [x0, y0], shop: [x0, y0 + u(58)], one: [x0, y0 + u(392)], next: [x0, y0 + u(648)] };
+  const at = beside ? { shop: [mx + wide + pad, my], one: [mx + wide + pad, my + u(334)], next: [mx + wide + pad, low - u(184)], two: [mx + wide + pad, top + u(10)], menu: [mx + wide + pad, low - u(238)] }
+    : two ? { two: [x0, y0], shop: [x0, y0 + u(58)], one: [x0 + side + pad, y0], next: [x0 + side + pad, y0 + u(256)], menu: [x0, y0 + u(392)] }
+    : { two: [x0, y0], shop: [x0, y0 + u(58)], one: [x0, y0 + u(392)], menu: [x0, y0 + u(646)], next: [x0, y0 + u(706)] };
   drawLand(); build(at, side, top, low, beside ? wide : w - 2 * pad, beside ? mx : pad); wake();
 }
 const KEYLINE = "1-4 tower   arrows move   enter place or select   u i improve   t aim   x sell   n wave   p pause   f speed   m levels   q quit";
