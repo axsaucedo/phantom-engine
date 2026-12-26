@@ -68,6 +68,13 @@ quiet = rate(p, 1.0)
 woke = rate(p, 1.8)
 ok("a file that is another one wakes it", quiet == 0 and woke > 4, (quiet, woke))
 p.type("\x03"); p.gone(); p.kill()
+# What a script writes itself is no news, also when it looks at that file. What somebody else writes there is.
+mine = d / "mine.txt"
+p = Pane(script("const r = stage.add(rect({ animate: { x: { from: 0, to: 9, duration: 900, repeat: true } } })); let n = 0; writeText(args[0], 'x'); onFile(args[0], () => {}); setInterval(() => { if (n < 1000) writeText(args[0], 'n' + ++n); }, 400);"), str(mine), flags=("--rest", "1"))
+p.go(3.5)
+quiet = rate(p, 2.0)
+ok("a file that the script writes itself does not keep it awake", quiet == 0, quiet)
+p.type("\x03"); p.gone(); p.kill()
 p = Pane(script("const t = stage.add(text({ text: '' })); let n = 0; setInterval(() => { t.text = 'n' + ++n; }, 20);"), flags=("--rest", "1"))
 p.go(3.0)
 r = rate(p, 3.0)
