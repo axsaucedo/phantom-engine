@@ -396,3 +396,12 @@ wait 500
 js take(JSON.stringify(calmed(12))), true
 wait 400
 js seen() === 12 && !items.has("rest-lead-a") && extent <= H
+
+# The phantom that waits stands first above the map, also before one that has waited longer: it is the one he talks to.
+copy 27.json live.json
+wait 800
+js but("phantom", { state: "blocked", kind: "question", needs: "Shall I push to main?", waiting_since: 1798299990 })
+wait 400
+js who.kids[1].kids[0].value === "phantom" && who.kids[2].kids[0].value === "stations"
+js made(l => l)
+wait 400

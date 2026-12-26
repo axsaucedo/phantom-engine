@@ -6,13 +6,13 @@ The sessions of ph as a map, beside the talk with the phantom: who waits for you
 
 - **The phantom is at the left.** To its right stands what it started, and right of those what they started, each joined to its parent by a link.
 - **Who waits for you is amber,** with a large card and its question, two or three lines of it. The families that wait longest are at the top. A ring round the amber sign means that the session works on meanwhile. A session also waits when one of its own subagents asks, with that question.
-- **Above the map:** how many agents, how many in each state, and who waits with the age, the oldest first.
+- **Above the map:** how many agents, how many in each state, and who waits with the age: the phantom first if it waits, since it is the one you talk to, and then the oldest first. The oldest is always named, and what has no room is a number. A long name ends with dots.
 - **Red** broke. **Green** is done and not looked at yet. Who rests steps back. Small dots on a card are its own subagents.
-- **What the phantom did not start** stands below it, the roots of one project under the name of that project.
+- **What the phantom did not start** stands below it, the roots of one project under the name of that project. Two projects of the same folder name say the folder above as well: acme/web, globex/web.
 
 A session keeps its place. Only when somebody begins or ends to wait does the order change, in a glide of 200 ms.
 
-When the pane is full, first who rests becomes a slim line, then those of one parent fold into one line ("5 rest"), then all others become lines, then a question gets shorter. Room that is left after a step goes back to the first sessions from the top. 40 sessions fit so at 105x61 and 84x49. Beyond that the wheel and Page Up and Page Down move the map. A family deeper than the pane is wide goes on below its parent.
+When the pane is full, first who rests becomes a slim line, then as many of one parent as the pane has no room for fold into one line ("5 rest"), which names them under the pointer and opens by a click or Enter, then all others become lines, then a question gets shorter. Room that is left after a step goes back to the first sessions from the top. 40 sessions fit so at 105x61 and 84x49. Beyond that the wheel and Page Up and Page Down move the map. A family deeper than the pane is wide goes on below its parent.
 
 ## Start it
 
@@ -36,8 +36,8 @@ ph new --right PANE -- tmp/target/release/e2d apps/dashboard/dashboard.js
 | Page Down, Page Up | wheel | move the map, or read on in a long card |
 | Tab, Shift Tab | | the next that waits: the phantom, then the oldest first, then what broke and was not looked at |
 | arrows | | walk from card to card |
-| Enter | click | go to its pane: always the one whose card is open |
-| Escape | | let go |
+| Enter | click | go to its pane: always the one whose card is open. On a line of the rest: show them |
+| Escape | | let go, and fold again what was opened |
 | Q, Ctrl C | | end |
 
 ## What it reads, and what moves

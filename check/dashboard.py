@@ -32,6 +32,8 @@ said, asked = r.stdout.split("\n"), (APP / "dashboard.test").read_text().count("
 ok(f"dashboard.test, {sum(l.startswith('ok') for l in said)} expectations", r.returncode == 0 and "ok: rest" in said, [l for l in said if l.startswith("wrong")] or r.stdout[-400:] + r.stderr[-300:])
 ok(f"  and all {asked} that it asked by js are so", said.count("js: true") == asked, [l for l in said if l.startswith("js")])
 
+ok("the README says that the phantom comes first above the map", "the phantom first if it waits" in (APP / "README.md").read_text())
+
 # How many pictures: at rest none, for minutes. The ages tick once a minute, and that is one picture.
 f = d / "live.json"
 def put(a):
