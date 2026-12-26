@@ -1,6 +1,6 @@
 // The components of ui.js and map.js to look at: each in all its states, standing still, one of each that lives, and the code that makes it.
 load("ui.js");
-load("../../lib/map.js");
+load("map.js");
 const PAGES = {}, BLUE = "#00b0ff", PINK = "#ff5e87";
 let page = "At a glance", rounds = 0;
 

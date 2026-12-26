@@ -3,13 +3,13 @@
 Cards of glass, links with small lights, an orb, boards and signs. Each is one node. You place it by its `x` and `y`, and what you change later glides in 200 ms. Two sessions and their link:
 
 ```js
-load("ui.js"); load("../../lib/map.js");
+load("ui.js"); load("map.js");
 const shop = ui.session({ name: "shop", state: "working", says: "Counts the stock", x: 60, y: 200 });
 const basket = ui.session({ name: "basket", state: "blocked", age: 47, says: "May I drop the old table?", x: 600, y: 80 });
 stage.add(ui.link(shop, basket, { state: "blocked" }), shop, basket);
 ```
 
-`load` looks from the folder of your script, so write the path to this file from there. Unlike `ui.js` it is not built into `e2d` yet. To see all of it: `make gallery`.
+To see all of it: `make gallery`.
 
 **States** are the same everywhere: `working`, `blocked` (waits for you), `asking` (waits for you and works on), `error`, `done` and `idle`, which is also what an unknown one looks like. An **age** is a number of minutes, or a text of your own.
 
@@ -31,5 +31,3 @@ All take `id`, `x`, `y`, `width`, `height`, `style` and `show` as in `ui.md`, an
 ## What moves costs
 
 Each new picture costs the terminal more than us, so all stands still. When something has happened, call `pulse()` of a session, a link or an orb: its light runs, or it turns, for about a second and a half, and then it rests softly. `alive: true`, also later, lets it run for ever, which takes about a quarter of a processor core.
-
-**An orb does not let the picture rest yet.** It stands still, but the engine asks for 20 pictures a second for as long as any shader is in sight. Leave it out of what stays open all day.
