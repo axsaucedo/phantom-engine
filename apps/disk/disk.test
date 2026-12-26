@@ -1,0 +1,209 @@
+# From the root of the repository: cp apps/disk/made.json tmp/disk-made.json; e2d test apps/disk/disk.js tmp/disk-made.json < apps/disk/disk.test
+# The sizes in made.json are chosen by hand: 600 + 300 + 100 MiB, with one file of 50 MiB that has two names.
+wait 5000
+size 100x31
+wait 300
+expect text "1000 MiB"
+expect text "12 files"
+expect text "1 not readable"
+expect text "60.0% of work"
+expect text /home/ada/work/films/
+# three levels and more, and names that would break a line, turn the text or are no whole character
+expect text core.rs
+expect text "two\\nlines"
+expect text "\\xff.bin"
+expect no hints
+expect rest
+
+# the pointer says what is under it
+move 850,300
+wait 300
+expect text /home/ada/work/code/lib/deep/core.rs
+expect text "15.0% of work"
+expect text "code file"
+# the list as well
+move 1300,470
+wait 300
+expect text /home/ada/work/names/
+expect text "5 files, 30.0% text"
+
+# the arrows and h j k l go to the neighbour, and stay where there is none
+move 1300,390
+wait 300
+expect text "60.0% of work"
+key l
+wait 300
+expect text "30.0% of work"
+key j
+wait 300
+expect text "10.0% of work"
+key j
+key h
+wait 300
+expect text "60.0% of work"
+
+# a click on a file goes into its folder, the way above can be clicked
+click 850,300
+expect picture moves 200
+wait 300
+expect text "Largest in deep"
+expect text "100% of deep"
+expect rest
+key Backspace
+wait 300
+expect text "Largest in lib"
+click 60,36
+wait 300
+expect text "Largest in work"
+
+# the line is round what is picked, also when the hand moves and clicks at once
+move 850,300
+wait 300
+move 200,600
+click 200,600
+wait 400
+expect text "Largest in films"
+expect ring x 3
+expect ring y 3
+key Backspace
+wait 300
+
+# Enter in and Escape out, which picks the folder that was left. A hard link counts once
+move 1300,430
+key Enter
+wait 300
+expect text "Largest in code"
+expect text "300 MiB"
+expect text one.zip
+expect no text two.zip
+key Escape
+wait 300
+expect text "30.0% of work"
+key Escape
+wait 300
+expect text "Largest in work"
+
+# find: letters that are keys elsewhere, the next one, nothing, and there
+key /
+wait 300
+expect text "a name, or a part of it"
+key m
+key p
+key 4
+wait 300
+expect text "1 of 2"
+key Tab
+expect text "2 of 2"
+key q
+expect text "nothing of that name among the 18 largest"
+key Enter
+wait 300
+expect no text "nothing of that name"
+key /
+key A
+key .
+key m
+key Enter
+wait 300
+expect text "Largest in clips"
+expect text /home/ada/work/films/clips/a.mp4
+
+# the path, as a shell takes it
+key c
+wait 300
+expect text "any key closes"
+expect no hints
+key x
+wait 300
+expect no text "any key closes"
+
+# another size and another scan keep the place
+key l
+size 60x41
+wait 300
+expect text "Largest in clips"
+expect no hints
+key r
+wait 3000
+expect text "Largest in clips"
+size 40x71
+wait 300
+expect no hints
+size 211x61
+wait 300
+expect no hints
+size 149x50
+wait 300
+expect text "Largest in clips"
+expect no hints
+size 30x12
+wait 300
+expect no hints
+size 100x31
+
+# a scan that fails is said, and what was there stays
+write tmp/disk-made.json [1,2,
+key r
+wait 3000
+expect text "the scan failed"
+expect text "Largest in clips"
+expect rest
+# a folder with nothing in it
+write tmp/disk-made.json [{"name":"/a/nothing","dsize":0}]
+key r
+wait 3000
+expect text "Nothing in here takes space"
+expect no text "the scan failed"
+key Enter
+key c
+key j
+key /
+key n
+key Enter
+wait 300
+expect no hints
+expect rest
+
+# the path is open when a new scan finds nothing that could have one
+copy apps/disk/made.json tmp/disk-made.json
+key r
+wait 3000
+write tmp/disk-made.json [{"name":"/a/nothing","dsize":0,"read_error":true}]
+key r
+key c
+wait 3000
+expect no text "any key closes"
+expect text "What is in here could not be read"
+key /
+wait 300
+expect text "a name, or a part of it"
+key Escape
+
+# odd names: blank, joined, with marks of their own, not to be seen. What a folder takes itself is no file
+copy apps/disk/odd.json tmp/disk-made.json
+key r
+wait 3000
+expect text "\" \""
+expect text "👨‍👩‍👧.png"
+expect no text "200d"
+expect text "folders only"
+expect no text "0 smaller"
+key /
+key é
+key t
+expect text "1 of 1"
+key Escape
+key /
+key b
+key \
+wait 300
+key Enter
+wait 300
+key c
+wait 300
+# UTF-8 in bytes, since bash and zsh do not agree on more
+expect text "$'/odd/a\\xE2\\x80\\x8Eb\\xC2\\x85.js'"
+key x
+wait 300
+expect no hints
+expect rest

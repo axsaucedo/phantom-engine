@@ -21,10 +21,10 @@ KINDS = {k: name for name, all in {
 
 
 class Folder:
-    __slots__ = "name size own files kids small small_files errors count dev".split()
+    __slots__ = "name size own files kids small small_files errors count dev kinds".split()
 
     def __init__(self, name, size, errors, dev):
-        self.name, self.size, self.own, self.files, self.kids, self.small, self.small_files, self.errors, self.count, self.dev = name, size, size, 0, [], 0, 0, errors, 0, dev
+        self.name, self.size, self.own, self.files, self.kids, self.small, self.small_files, self.errors, self.count, self.dev, self.kinds = name, size, size, 0, [], 0, 0, errors, 0, dev, {}
 
     def add(self, size, files, node):
         """Keeps the largest, and the sum of the others."""
@@ -48,7 +48,10 @@ def read(lines):
         a, b = line.find("{"), line.rfind("}")
         if a < 0 or '"progname"' in line:
             continue
-        entry = json.loads(line[a:b + 1], strict=False)
+        try:
+            entry = json.loads(line[a:b + 1], strict=False)
+        except ValueError:
+            raise ValueError("this is no export of ncdu, which has one entry a line")
         size, errors = entry.get("dsize", 0), int(bool(entry.get("read_error")))
         dev = entry.get("dev", stack[-1].dev if stack else 0)
         if line.startswith("["):
@@ -61,13 +64,17 @@ def read(lines):
                 seen.add(key)
             name = entry["name"]
             stack[-1].errors += errors
-            stack[-1].add(size, 1, (name, KINDS.get(name.rpartition(".")[2].lower(), "other") if "." in name else "other"))
+            kind = KINDS.get(name.rpartition(".")[2].lower(), "other") if "." in name else "other"
+            stack[-1].kinds[kind] = stack[-1].kinds.get(kind, 0) + size
+            stack[-1].add(size, 1, (name, kind))
         for _ in range(line[b + 1:].count("]")):
             if not stack:
                 break
             done = stack.pop()
             if stack:
                 stack[-1].errors += done.errors
+                for kind, sum_ in done.kinds.items():
+                    stack[-1].kinds[kind] = stack[-1].kinds.get(kind, 0) + sum_
                 stack[-1].add(done.size, done.files, done)
             else:
                 root = done
@@ -77,15 +84,17 @@ def read(lines):
 
 
 def cut(root):
-    """The largest first until there are enough. A folder that is not opened keeps its sum."""
+    """The largest first until there are enough. A folder that is not opened keeps its sum. Neither is one below 200 others, since JSON cannot nest without end."""
     count, top = 1, {"n": root.name, "s": root.size, "f": root.files, "d": 1}
-    queue = [(-root.size, 0, root, top)]
+    queue = [(-root.size, 0, root, top, 0)]
     while queue:
-        _, _, folder, out = heapq.heappop(queue)
+        _, _, folder, out, depth = heapq.heappop(queue)
+        # The kind that the most bytes are of, and how many. It counts what is summed up too.
+        out["k"], out["b"] = max(folder.kinds.items(), key=lambda i: i[1], default=("other", 0))
         if folder.errors:
             out["e"] = folder.errors   # so many places in it could not be read
         # Below a hundred thousandth of the whole nobody sees a block.
-        least = root.size // 100000 if count < NODES else float("inf")
+        least = root.size // 100000 if count < NODES and depth < 200 else float("inf")
         kids, rest, rest_files = [], folder.small, folder.small_files
         for size, _, files, node in sorted(folder.kids, key=lambda k: -k[0]):
             if size <= least or count >= NODES:
@@ -95,7 +104,7 @@ def cut(root):
             count += 1
             if isinstance(node, Folder):
                 one = {"n": node.name, "s": size, "f": files, "d": 1}
-                heapq.heappush(queue, (-size, count, node, one))
+                heapq.heappush(queue, (-size, count, node, one, depth + 1))
             else:
                 one = {"n": node[0], "s": size, "f": files, "k": node[1]}
             kids.append(one)
@@ -110,9 +119,12 @@ def main():
     if sys.argv[1] == "-":
         root = read(sys.stdin)
     else:
-        if not os.path.isdir(sys.argv[1]):
-            sys.exit(f"{sys.argv[1]} is no folder")
-        p = subprocess.Popen([PROGRAM, "--json", sys.argv[1]], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="surrogateescape")
+        folder = sys.argv[1]
+        if not os.path.isdir(folder):
+            sys.exit(f"there is no folder {folder}")
+        # The scanner follows no link, but one that is named itself is meant.
+        folder = os.path.realpath(folder) if os.path.islink(folder) else folder
+        p = subprocess.Popen([PROGRAM, "--json", folder], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="surrogateescape")
         root = read(p.stdout)
         p.wait()
     tree, count = cut(root)
@@ -124,3 +136,5 @@ if __name__ == "__main__":
         main()
     except (ValueError, OSError) as e:
         sys.exit(f"scan.py: {e}")
+    except (LookupError, TypeError, AttributeError):
+        sys.exit("scan.py: this is no export of ncdu")

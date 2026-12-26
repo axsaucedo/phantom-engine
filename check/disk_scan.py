@@ -41,6 +41,18 @@ try:
     shut = T / "shut"; shut.mkdir(); (shut / "in").mkdir(); (shut / "in/f").write_text("x"); os.chmod(shut / "in", 0)
     s = scan(shut); os.chmod(shut / "in", 0o755)
     ok("a folder that may not be read is marked", s["tree"].get("e") == 1, s)
+    # The kind of a folder counts what is summed up in it, and that is all of it here.
+    kinds = T / "kinds"; (kinds / "in").mkdir(parents=True); (kinds / "big.zip").write_bytes(b"x" * 5_000_000)
+    for i in range(500): (kinds / "in" / f"f{i}.js").write_bytes(b"z" * 2500)
+    n = next(k for k in scan(kinds, NODES="3")["tree"]["c"] if k["n"] == "in")
+    ok("the kind of a folder counts what is too small to be shown", (n["k"], n["b"], n["s"]) == ("code", du(kinds / "in"), du(kinds / "in")) and not n["c"], n)
+    (T / "link").symlink_to(d)
+    ok("a link that is named itself is the folder it leads to", (lambda s: isinstance(s, dict) and s["total"])(scan(T / "link")) == du(d), scan(T / "link"))
+    nest = '[1,2,{"progname":"x"},\n' + "".join('[{"name":"d","dsize":0},\n' for _ in range(3000)) + '{"name":"f.js","dsize":7}' + "]" * 3001 + "\n"
+    r = subprocess.run(SCAN + ["-"], input=nest, capture_output=True, text=True)
+    ok("3000 folders in each other", r.returncode == 0 and json.loads(r.stdout)["total"] == 7, r.stderr[-200:])
+    r = subprocess.run(SCAN + ["-"], input='[{"name":"/a"},{"name":"b"}]', capture_output=True, text=True)
+    ok("what is written otherwise is said to be no export", "no export of ncdu" in r.stderr, r.stderr)
     ok("an export that breaks off is said", "whole" in subprocess.run(SCAN + ["-"], input='[1,2,{"progname":"x"},\n[{"name":"/a","dsize":0},\n{"name":"b","dsize":1},\n', capture_output=True, text=True).stderr)
     real = scan(ROOT)
     ok("this repository is that of du", abs(real["total"] - du(ROOT)) <= 4096 * 64, (real["total"], du(ROOT)))  # it may change meanwhile
