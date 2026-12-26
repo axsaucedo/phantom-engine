@@ -20,8 +20,7 @@ A bar is work, brighter where a call ran and brightest where many did. A light t
 | close it, let go | click beside it | `escape` |
 | what something is | point at it | `n` `p` go from mark to mark, `a` `A` from request to request |
 | find a project or words of a request | click the field | `/`, then `enter` keeps and `escape` clears |
-| back to now, all of it | | `space`, `f` or `0` |
-| end | | `q`, `ctrl-c` |
+| back to now, all of it | | `space`, `0` |
 
 The checks are `timeline.test`, on `sample.json`, which is made up, and `check/timeline.py`, which runs it and more:
 

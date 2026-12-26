@@ -11,5 +11,4 @@ r = subprocess.run([E2D, "test", APP / "disk.js", made], input=words, cwd=ROOT, 
 bad = [l for l in r.stdout.split("\n") if l.startswith(("wrong", "FAIL", "not"))]
 n = sum(l.startswith("expect ") for l in words.split("\n"))
 ok(f"disk.test, {n} expectations", r.returncode == 0 and not bad and r.stdout.count("ok: ") == n, bad or r.stdout[-400:] + r.stderr[-300:])
-ok("q ends it, and in a search it is a letter", r.stdout.count("quit: 0") == 1, r.stdout[-300:])
 end()

@@ -207,18 +207,3 @@ key x
 wait 300
 expect no hints
 expect rest
-# f shows all from any depth, q ends it, and in a search it is a letter
-key Home
-click 300,300
-wait 400
-expect no text "Largest in odd"
-key f
-wait 400
-expect text "Largest in odd"
-expect no hints
-key /
-key q
-key Escape
-expect text "Largest in odd"
-key q
-wait 100

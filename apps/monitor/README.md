@@ -44,7 +44,6 @@ The lines of recipes run in a small shell script of ours, so a makefile that pri
 | Enter | click on the output | all of the pane for the output, and back |
 | PageUp PageDown | wheel over the output | read back |
 | m | | what make itself said |
-| f | | all of the graph, however long. Escape makes it readable again |
 | r | | run it again, when it is over |
 | q, ctrl-c | | end, with all that make has started |
 | | drag, wheel | move the graph |

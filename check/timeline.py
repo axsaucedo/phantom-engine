@@ -22,7 +22,6 @@ NOW = 1792933200
 def data(name, sessions, now=NOW, days=7): f = T / name; f.write_text(json.dumps(dict(now=now, since=now - days * 86400, names=["Bash", "Read"], waits=[], sessions=sessions))); return f
 try:
     holds("timeline.test on the sample", (APP / "timeline.test").read_text(), "--data", APP / "sample.json")
-    ok("q ends it, and in a search it is a letter", test("key /\nkey q\nwait 100\nexpect text \"No session has these words in it\"\nkey Enter\nkey q\nwait 100\n", "--data", APP / "sample.json")[1].count("quit: 0") == 1)
     holds("no sessions", 'expect text "No session of Claude Code in the last 7 days"\nkey j\nkey n\nkey a\nkey Enter\nwheel 700,700 1\nexpect rest\n' + SIZES, "--data", data("none.json", []))
     (T / "torn.json").write_text('{"now": 17')
     holds("half a file", 'expect text "is no list of sessions"\nkey 0\nkey j\n' + SIZES, "--data", T / "torn.json")
