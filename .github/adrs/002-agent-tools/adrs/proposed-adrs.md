@@ -1,6 +1,6 @@
 # Decision record: the next iteration of e2d
 
-**Status: proposed. It waits for you, and nothing of it is built.** You can decide from this page alone.
+**Status: answered by you on 2026-12-26.** What you decided stands in [Replies](#replies) at the end, and as it holds from now on in [ADR-001](ADR-001-faster-scenes-and-js.md). What is built and in which order stands in the [plan](../plan/proposed-plan.md).
 
 - **Finished:** both rounds of the research you approved. The nine faults that agents found on the way are mended.
 - **This record decides:** 1. whether we make moving pictures faster. 2. which tools agents get for finding faults. 3. what is added for those who write a project.
@@ -257,3 +257,43 @@ Two agents made the same three things. One used our shapes, the other wrote SVG 
 4. **The pictures:** left or right, for each of the three pairs?
 
 **The order after your yes:** `js`, then speed, then the hand and the motion, then round 3. Line counts come from the trial where one exists, and are marked as a guess where not.
+
+---
+
+# Replies
+
+## "ok and did you run them vs the real projects? ie the ones we said we'd build after? or still todo"
+
+**Half done, half still to do.**
+
+- **Done:** the tools ran on our own real projects home, timeline and disk, as they are today and in old versions with their real faults.
+- **Not done:** monitor, since it is a Python program and the tools reach only JavaScript.
+- **Still to do, and the more important half:** the projects we said would come after, such as a game. None of them is built. So nobody has yet *made* something larger with these tools. All agents only looked for faults in something finished.
+
+That is what the plan now ends with.
+
+## "The rust sounds interesting as its native, so whether theres more to it"
+
+**There is more to it than the library, but less than the word "native" promises.**
+
+- **The library** only makes the text of a program shorter. A Rust program that prints its scene is even the slowest way we have: 21 ms a picture for 5,000 dots.
+- **Rust inside the engine** is something else. The code runs in the same program as the script, prints nothing, and works directly in shared memory. The file in the trial had 688 bytes.
+- **What it would give:** speed for heavy calculation, such as thousands of things that push each other, a simulation, a search through large data, or a small 3D renderer. It would also let you use Rust code that exists already.
+- **What it would not give:** faster drawing. The shapes still belong to the script. For the simple dots of the trial Rust took 0.13 ms, and plain JavaScript took the same.
+- **What it costs:** a build step before each start, and mistakes in Rust that are harder to read than those in a script.
+
+So it is a candidate for the day when a real project calculates more than JavaScript can carry. It works today without any change in the engine, so nothing is lost by waiting.
+
+## What you decided
+
+| | Your word | So |
+|---|---|---|
+| Numbers in place of text | "ok" | **Yes.** It is being built |
+| Dots in one step | "If really too mch then eya skip. I dont want brittle stuf at this stage" | **Skipped** |
+| `js` | "ok lets first se if its useful for an actual real project(s)" | **Yes,** and a real project is its test |
+| `hunt`, `back`, `why`, `fork` | "may be useless" | **Not built** |
+| A third round with 60 runs | "we may be overthinking it, let's just see if useful in more complex projects" | **No** |
+| Library for Python | "stll not super convinced of thsi one, but maybe" | **Not now** |
+| Rust inside the engine | "sounds interesting" | **Later, if a project needs it** |
+| SVG | "ok" to my no | **No** |
+| More of the hand and the keys, two kinds of motion | no note | **Open.** I do not take silence as a yes |
