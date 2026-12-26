@@ -121,7 +121,7 @@ def main():
     else:
         folder = sys.argv[1]
         if not os.path.isdir(folder):
-            sys.exit(f"{folder} is no folder")
+            sys.exit(f"there is no folder {folder}")
         # The scanner follows no link, but one that is named itself is meant.
         folder = os.path.realpath(folder) if os.path.islink(folder) else folder
         p = subprocess.Popen([PROGRAM, "--json", folder], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="surrogateescape")
