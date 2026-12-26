@@ -1,5 +1,6 @@
-// The components of ui.js to look at: each in all its states, standing still, one of each that lives, and the code that makes it.
+// The components of ui.js and map.js to look at: each in all its states, standing still, one of each that lives, and the code that makes it.
 load("ui.js");
+load("../../lib/map.js");
 const PAGES = {}, BLUE = "#00b0ff", PINK = "#ff5e87";
 let page = "At a glance", rounds = 0;
 
@@ -87,30 +88,115 @@ PAGES["The look"] = w => {
     pair(w, () => [ui.label("Go on to another page and it looks the same there."), ui.button("As it was", { id: "as-it-was", does: () => { Object.assign(ui.theme, { main: "#a870ff", radius: 10, size: 24 }); build(true); } })], 'ui.theme.main = "' + ui.theme.main + '";\nui.theme.radius = ' + ui.theme.radius + ";\nui.theme.size = " + ui.theme.size + ";"),
   ]);
 };
+// The parts of a map. What is made up here is the work of nobody.
+const STATES = { working: "it works", blocked: "waits for you", asking: "waits, and works on", error: "failed", done: "done", idle: "rests" }, KINDS = Object.keys(STATES);
+const following = state => KINDS[(KINDS.indexOf(state) + 1) % KINDS.length], ages = state => state === "blocked" || state === "asking" ? 47 : undefined;
+// A place to put parts by hand, whose light may shine over its edge.
+const free = (width, height, parts, id) => { const n = ui.space({ width, height, ...(id && { id }) }); n.clip = false; n.add(...parts); return n; };
+const SAID = { working: "Fits the wind by hour, round 7 of 20", blocked: "May I drop the old table carts_v1?", asking: "Which of the two shall I keep?", error: "The build ended with 3 errors", done: "All 38 checks pass", idle: "Old letters, found by a word" };
+const both = (width, state, part = 0.34) => {
+  const size = Math.floor(width * part), a = ui.session({ y: 58, width: size, name: "a", state: "working", size: "line" }), b = ui.session({ x: width - size, y: 4, width: size, name: "b", state, size: "line" });
+  return free(width, 58 + a.h, [ui.link(a, b, { state }), a, b]);
+};
+
+PAGES.Session = w => {
+  const cw = Math.floor((w - 4.5 * s()) / 4), one = (words, o) => [ui.session({ name: "wind", state: "working", says: SAID[o.state ?? "working"], age: ages(o.state), width: cw, show: "rest", ...o }), words];
+  return sheet("One who works for you. The colour says how it stands, and only what waits for you is amber.", [
+    grid(w, 4, [...KINDS.map(state => one(STATES[state], { state })), one("pointer over it", { show: "hover" }), one("with the focus", { show: "focus" }),
+      one("chosen", { chosen: true }), one("with its helpers", { children: ["done", "working", "working", "idle"] }), one("a line", { size: "line" }), one("large, with all it says", { size: "large", state: "blocked", says: "May I drop the old table carts_v1?" })], { room: 1.2 }),
+    pair(w, () => {
+      const it = ui.session({ id: "one-session", name: "basket", state: "working", says: SAID.working, does: n => { const state = following(n.state); n.set({ state, says: SAID[state], age: ages(state) }); } });
+      return [ui.row([it, quiet("Click it")], { align: 0.5 }), ui.row([ui.button("Let its light run", { id: "pulse", does: () => it.pulse() }), ui.button("Larger", { id: "larger", does: b => { it.size = it.size === "large" ? "card" : "large"; b.value = it.size === "large" ? "Smaller" : "Larger"; } })])];
+    }, 'const a = ui.session({\n  name: "basket", state: "working",\n  says: "Reads", does: open });\na.state = "done";\na.pulse();'),
+  ]);
+};
+PAGES.Link = w => sheet("Who started whom. It has the colour of what it leads to.", [
+  grid(w, 3, KINDS.map(state => [both(Math.floor((w - 3 * s()) / 3), state), STATES[state]]), { room: 2 }),
+  pair(w, inner => {
+    const a = ui.session({ y: 90, width: 200, name: "shop", state: "working", size: "line" }), b = ui.session({ id: "held", x: inner - 200, y: 30, width: 200, name: "basket", state: "working", size: "line" }), l = ui.link(a, b, { state: "working" });
+    b.draggable = true;
+    const next = () => { b.state = l.state = following(l.state); l.pulse(); };
+    return [free(inner, 160, [l, a, b], "table"), ui.row([ui.button("Another state", { id: "next", does: next }), ui.button("Let its lights run", { id: "pulse", does: () => l.pulse() }), quiet("Drag basket")], { align: 0.5 })];
+  }, 'const l = ui.link(shop, basket, {\n  state: "working" });\ngroup.add(l, shop, basket);\nbasket.to({ x: 600 });\nl.pulse();')]);
+PAGES.Orb = w => {
+  const cw = Math.floor((w - 1.5 * 5 * s()) / 6);
+  return sheet("The one that all others belong to. It stands still, and turns for a moment when something happens.", [
+    grid(w, 6, KINDS.map(state => [ui.orb({ size: Math.floor(cw / 0.8), state }), STATES[state]])),
+    pair(w, inner => {
+      const o = ui.orb({ id: "the-orb", size: 360, width: inner, state: "working", says: "Reads what the parser has written", waits: 3 });
+      return [o, ui.row([ui.button("Another mood", { id: "next", does: () => { o.state = following(o.state); o.pulse(); } }), ui.button("Let it turn", { id: "pulse", does: () => o.pulse() })])];
+    }, 'const o = ui.orb({\n  state: "working",\n  says: "Reads what is new",\n  waits: 3,\n});\no.state = "done";\no.pulse();')]);
+};
+const SHOP = [{ name: "basket", state: "blocked", age: 47 }, { name: "checkout", state: "working", says: "Writes the last page", parent: "basket" }, { name: "stock", state: "idle" }];
+PAGES.Board = w => sheet("A project, with its sessions as lines. A step to the right is one that the line above it started.", [
+  grid(w, 3, [[{ title: "shop", items: SHOP }, "at rest"], [{ title: "parser", items: [{ name: "grammar", state: "asking", age: 6 }, { name: "errors", state: "error", says: "3 errors are left", parent: "grammar" }, { name: "notes", state: "done", says: "22 examples", parent: "errors" }] }, "one below the other"], [{ title: "atlas", items: [{ name: "a-name-that-is-longer-than-the-board", state: "working" }, { name: "tiles", state: "working", says: "Cuts the map in 4096 tiles, 60 of 100 are done" }], height: 252 }, "a long text"]]
+    .map(([o, words]) => [ui.board({ width: Math.floor((w - 3 * s()) / 3), ...o }), words])),
+  pair(w, inner => {
+    const said = quiet("A click or the arrows choose a line"), it = ui.board({ id: "shop", width: inner, title: "shop", items: SHOP, onChoose: p => { said.value = p.name + " is chosen"; } });
+    return [it, ui.row([ui.button("Another state", { id: "next", does: () => { it.items = it.items.map((p, i) => i === 1 ? { ...p, state: following(p.state), says: SAID[following(p.state)], age: ages(following(p.state)) } : p); } }), said], { align: 0.5 })];
+  }, 'ui.board({ title: "shop", items: [\n  { name: "basket", state: "blocked",\n    age: 47 },\n  { name: "checkout",\n    state: "working",\n    parent: "basket" },\n], onChoose: p => open(p) });')]);
+PAGES["Mark and age"] = w => sheet("The sign of a state, and how long somebody has waited for you.", [
+  grid(w, 6, KINDS.map(state => [ui.mark(state, { size: s() * 2 }), STATES[state]])),
+  grid(w, 6, [[0, "less than a minute"], [6, "minutes"], [132, "hours"], [2900, "days"], ["since noon", "in your words"]].map(([age, words]) => [ui.waits(age), words])),
+  pair(w, () => {
+    const it = ui.mark("working", { id: "the-mark", size: s() * 3 }), age = ui.waits(58);
+    return [ui.row([it, ui.button("Another state", { id: "next", does: () => { it.state = following(it.state); } })], { align: 0.5 }), ui.row([age, ui.button("A minute later", { id: "later", does: () => { age.age++; } })], { align: 0.5 })];
+  }, 'const m = ui.mark("working");\nm.state = "done";\n\nconst w = ui.waits(58);\nw.age = 59;')]);
+PAGES.Counts = w => sheet("How many stand how, in one row. What nobody is in is left out.", [
+  grid(w, 2, [[{ blocked: 4, asking: 1, error: 1, done: 4, working: 12, idle: 4 }, "all there are"], [{ working: 3, idle: 1 }, "nobody waits"], [{ blocked: 1 }, "only one"], [{ blocked: 128, working: 1024 }, "very many"]].map(([n, words]) => [ui.counts(n, { style: { size: Math.round(s() * 1.15) } }), words]), { room: 2 }),
+  pair(w, () => {
+    const it = ui.counts({ blocked: 1, done: 2, working: 5 }, { id: "the-counts", style: big() }), more = (k, d) => { it.value = { ...it.value, [k]: (it.value[k] ?? 0) + d }; };
+    return [it, ui.row([ui.button("One more waits", { id: "next", does: () => more("blocked", 1) }), ui.button("One is done", { id: "ends", does: () => { if (it.value.working) { more("working", -1); more("done", 1); } } })])];
+  }, 'const c = ui.counts({\n  blocked: 1, working: 5 });\nc.value = { blocked: 2, working: 4 };')]);
+
+// Who, where from the left and from above, how, and who started it.
+const TEAM = [["phantom", 0, 1.5, "working", null, "Reads what the parser has written and prepares the next brief"], ["shop", 1, 0.5, "working", "phantom", "Counts what is left in stock"], ["parser", 1, 2.5, "done", "phantom", "All 312 cases pass"],
+  ["basket", 2, 0, "blocked", "shop", "May I drop the old table?"], ["checkout", 2, 1, "working", "shop", "Writes the last page"], ["lexer", 2, 2, "error", "parser", "The build ended with 3 errors"], ["printer", 2, 3, "asking", "parser", "Which of the two shall I keep?"], ["archive", 1, 3.5, "idle", "phantom", "Old letters, found by a word"]];
+PAGES["A map"] = w => {
+  const wide = [Math.floor(w * 0.24), Math.floor(w * 0.29), Math.floor(w * 0.29)], x = [0, Math.floor(w * 0.355), w - wide[2]], all = {}, links = [], from = 44, pitch = 116, H = from + 3.5 * pitch + 100;
+  const count = () => { const n = {}; for (const a of Object.values(all)) if (a.name !== "phantom") n[a.state] = (n[a.state] ?? 0) + 1; return n; };
+  for (const [name, col, row, state, up, words] of TEAM) {
+    const lead = !up, a = all[name] = ui.session({ id: "map-" + name, name, state, says: words, age: ages(state), size: lead ? "large" : "card", width: wide[col], onChoose: a => { a.pulse(); for (const l of links) if (l.ends.includes(a)) l.pulse(); }, does: a => news(a) });
+    a.x = x[col]; a.y = from + row * pitch + 44 - a.h / 2;
+    if (up) { const l = ui.link(all[up], a, { state }); Object.defineProperty(l, "ends", { value: [all[up], a] }); links.push(l); }
+  }
+  const counts = ui.counts(count(), { id: "map-counts" }); let turn = 3;
+  // Something has happened to one of them: its card and its link tell it, and then all rests.
+  function news(a) { const state = following(a.state), l = links.find(l => l.ends[1] === a); a.set({ state, says: SAID[state], age: ages(state) }); a.pulse(); if (l) { l.state = state; l.pulse(); } counts.value = count(); }
+  const go = ui.button("Something happens", { id: "news", main: true, does: () => { news(all[TEAM[1 + turn++ % 7][0]]); } });
+  return sheet("The parts together. A click chooses a session, and a second one changes it.", [
+    ui.column([ui.row([counts, ui.space({ height: 1 }), go], { align: 0.5 }), free(w, H, [...links, ...Object.values(all)])], { gap: 0 }),
+    ui.label('const shop = ui.session({ name: "shop", state: "working", x: 20, y: 90 });\nconst basket = ui.session({ name: "basket", state: "blocked", age: 47, x: 500, y: 40 });\nstage.add(ui.link(shop, basket, { state: "blocked" }), shop, basket);', { mono: true, style: small() }),
+  ]);
+};
 PAGES["At a glance"] = w => {
-  const gap = s(), cw = Math.floor((w - 2 * gap) / 3), card = (name, parts) => {
+  const gap = s(), cw = Math.floor((w - 3 * gap) / 4), inner = cw - 2.5 * ui.theme.gap, card = (name, parts) => {
     const n = ui.panel(parts, { title: name, width: cw });
-    n.on("click", () => { side.at = names.indexOf(name); turn(name); }); return n;
+    n.on("click", () => turn(name)); return n;
   };
   const line = cards => ui.row(cards, { gap });
   return sheet("Everything there is. A click on a card opens its page.", [ui.column([
-    line([card("Button", [ui.row([ui.button("Save", { show: "rest", main: true }), ui.button("Cancel", { show: "rest" }), ui.button("Help", { show: "rest", key: "h" })]), ui.row([ui.button("Left", { show: "rest", chosen: true, grow: 1 }), ui.button("Right", { show: "rest", grow: 1 })])]),
-      card("Text field", [ui.field({ show: "focus", value: "Hanna Weiss" }), ui.field({ show: "rest", hint: "Find a name" })]), card("Label", [ui.label("A plain label"), ui.label("A quiet one, for what matters less", { dim: true }), ui.label("A loud one", { bold: true })])]),
-    line([card("List", [ui.list({ show: "rest", items: FRUIT, at: 1 })]), card("Table", [ui.list({ show: "rest", columns: COLS, items: CITIES, at: 0 })]), card("Menu", [ui.menu(FILE.slice(0, 2).concat(FILE.slice(3)), { show: "hover" })])]),
-    line([card("Dialog", [ui.dialog(ask({ show: "rest", width: cw - 2.5 * ui.theme.gap }))]), card("Panel and layout", [ui.row([block("Side", { width: 90 }), ui.column([block("Top", { grow: 1 }), block("What is left", { grow: 1 })], { grow: 1, gap: 10 })], { gap: 10 })]),
-      card("The look", [ui.row(Object.entries(LOOKS.main).slice(0, 3).map(([name, main]) => ui.button(name, { show: "rest", main: true, grow: 1, style: { main } }))), ui.row([0, 10, 23].map(radius => ui.button("Aa", { show: "rest", grow: 1, style: { radius } })))])]),
+    line([card("Button", [ui.row([ui.button("Save", { show: "rest", main: true }), ui.button("Help", { show: "rest", key: "h" })]), ui.row([ui.button("Left", { show: "rest", chosen: true, grow: 1 }), ui.button("Right", { show: "rest", grow: 1 })])]),
+      card("Text field", [ui.field({ show: "focus", value: "Hanna Weiss" }), ui.field({ show: "rest", hint: "Find a name" })]), card("Label", [ui.label("A plain label"), ui.label("A quiet one", { dim: true }), ui.label("A loud one", { bold: true })]),
+      card("Session", [ui.session({ show: "rest", width: inner, name: "basket", state: "blocked", age: 47, says: SAID.blocked })])]),
+    line([card("List", [ui.list({ show: "rest", items: FRUIT, at: 1, height: rows(4) })]), card("Table", [ui.list({ show: "rest", columns: COLS, items: CITIES, at: 0, height: rows(4) })]), card("Menu", [ui.menu(FILE.slice(0, 2).concat(FILE.slice(3)), { show: "hover" })]),
+      card("Link", [both(inner, "asking", 0.44)])]),
+    line([card("Dialog", [ui.dialog(ask({ show: "rest", width: inner }))]), card("Panel and layout", [ui.row([block("Side", { width: 80 }), ui.column([block("Top", { grow: 1 }), block("The rest", { grow: 1 })], { grow: 1, gap: 10 })], { gap: 10 })]),
+      card("The look", [ui.row(Object.entries(LOOKS.main).slice(1, 3).map(([name, main]) => ui.button(name, { show: "rest", main: true, grow: 1, style: { main } }))), ui.row([0, 10, 23].map(radius => ui.button("Aa", { show: "rest", grow: 1, style: { radius } })))]),
+      card("Counts", [ui.counts({ blocked: 4, done: 2, working: 5 }), ui.counts({ error: 1, idle: 3 }), ui.waits(132)])]),
   ], { gap })]);
 };
 const grid3 = (w, parts) => { const gap = s() * 1.5; return ui.row(parts.map(p => ui.column([p], { width: Math.floor((w - 2 * gap) / 3) })), { gap, align: 0 }); };
 // What lives at the left, and the code of it at the right.
 function pair(w, live, lines) {
   const gap = s() * 1.5, width = Math.floor((w - gap) / 2);
-  return ui.row([ui.column([ui.panel(live(), { title: "Try it", grow: 1, gap: s(), pad: s() * 1.2 })], { width }), code(lines, width)], { gap, align: 0 });
+  return ui.row([ui.column([ui.panel(live(Math.floor(width - 2.4 * s())), { title: "Try it", grow: 1, gap: s(), pad: s() * 1.2 })], { width }), code(lines, width)], { gap, align: 0 });
 }
 
-const names = ["At a glance", "Button", "Text field", "List", "Table", "Menu", "Dialog", "Panel and layout", "Label", "The look"];
-const side = ui.list({ id: "pages", items: names, at: 0, onSelect: turn }), all = ui.row([], { pad: 32, gap: 40, align: 0 });
-function turn(name) { ui.focus(null); if (name !== page) { page = name; build(); } }
+const GROUPS = { "For applications": ["At a glance", "Button", "Text field", "List", "Table", "Menu", "Dialog", "Panel and layout", "Label", "The look"], "For maps": ["Session", "Link", "Orb", "Board", "Mark and age", "Counts", "A map"] }, names = Object.values(GROUPS).flat();
+const sides = Object.values(GROUPS).map((items, i) => ui.list({ id: ["pages", "map-pages"][i], items, at: i ? -1 : 0, onSelect: turn, style: { size: 22 } })), all = ui.row([], { pad: 32, gap: 40, align: 0 });
+function turn(name) { ui.focus(null); for (const l of sides) l.at = l.items.indexOf(name); if (name !== page) { page = name; build(); } }
+const step = d => turn(names[Math.max(0, Math.min(names.length - 1, names.indexOf(page) + d))]);
 // A thin line of the neon between the two, from edge to edge of the page.
 function edge() {
   const line = rect({ y: 6, width: 2, fill: { type: "linear", x2: 0, y2: 1, stops: [BLUE, PINK, "#a870ff", BLUE] }, alpha: 0.5 }), room = ui.space({ width: 2, onSize: (w, h) => { line.height = h - 12; } });
@@ -122,10 +208,10 @@ function build(still) {
   ui.theme.zoom = Math.max(1, Math.min(2, screen.width / 1600, screen.height / 990));
   const left = Math.round(s() * 10.5), room = Math.floor(screen.width / ui.theme.zoom) - 64 - 82 - left, w = room;
   const view = ui.column(PAGES[page](w), { width: w, gap: Math.round(s() * 1.4) });
-  all.show(ui.column([ui.label("Components", { bold: true }), ui.column([side], { height: rows(names.length) }), quiet("Arrows or a click go on.\nq ends.")], { width: left }), edge(), view);
+  all.show(ui.column([ui.label("Components", { bold: true }), ...sides.map((l, i) => ui.column([quiet(Object.keys(GROUPS)[i]), ui.column([l], { height: 37 * l.items.length + 12 })], { gap: 6 })), quiet("Arrows or a click go on.\nq ends.")], { width: left }), edge(), view);
   if (!still) { view.alpha = 0; view.to({ alpha: 1 }, 200); }
 }
-ui.keys({ q: () => quit(), ArrowDown: () => side.key("ArrowDown"), ArrowUp: () => side.key("ArrowUp") });
+ui.keys({ q: () => quit(), ArrowDown: () => step(1), ArrowUp: () => step(-1) });
 ui.app(all);
 build(true);
 on("resize", () => build(true));

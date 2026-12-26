@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The gallery of the components. Expected: what tmp/brief-gallery.md asks for: ten pages without a mistake at three sizes, states that stand still, and one of each that lives."""
+"""The gallery of the components. Expected: what tmp/brief-gallery.md asks for: ten pages, and the seven of tmp/brief-parts.md for the parts of a map, without a mistake at three sizes, states that stand still, and one of each that lives."""
 from lib import *
 
-PAGES = ["At a glance", "Button", "Text field", "List", "Table", "Menu", "Dialog", "Panel and layout", "Label", "The look"]
+PAGES = ["At a glance", "Button", "Text field", "List", "Table", "Menu", "Dialog", "Panel and layout", "Label", "The look", "Session", "Link", "Orb", "Board", "Mark and age", "Counts", "A map"]
 # What is meant: a long text slides in its field, and what cannot be used is pale.
 MEANT = re.compile(r'A name that is so long|is hard to tell from its ground: \S+ "(city|people|u|r|Save|Hanna Weiss)"')
 def js(t, code):
@@ -19,7 +19,7 @@ for size in ("100x31", "149x50", "211x61"):
     ok(f"{size}: it rests", "ok: rest" in t.ask("wait 300", "expect rest")); t.end()
 
 t = Test(str(ROOT / "apps/gallery/gallery.js")); t.ask("size 149x50", "wait 300")
-t.ask("click 1000,250", "wait 300"); ok("a click on a card opens its page", js(t, "page") == "Text field", js(t, "page"))
+t.ask("click 800,250", "wait 300"); ok("a click on a card opens its page", js(t, "page") == "Text field", js(t, "page"))
 t.ask("click write", "key q", "key H", "wait 50"); ok("one can write there, and q is only a letter", js(t, "find('write').value") == "qH" and "ok: text Hello qH" in "\n".join(t.ask('expect text "Hello qH"')), t.all[-3:])
 t.ask("key Escape", "key ArrowUp", "wait 300", "click press", "click press", "wait 50"); ok("a button can be pressed", js(t, "[page, rounds]") == ["Button", 2], js(t, "[page, rounds]"))
 before = t.shot(); t.ask("move 700,190", "wait 300", "click 700,190", "wait 300"); ok("what shows a state stands still", (before == t.shot()).all())
