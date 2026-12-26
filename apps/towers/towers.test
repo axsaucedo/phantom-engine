@@ -279,6 +279,8 @@ js globalThis.again = () => { kept = sound({}); readKept(); opened = false; begi
 key c
 wait 300
 js if (g.towers.map(t => t.kind).join() !== "spark") throw Error("taken: " + g.towers.map(t => t.kind))
+# A time that is no number is not taken.
+js globalThis.again = () => { kept = sound({}); readKept(); opened = false; begin(9); go("start"); }; writeText(SAVE, JSON.stringify({ game: { level: 0, seed: 1, dice: 1, t: "5", coins: 10, lives: 3, wave: 4, killed: 0, towers: [] } })); again(); if (kept.game) throw Error("a time as text is taken")
 # Who watches is not stopped: when the frames stay away, a timer takes their place.
 js play(0); call(); 1
 wait 300

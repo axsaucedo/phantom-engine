@@ -9,7 +9,7 @@ const plainWords = s => String(s).replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/gu, "");
 function sound(d) {
   const list = a => Array.isArray(a) ? a.filter(x => x && typeof x === "object") : [], result = r => whole(r.wave, 0, WAVES) && whole(r.lives, 0, 20);
   const o = d.game, fits = o && typeof o === "object" && whole(o.level, 0, LEVELS.length - 1) && whole(o.wave, 0, WAVES - 1) && whole(o.lives, 1, 20)
-    && whole(o.coins, 0, 1e9) && whole(o.dice, 0, 2 ** 32) && whole(o.seed, 0, 2 ** 53) && whole(o.killed, 0, 1e6) && o.t >= 0;
+    && whole(o.coins, 0, 1e9) && whole(o.dice, 0, 2 ** 32) && whole(o.seed, 0, 2 ** 53) && whole(o.killed, 0, 1e6) && Number.isFinite(o.t) && o.t >= 0;
   return {
     best: LEVELS.map((_, i) => { const b = Array.isArray(d.best) && d.best[i]; return b && result(b) ? { wave: b.wave, lives: b.lives, won: !!b.won } : null; }),
     scores: list(d.scores).filter(r => result(r) && typeof r.name === "string" && whole(r.level, 0, LEVELS.length - 1)).map(r => ({ name: plainWords(r.name).slice(0, 200), level: r.level, wave: r.wave, lives: r.lives, won: !!r.won, date: plainWords(r.date).slice(0, 10) })).sort(ranks).slice(0, 100),
