@@ -111,7 +111,7 @@ function float() {
   const all = come.map(a => {
     const b = bubbles.get(a.id) ?? { x: null }, long = Math.min(1, Math.log2(1 + minutes(a)) / 8), red = !a.waits, k = red ? 0.25 : 0.5;
     if (b.x === null || b.red !== red) Object.assign(b, { x: a.x + (cx - a.x) * k, y: a.y + (cy - a.y) * k * 0.7 });
-    bubbles.set(a.id, Object.assign(b, { a, red, r: most * (red ? 0.52 : 0.5 + 0.5 * long) }));
+    bubbles.set(a.id, Object.assign(b, { a, red, r: Math.max(38, most * (red ? 0.52 : 0.5 + 0.5 * long)) }));
     return b;
   });
   const core = { x: cx, y: cy + R * 0.35, r: R * 2.05 };
@@ -199,8 +199,8 @@ function session(a, kin, held) {
 }
 
 function bubble(b) {
-  const { a, r, red } = b, w = r * 1.55, big = r > 120 ? 28 : r > 78 ? 22 : 18, f = r > 120 ? 21 : 18, small = r < 66, ink = red ? "#fff0f2" : "#241000", both = a.waits && a.state === "working";
-  const lines = small ? 0 : Math.max(0, Math.floor((r * 1.4 - big * 2.6) / (f * 1.3))), time = red ? "broke" : age(a), words = a.words.slice(0, 400), high = lines ? textHeight(words, f, w) : 0, h = big * (small ? 1.3 : 2.6) + Math.min(lines * f * 1.3, high);
+  const { a, r, red } = b, w = r * 1.55, big = r > 120 ? 28 : r > 78 ? 22 : 18, f = r > 120 ? 21 : 18, small = r < 66, slim = 2 * Math.sqrt(Math.max(0, r * r - 24 * 24)) - 4, ink = red ? "#fff0f2" : "#241000", both = a.waits && a.state === "working";
+  const lines = small ? 0 : Math.max(0, Math.floor((r * 1.4 - big * 2.6) / (f * 1.3))), time = red ? "broke" : age(a), words = a.words.slice(0, 400), high = lines ? textHeight(words, f, w) : 0, h = big * 2.6 + Math.min(lines * f * 1.3, high);
   b.whole = lines > 0 && high <= lines * f * 1.3 + 1;
   // The tie follows the bubble by the same way in the same time.
   const ends = { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, goal = Object.values(ends).map(Math.round).join();
@@ -210,8 +210,8 @@ function bubble(b) {
   part("bubble-" + a.id, "inside", JSON.stringify([a.name, time, words, Math.round(r), red, both]), () => [
     circle({ r, fill: { type: "radial", cx: 0.4, cy: 0.3, r: 0.9, stops: red ? [[0, "#ff6a78"], [1, "#b51f33"]] : [[0, "#ffcf6b"], [1, "#ee930a"]] }, glow: { size: r * 0.35, color: red ? HUE.error : HUE.blocked, strength: 0.8 } }),
     both && ring(r + 7, HUE.working, 4),
-    !small && say(a.name.slice(0, 80), -w / 2, -h / 2, w, big, ink, { align: "center", fontWeight: 700 }),
-    say(small && !red ? time.replace(/(h|d) .*/, "$1") : time, -r * 0.95, small ? -h / 2 : -h / 2 + big * 1.25, r * 1.9, big, red ? ink : "#5a2c00", { align: "center", fontWeight: 600 }),
+    say(a.name.slice(0, 80), -(small ? slim : w) / 2, -h / 2, small ? slim : w, big, ink, { align: "center", fontWeight: 700 }),
+    say(small && !red ? time.replace(/(h|d) .*/, "$1") : time, -(small ? slim : r * 1.9) / 2, -h / 2 + big * 1.25, small ? slim : r * 1.9, big, red ? ink : "#5a2c00", { align: "center", fontWeight: 600 }),
     lines > 0 && say(words, -w / 2, -h / 2 + big * 2.6, w, f, ink, { align: "center", maxLines: lines })], { x: b.x, y: b.y, from: { x: a.x, y: a.y } });
 }
 

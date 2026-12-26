@@ -243,6 +243,17 @@ move 1600,1900
 wait 300
 expect no card
 
+# A bubble always has its name, also where it is small.
+js globalThis.named = () => bubbles.size > 0 && [...bubbles.values()].every(b => parts.get("bubble-" + b.a.id).node.children.some(c => c.text === b.a.name)), true
+size 60x40
+wait 300
+js named()
+size 40x20
+wait 300
+js named()
+size 105x61
+wait 300
+
 # Every size, and back.
 copy 40.json live.json
 wait 800
