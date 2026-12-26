@@ -73,7 +73,8 @@ function take(text) {
 
 let W = 0, H = 0, k = 0, cols = 0, wider = 1, level = 0, scroll = 0, extent = 0, still = true, chosen = null, over = null, seek = false, busy = 0;
 const items = new Map(), sizes = new Map(), folds = new Map();   // what stands there: id -> { p, node, link, key }
-const world = group({}), under = world.add(group({})), cards = world.add(group({}));
+// The light round a card needs this much room before the map is cut off.
+const EDGE = 28, world = group({ x: EDGE }), under = world.add(group({})), cards = world.add(group({}));
 const shown = () => known.get(over ?? chosen);
 function clear() { for (const i of items.values()) { i.link?.remove(); i.node.remove(); } items.clear(); sizes.clear(); }
 // How a session is shown when the room is full: 0 all are cards, 1 who rests is a slim line, 2 those fold into one line, 3 all others are lines too, 4 a question has two lines, 5 one.
@@ -87,10 +88,11 @@ function kids(p, l) {
   return [...p.all.filter(a => !a.calm), Object.assign(folds.get(p.id), { name: calm.reduce((s, a) => s + a.count, 0) + " rest" })];
 }
 /** Each has a block as high as what it started, and stands in its middle. What is deeper than the pane is wide goes on below its parent, a step to the right. */
-function plan(l) {
+function plan(l, rich = 0) {
   const gap = (l < 3 ? 16 : 9) * k, all = [];
   const size = (p, d) => {
-    const far = Math.max(0, d - cols + 1), o = kind(p, l); p.kids = kids(p, l); p.wrap = !!p.group || d + 1 >= cols;
+    // What room is left goes to the first ones from the top, who are shown as a step before.
+    const far = Math.max(0, d - cols + 1), o = p.o = kind(p, !p.fold && !p.group && rich-- > 0 ? l - 1 : l); p.kids = kids(p, l); p.wrap = !!p.group || d + 1 >= cols;
     p.wide = Math.round(((d ? 374 : 290) * wider - far * 26) * k); p.x = Math.round(((Math.min(d, cols - 1) && 290 + 50 + (Math.min(d, cols - 1) - 1) * 424) * wider + far * 26) * k);
     p.h = p.group ? 40 * k : tall({ ...o, width: p.wide, ...(o.size === "large" && { says: p.words }) });
     for (const c of p.kids) size(c, p.group ? d : d + 1);
@@ -103,8 +105,8 @@ function plan(l) {
     // With more below than the pane shows, the phantom is still seen at the start.
     if (p === lead) p.y = Math.min(p.y, Math.max(y, Math.round((H - p.h) / 2)));
   };
-  let y = 4; for (const p of top) { size(p, 0); put(p, y); y += p.block + 2.5 * gap; }
-  return { all, high: y - 2.5 * gap + 4 };
+  let y = EDGE; for (const p of top) { size(p, 0); put(p, y); y += p.block + 2.5 * gap; }
+  return { all, high: y - 2.5 * gap + EDGE / 2 };
 }
 
 function show() {
@@ -114,6 +116,7 @@ function show() {
   const c = Math.min(D + 1, Math.max(2, 1 + Math.floor((W / 0.75 - 290) / 424))), full = 290 + (c - 1) * 424, z = clamp(W / full, 0.75, 1), s = clamp(W / (full * z), 1, 1.5);
   if (z !== k || c !== cols || s !== wider) { k = z; cols = c; wider = s; ui.theme.size = 24 * k; clear(); }
   let map; for (level = 0; (map = plan(level)).high > H && level < 5;) level++;
+  if (level && map.high <= H) { let a = 0, b = list.length + 1; while (b - a > 1) { const m = (a + b) >> 1; if (plan(level, m).high <= H) a = m; else b = m; } map = plan(level, a); }
   // A part is as wide as it was made, and a link knows its ends: when one of that changes, all is made anew.
   for (const p of map.all) { p.key = p.wide + " " + (p.parent?.id ?? ""); if (items.has(p.id) && items.get(p.id).key !== p.key) { clear(); still = true; } }
   const at = shown(), live = new Set(map.all.map(p => p.id));
@@ -121,7 +124,7 @@ function show() {
   if (seek && at && live.has(at.id)) scroll = clamp(scroll, at.y + at.h - H + 8, at.y - 8);
   seek = false; extent = map.high;
   for (const p of map.all) {
-    const open = p === at, o = kind(p, level), want = p.group ? null : { name: p.name, state: p.is, age: p.waits ? age(p) : undefined, helpers: p.helpers, size: open ? "large" : o.size, lines: open ? undefined : o.lines, says: p.fold ? "" : open ? whole(p) : p.words };
+    const open = p === at, o = p.o, want = p.group ? null : { name: p.name, state: p.is, age: p.waits ? age(p) : undefined, helpers: p.helpers, size: open ? "large" : o.size, lines: open ? undefined : o.lines, says: p.fold ? "" : open ? whole(p) : p.words };
     let i = items.get(p.id); const fresh = !i;
     if (!i) {
       const node = cards.add(p.group ? ui.label(p.group, { style: { ink: "#b18cf0", size: 22 * k }, width: p.wide }) : ui.session({ id: "session-" + p.id, width: p.wide, ...want })), from = !p.group && items.get(p.parent?.id);
@@ -155,7 +158,7 @@ function head() {
   head.is = is; title.value = !heard ? "" : all.length ? all.length + (all.length > 1 ? " agents" : " agent") : "No sessions are open"; counts.value = by; lone.value = all.length && !lead ? "The phantom is not there" : "";
   // As many names as there is room for, the oldest first, and how many more.
   const first = ui.label(queue.length ? "Waiting for you" : all.length ? "Nobody waits for you" : "", { bold: true, dim: !queue.length, style: { ...plain, ...(queue.length && { ink: AMBER }) } }), parts = [first];
-  let room = stage.width - 48 - first.wide(), n = 0;
+  let room = stage.width - 2 * EDGE - first.wide(), n = 0;
   for (const a of queue) {
     const pair = ui.row([ui.label(a.name.slice(0, 24), { bold: true, style: plain }), ui.label(age(a), { style: { ...plain, ink: AMBER } })], { gap: 10 });
     if (pair.wide() + 28 + (n < queue.length - 1 ? 70 : 0) > room) break;
@@ -167,7 +170,7 @@ function head() {
 
 // ---- the hand and the keys
 
-const space = ui.space({ onSize(w, h) { W = w - 8; H = h; still = true; show(); still = false; } });
+const space = ui.space({ onSize(w, h) { W = w - 2 * EDGE; H = h; still = true; show(); still = false; } });
 function under_(e) {
   const s = ui.inside(space, e), p = ui.inside(cards, e), hit = i => !i.p.group && !i.p.fold && p.x >= i.node.x && p.x < i.node.x + i.node.w && p.y >= i.node.y && p.y < i.node.y + i.node.h;
   if (s.y < 0 || s.x < 0) return null;
@@ -224,6 +227,6 @@ async function ask() {
   if (turn === ask.turn) ask.next = setTimeout(ask, 2000);
 }
 notice.visible = false; space.add(world);
-ui.app(ui.column([ui.row([title, counts, lone], { gap: 30, align: 0.5 }), who, notice, space], { pad: 24, gap: 14 }));
+ui.app(ui.column([ui.column([ui.row([title, counts, lone], { gap: 30, align: 0.5 }), who, notice], { pad: EDGE, gap: 14 }), space], { gap: 0 }));
 if (FILE) { onFile(FILE, hear); if (!heard) trouble("There is no list at " + FILE); } else ask();
 setInterval(() => { clock = now(); if (waiting.length || lead?.waits) show(); }, 60000);

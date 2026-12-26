@@ -162,6 +162,8 @@ js made(l => l.map(p => ["forecast", "alerts", "maps"].includes(p.pane) ? { ...p
 wait 400
 expect text "weather"
 expect text "atlas"
+# Room that is left goes to cards with a line of words, before anybody who works is a slim line.
+js extent <= H && ["grammar", "checkout", "forecast", "maps"].every(id => node(id).size === "card")
 js at("forecast").x === 0 && at("alerts").x === 0 && at("maps").x === 0 && at("phantom").y < at("forecast").y && cards.children.filter(c => c.children.some(t => t.text === "weather")).length === 1 && apart()
 
 # A subagent that asks makes its session wait, with its own question and since then, though the session works on.
