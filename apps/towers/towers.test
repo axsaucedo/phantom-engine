@@ -1,0 +1,100 @@
+# Expected answers are our own rules: 200 coins, a Spark is 50, selling gives back 7 of 10, 20 lives.
+size 100x31
+wait 400
+expect text "200 coins"
+expect text "send the first wave"
+expect no hints
+expect rest
+# By hand: a Spark beside the road, and one on the road, which is refused.
+js if (X(3) !== 228 || Y(4) !== 355 || Y(2) !== 235) throw Error("the places below are not right: " + [X(3), Y(4), Y(2)])
+click 228,355
+wait 600
+expect text "150 coins"
+js g.towers.length === 1 && g.towers[0].kind
+click 228,235
+wait 1500
+expect text "150 coins"
+# The tower is chosen with a click, improved with a button, aimed and sold.
+click 228,355
+wait 300
+expect text "aims: first"
+click better0
+wait 800
+expect text "105 coins"
+expect text "has it"
+click aim
+wait 300
+expect text "aims: strongest"
+key t
+wait 300
+expect text "aims: nearest"
+click sell
+wait 1500
+expect text "171 coins"
+expect rest
+# With keys alone, and more than the coins allow.
+key 4
+key ArrowRight
+key Enter
+wait 800
+expect text "41 coins"
+key ArrowUp
+key Enter
+wait 1500
+expect text "41 coins"
+key ArrowDown
+# Pause holds the wave still, and speed is double.
+key n
+wait 3000
+expect text "Wave 1 of 12"
+expect picture moves 300
+click pause
+wait 1500
+expect text "paused, p goes on"
+expect picture still 500
+expect rest
+key p
+click speed
+wait 300
+expect text "speed x2"
+js globalThis.t0 = g.t; 1
+wait 1000
+js Math.round((g.t - t0) * 10) / 10
+# It is lost when nobody defends: 8 and 13 drifters are more than 20 lives.
+js begin(3); paused = false; speed = 2; sel = null; wake()
+wait 300
+expect text "20 lives"
+key n
+wait 60000
+expect text "The core is lost"
+expect text "0 lives"
+expect no hints
+expect rest
+click again
+wait 500
+expect text "20 lives"
+expect no text "The core is lost"
+# It is won by the thoughtful player, through the same clock and picture as by hand, at another size in between.
+js load("bots.js"); begin(1); speed = 2; globalThis.plays = thoughtful(); setInterval(() => plays(), 250); wake(); 1
+wait 2000
+key n
+wait 150000
+size 211x64
+wait 400
+expect no hints
+# Between waves only the countdown moves, once a second.
+expect picture moves 1200
+wait 150000
+size 150x40
+wait 400
+expect no hints
+wait 60000
+wait 60000
+expect text "The core holds"
+expect rest
+expect no hints
+js [g.over, g.wave, g.lives]
+# The balance: without a plan it is lost, with one it is won, and the same seed is the same game.
+js globalThis.a = playOut(1, "careless"); globalThis.b = playOut(1, "careless"); if (a.over !== "lost" || JSON.stringify(a) !== JSON.stringify(b)) throw Error(JSON.stringify([a, b]))
+js for (const n of [1, 2, 3, 4]) if (playOut(n, "thoughtful").over !== "won") throw Error("lost with seed " + n)
+key q
