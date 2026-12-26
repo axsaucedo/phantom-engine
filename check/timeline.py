@@ -29,6 +29,22 @@ try:
     holes = [dict(id="x", work=[[NOW - 100, NOW - 50]]), dict(id="y"), None, dict(id="z", project="", work=[[NOW - 900, NOW - 800]], calls=[[NOW - 880, 1, 99, 1]], asks=[[NOW - 900, None]], running=[[NOW - 500, 3]])]
     holds("sessions with holes", 'expect text "2 sessions"\nkey j\nkey j\nkey Enter\nwait 250\nexpect text "(no words)"\n' + SIZES, "--data", data("holes.json", holes))
 
+    lane = lambda i, **k: dict(dict(id=str(i), project="/a", title=f"lane {i}", work=[[NOW - 900, NOW - 100]]), **k)
+    holds("names that are the same have the time beside them", 'expect text "twin  13:45"\nexpect text "twin  13:30"\nexpect no text "lane 3  "\n', "--data", data("twins.json", [lane(1, title="twin"), lane(2, title="twin", work=[[NOW - 1800, NOW]]), lane(3)]))
+    asks = dict(waits=["Read"]); f = data("wait.json", [lane(1, running=[[NOW - 7200, 1]], work=[[NOW - 9000, NOW - 7200]])]); f.write_text(json.dumps({**json.loads(f.read_text()), **asks}))
+    holds("who waits is here for as long as he waits", 'expect text "1 waiting for you"\n' + "key +\n" * 12 + 'wait 250\nexpect no text "‹"\nexpect no hints\n', "--data", f)
+    few = [[NOW - 500 + i / 10, 0.1, 0, int(i == 50)] for i in range(100)]
+    _, out = test("key 0\nwait 250\ntree\n", "--data", data("red.json", [lane(1, calls=few)])); red = re.search(r'path n\d+ at \S+ d="([^"]*)[^\n]* fill="#ff3b4e"', out)
+    ok("one failure among a hundred calls is a small part of the mark", red and "v4h" in red[1], red and red[1])
+    holds("what said no is not a failure", 'key Enter\nwait 250\nexpect no text "failed 1"\nkey Escape\nwait 250\nkey n\nwait 250\nexpect text "Bash said no"\n', "--data", data("no.json", [lane(1, calls=[[NOW - 500, 1, 0, 2]])]))
+    lanes = [lane(i, project=f"/a/{i % 200}", work=[[NOW - 900 - i * 200, NOW - 100 - i * 200]]) for i in range(3000)]
+    holds("3,000 sessions, to the last", 'key End\nwait 250\nexpect text "lane 2999"\nexpect no hints\nsize 60x41\nkey End\nwait 250\nexpect text "lane 2999"\nkey Home\nwait 250\nexpect text "lane 0"\nexpect no text "lane 2999"\n', "--data", data("lanes.json", lanes))
+    said = [lane(1, work=[[NOW - 600000, NOW]], asks=[[NOW - 600000 + i * 200, f"request {i} of many"] for i in range(3000)])]
+    code, out = test('key Enter\nwait 250\nkey End\nwait 250\nexpect text "request 2999 of many"\nkey A\nwait 250\nkey a\nwait 250\nkey Home\nwait 250\nexpect text "Calls"\n'.replace('expect text "Calls"', 'expect text "What was asked"') + "size 100x31\nkey A\nwait 250\ntree\n", "--data", data("said.json", said))
+    side = re.search(r"group n\d+ at ([\d.]+),\S+ clip=true height=\S+ visible=true", out); tip = re.search(r'group n\d+ at ([\d.]+),\S+ visible=true\n +rect \S+ at 0.0,0.0 fill="#1d1034"[^\n]* width=([\d.]+)', out)
+    ok("3,000 requests in a story, and the tip stays off it", code == 0 and side and tip and float(tip[1]) + float(tip[2]) <= float(side[1]), (code, side and side[1], tip and tip.groups(), [l for l in out.splitlines() if l.startswith("wrong")]))
+    holds("a very small pane", 'size 30x12\nexpect text "Agents"\nkey Enter\nwait 250\nexpect no hints\n', "--data", data("tiny.json", [lane(1, work=[[NOW - 500000, NOW]], calls=[[NOW - 400000 + i, 1, 0, 0] for i in range(12000)])]))
+
     # What was there stays when the file is torn for a moment, and what comes is taken in.
     f = data("live.json", [dict(id="x", project="/a/one", title="first one", work=[[NOW - 9000, NOW - 5000]])]); more = data("more.json", [dict(id="n", project="/a/two", title="second one", work=[[NOW - 300, NOW - 100]]), dict(id="x", project="/a/one", title="first one", work=[[NOW - 9000, NOW - 5000]])])
     holds("the data changes", f'expect text "first one"\ncopy {T}/torn.json {f}\nwait 800\nexpect text "first one"\nexpect text "is no list"\ncopy {more} {f}\nwait 800\nexpect text "second one"\nexpect no text "is no list"\n', "--data", f)

@@ -38,13 +38,13 @@ function take(text) {
   const had = D && now(); D = d; readAt = performance.now(); problem = "";
   const waits = new Set(d.waits ?? []), names = (d.names ?? []).map(clean), by = new Map();
   for (const s of d.sessions) {
-    s.asks = (s.asks ?? []).map(([t, w]) => [t, clean(String(w ?? "").replace(/<\/?[a-z][\w-]*([^<>]*>|$)/gi, " ")) + ([...String(w ?? "")].length < 80 ? "" : " …") || "(no words)"]);   // sessions.py cuts at 80
+    s.asks = (s.asks ?? []).map(([t, w]) => [t, clean(w) + ([...String(w ?? "")].length < 80 ? "" : " …") || "(no words)"]);   // sessions.py cuts at 80
     s.name = clean(s.title) || s.asks[0]?.[1] || "a session without words";
     s.folder = clean(s.project) || "no folder";
     s.running = (s.running ?? []).map(([t, n]) => [t, names[n] ?? "?"]);
     s.waiting = s.running.find(r => waits.has(r[1]))?.[0];
     s.state = s.waiting !== undefined ? "waiting" : s.live || s.running.length ? "working" : "";
-    s.calls = (s.calls ?? []).map(([t, l, n, bad]) => [t, l, names[n] ?? "?", bad]);
+    s.calls = (s.calls ?? []).map(([t, l, n, bad]) => [t, l, names[n] ?? "?", bad === 1, bad === 2]);   // failed, or said no: see fault() in sessions.py
     s.waited = s.calls.filter(c => waits.has(c[2])).map(c => [c[0], c[0] + c[1]]);
     s.low = [s.name, s.folder, ...s.asks.map(a => a[1])].join("\n").toLowerCase();
     const path = s.folder.split(/\/\.(?:github|claude)\/worktrees\//)[0];   // a worktree belongs to its repository
@@ -52,6 +52,10 @@ function take(text) {
     by.get(path).push(s);
   }
   groups = [...by].map(([path, list]) => ({ path, list }));
+  for (const { list } of groups) {   // names that are the same are told apart by when they began
+    const times = { __proto__: null }; for (const s of list) times[s.name] = (times[s.name] ?? 0) + 1;
+    for (const s of list) if (times[s.name] > 1) s.name += "  " + clock(s.work[0][0]);
+  }
   if (had) advance(now() - had);
   else { const n = now(), span = Math.max(60, Math.min(86400, n - D.since)); set({ a: n - span * 0.96, b: n + span * 0.04 }); }
   rebuild();
@@ -79,7 +83,7 @@ async function read() {
 
 // The view is what is seen, the goal where it glides to: a and b the times at the two sides, y the lanes, p how far the story is open, s its scroll.
 const view = { a: 0, b: 1, y: 0, p: 0, s: 0 }, goal = { ...view };
-let W = 0, H, narrow, left, top, bottom, side, rows = [], strips = [], tall = 0, storyTall = 0, chosen = null, probe = null, hover = null, press = null, follow = true, stop = null, drawnAt = 0;
+let W = 0, H, narrow, left, top, bottom, side, rows = [], tall = 0, storyTall = 0, chosen = null, probe = null, hover = null, press = null, follow = true, stop = null, drawnAt = 0;
 const right = () => narrow ? W : W - view.p * side;
 const pace = () => (view.b - view.a) / (right() - left), X = t => left + (t - view.a) / pace();
 const widest = () => Math.max(60, now() - D.since) * 1.06;
@@ -112,7 +116,7 @@ function zoom(by, x) {
 
 // ---- what is drawn
 
-let page = null, lit = null, told = "", askAt = [];
+let page = null, lit = null, said = null, headTall = 0, told = "", askAt = [];
 // A text that gets its words later: the engine wants some from the start.
 const blank = o => text({ text: "", width: 1, ...o });
 const lanes = stage.add(group({ clip: true })), wash = lanes.add(rect({ radius: 8, fill: "#24133f", visible: false }));
@@ -120,7 +124,7 @@ const thin = lanes.add(path({ d: "M0 0", stroke: "#22143a", strokeWidth: 1.5 }))
 const layer = {};
 for (const [k, o] of Object.entries({ life: { fill: "#3a275c" }, work: { fill: "#4b2b87" }, body: { fill: "#7c4fd0" }, many: { fill: PURPLE }, call: { fill: "#c7a2ff" }, wait: { fill: AMBER }, fail: { fill: RED }, ask: { fill: PINK, glow: 8 } })) layer[k] = lanes.add(path({ d: "M0 0", ...o }));
 const names = lanes.add(group()), nowLine = lanes.add(rect({ width: 2, fill: BLUE, glow: 10, visible: false })), away = lanes.add(group());
-const cover = stage.add(rect({ fill: GROUND })), title = stage.add(text({ x: 20, y: 14, text: "What the agents did", fontSize: 32, fontWeight: 650, fill: NEON, maxLines: 1 })), sums = stage.add(blank({ fontSize: 22, maxLines: 1 })), calling = stage.add(text({ text: "", fontSize: 22, fontWeight: 600, fill: AMBER }));
+const cover = stage.add(rect({ fill: GROUND })), title = stage.add(text({ x: 20, y: 14, text: "What the agents did", fontSize: 32, fontWeight: 650, fill: NEON })), sums = stage.add(blank({ fontSize: 22, maxLines: 1 })), calling = stage.add(text({ text: "", fontSize: 22, fontWeight: 600, fill: AMBER }));
 const box = stage.add(rect({ y: 12, height: 42, radius: 21, fill: "#1a0f2e", strokeWidth: 1.5 })), words = stage.add(blank({ y: 19, fontSize: 22, maxLines: 1 }));
 const scale = stage.add(group()), rule = stage.add(rect({ height: 1.5, fill: EDGE })), nowDot = stage.add(circle({ r: 5, fill: BLUE, glow: 12, visible: false }));
 const floor = stage.add(rect({ fill: GROUND })), hints = stage.add(group()), message = stage.add(blank({ fontSize: 28, align: "center", fill: DIM }));
@@ -132,9 +136,9 @@ const empty = g => g.children.slice().forEach(n => n.remove());
 function layout() {
   W = stage.width = screen.width; H = stage.height = screen.height;
   narrow = W < 1300; left = narrow ? 0 : Math.round(Math.min(460, W * 0.2)); side = narrow ? W : Math.min(680, Math.round(W * 0.36));
-  const tight = W < 1800, find = Math.min(360, Math.round(W * 0.36)), wide = textWidth(title.text, 32, 650) + 8;
+  const tight = W < 1800, find = Math.min(360, Math.round(W * 0.36)), room = W - find - 60;
+  title.text = textWidth("What the agents did", 32, 650) < room ? "What the agents did" : "Agents"; const wide = textWidth(title.text, 32, 650) + 8;
   top = (tight ? 98 : 68) + 66; bottom = H - 46;
-  title.width = Math.min(wide, W - find - 60);
   Object.assign(box, { x: W - find - 20, width: find }); Object.assign(words, { x: box.x + 20, width: find - 40 });
   Object.assign(calling, tight ? { x: 20, y: 60 } : { x: wide + 60, y: 23 }); sums.y = calling.y;
   Object.assign(cover, { width: W, height: top }); Object.assign(rule, { y: top - 1.5, width: W });
@@ -144,7 +148,7 @@ function layout() {
 }
 function hint() {
   empty(hints); let x = 20;
-  const say = typing ? [["type", "to find"], ["enter", "keep"], ["escape", "clear"]] : narrow && goal.p ? [["escape", "back"], ["wheel", "read on"], ["a", "next request"], ["j k", "sessions"]]
+  const say = typing ? [["type", "to find"], ["enter", "keep"], ["escape", "clear"]] : narrow && goal.p ? [["escape", "back"], ["wheel page down", "read on"], ["a", "next request"], ["j k", "sessions"]]
     : [...goal.p ? [["escape", "close"]] : [], ["wheel + -", "zoom"], ["drag h l", "move"], [W > 1800 ? "shift wheel j k" : "j k", "lanes"], ["click enter", "story"], ["/", "find"], ["space", "now"], ["0", "all"], ["n p", "step"], ["a", "requests"]];
   for (const [key, does] of say) {
     const a = textWidth(key, 20, 600), b = textWidth(does, 20);
@@ -158,21 +162,17 @@ function hint() {
 function rebuild() {
   if (!W) return;
   const keep = goal.y > 0 && rows.find(r => r.s && r.y + r.h > goal.y), at = keep && goal.y - keep.y, held = chosen?.s.id;
-  empty(names); rows = []; strips = []; tall = 8;
+  empty(names); rows = []; tall = 8;
   const q = query.toLowerCase().split(/\s+/).filter(Boolean);
   let sessions = 0, calls = 0, working = 0, waiting = 0;
   for (const g of groups) {
     const list = g.list.filter(s => q.every(w => s.low.includes(w)));
     if (!list.length) continue;
-    const name = g.path.split("/").filter(Boolean).pop() ?? "/", wide = Math.min(W * 0.6, textWidth(name, 24, 650) + 4), more = count(list.length, "session") + "   " + short(g.path);
-    strips.push(names.add(rect({ y: tall + 4, width: W, height: 38, fill: "#170c2a" })));
-    names.add(text({ x: 20, y: tall + 8, width: wide, text: name, fontSize: 24, fontWeight: 650, fill: LILAC, maxLines: 1 }));
-    if (W - wide > 200) names.add(text({ x: wide + 40, y: tall + 12, width: W - wide - 60, text: more, fontSize: 20, fill: DIM, maxLines: 1 }));
-    rows.push({ y: tall, h: 46 }); tall += 46;
+    const name = g.path.split("/").filter(Boolean).pop() ?? "/", wide = Math.min(W * 0.6, textWidth(name, 24, 650) + 4), more = count(list.length, "session") + (g.path === name ? "" : "   " + short(g.path));
+    rows.push({ y: tall, h: 46, wide, make: () => [rect({ y: 4, height: 38, fill: "#170c2a" }), text({ x: 20, y: 8, width: wide, text: name, fontSize: 24, fontWeight: 650, fill: LILAC, maxLines: 1 }), text({ x: wide + 40, y: 12, width: 1, text: more, fontSize: 20, fill: DIM, maxLines: 1 })] }); tall += 46;
     for (const s of list) {
-      const x = s.state ? 46 : 20, r = { y: tall, h: narrow ? 66 : 42, s };
-      if (s.state) names.add(circle({ x: 29, y: tall + (narrow ? 17 : 23), r: 6, fill: s.state === "waiting" ? AMBER : BLUE, glow: 10 }));
-      names.add(text({ x, y: tall + (narrow ? 2 : 8), width: (narrow ? W : left) - 20 - x, text: s.name, fontSize: 22, fill: s.state ? INK : "#c9b8ea", maxLines: 1 }));
+      const x = s.state ? 46 : 20, r = { y: tall, h: narrow ? 70 : 42, s };
+      r.make = () => [...s.state ? [circle({ x: 29, y: narrow ? 17 : 23, r: 6, fill: s.state === "waiting" ? AMBER : BLUE, glow: 10 })] : [], text({ x, y: narrow ? 2 : 8, width: (narrow ? W : left) - 20 - x, text: s.name, fontSize: 22, fill: s.state ? INK : "#c9b8ea", maxLines: 1 })];
       rows.push(r); tall += r.h;
       sessions++; calls += s.calls.length; working += s.state === "working"; waiting += s.state === "waiting";
     }
@@ -236,7 +236,7 @@ function block(x, y, w, h) {
   return "M" + f1(x + r) + " " + y + "h" + f1(w - 2 * r) + q(1, 0, 1, 1) + "v" + f1(h - 2 * r) + q(0, 1, -1, 1) + "h" + f1(2 * r - w) + q(-1, 0, -1, -1) + "v" + f1(2 * r - h) + q(0, -1, 1, -1) + "z";
 }
 function lane(r, d) {
-  const s = ready(r.s), y = Math.round(r.y - view.y) + (narrow ? 37 : 15), h = 20, x0 = left, x1 = right(), px = pace();
+  const s = ready(r.s), y = Math.round(r.y - view.y) + (narrow ? 42 : 15), h = 20, x0 = left, x1 = right(), px = pace();
   const bar = (k, a, b, least, y0 = y, h0 = h) => { const x = Math.max(x0, X(a)), e = Math.min(x1, Math.max(X(b), X(a) + least)); if (e > x) d[k] += block(x, y0, e - x, h0); };
   bar("life", s.work[0][0], until(s), 2, y + h / 2 - 1, 2);
   s.work.forEach((w, i) => bar("work", w[0], i === s.work.length - 1 ? Math.max(w[1], until(s)) : w[1], 4));
@@ -247,7 +247,8 @@ function lane(r, d) {
     const c = s.calls[i], j = Math.max(i + 1, first(s.T, c[0] + 3 * px)), one = j === i + 1;
     if (one && c[1] <= SHORT && c[1] > 4 * px) bar(c[3] ? "fail" : "body", c[0], c[0] + c[1], 2);
     if (one) bar("call", c[0], c[0], 1.6); else bar("many", c[0], c[0], 4);
-    if (s.F[j] > s.F[i]) bar("fail", c[0], c[0], 3, one ? y : y + h - 7, one ? h : 7);
+    // As high as the part of them that failed, so that one among many does not look like all.
+    const red = Math.max(4, Math.round(h * (s.F[j] - s.F[i]) / (j - i))); if (s.F[j] > s.F[i]) bar("fail", c[0], c[0], 3, y + h - red, red);
     i = j;
   }
   for (const [a, b] of s.waited) bar("wait", a, b, 3);
@@ -255,16 +256,21 @@ function lane(r, d) {
   let last = -99;
   for (const t of s.A) { const x = X(t); if (x > left - 4 && x < right() + 4 && x - last > 5) { d.ask += "M" + f1(x - 3.5) + " " + (y - 5) + "a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0z"; last = x; } }
 }
+// Of a long list only what is seen has nodes: thousands of texts cost time, and a place over 100,000 is a mistake to the engine.
+function show(list, into, y, high) {
+  for (const r of list) if (r.y + r.h > y && r.y < y + high) { r.g ??= into.add(group({}, r.make())); r.g.y = r.y - y; } else if (r.g) { r.g.remove(); r.g = null; }
+}
 function draw() {
   if (!W || !D) return;
   // Nothing lies under the story: the hints of e2d would take a text there for one that runs out of what is below.
-  names.y = -view.y; ruler(); for (const n of [cover, ...strips]) n.width = right();
+  show(rows, names, view.y, bottom - top); ruler(); cover.width = right();
+  for (const r of rows) if (r.g && !r.s) { const [strip, , more] = r.g.children, room = right() - r.wide - 60; strip.width = right(); more.visible = room > 140; more.width = Math.max(1, room); }
   const d = {}; let i = 0; for (const k in layer) d[k] = "";
   for (const r of rows) {
     if (!r.s || r.y + r.h < view.y || r.y > view.y + bottom - top) continue;
     lane(r, d);
     // Where a session is that has nothing here.
-    const y = Math.round(r.y - view.y) + (narrow ? 33 : 11), before = until(r.s) < view.a, t = before ? until(r.s) : r.s.work[0][0];
+    const y = Math.round(r.y - view.y) + (narrow ? 38 : 11), before = !r.s.state && until(r.s) < view.a, t = before ? until(r.s) : r.s.work[0][0];
     if (before || t > view.b) { const say = before ? "‹ " + dayOf(t) + " " + clock(t) : dayOf(t) + " " + clock(t) + " ›"; i = reuse(away, i, { x: before ? left + 12 : right() - 14 - textWidth(say, 20), y, text: say, fill: "#8d78bd" }); }
   }
   for (const n of away.children.slice(i)) n.visible = false;
@@ -272,9 +278,9 @@ function draw() {
   // A place further out than 100,000 is a mistake to the engine, and at a minute a pane now is further out than that.
   const x = X(now()), on = x >= left && x <= right(); nowLine.visible = nowDot.visible = on; if (on) { Object.assign(nowLine, { x: x - 1, height: bottom - top }); Object.assign(nowDot, { x, y: top - 1 }); }
   wash.visible = !!chosen; if (chosen) Object.assign(wash, { x: 8, y: chosen.y - view.y + 1, width: right() - 16, height: chosen.h - 2 });
-  story.x = W - view.p * side; story.visible = view.p > 0; if (page) page.y = -view.s;
+  story.x = W - view.p * side; story.visible = view.p > 0; if (page) { page.visible = view.s < headTall; if (page.visible) page.y = -view.s; show(askAt, said, view.s, story.height + 40); }
   const ask = probe?.ask && goal.p ? askAt[chosen.s.A.indexOf(probe.t)] : null;
-  if (lit) { lit.visible = !!ask; if (ask) { lit.y = ask[0] - 4; lit.height = ask[1] + 4; } }
+  if (lit) { lit.visible = !!ask && Math.abs(ask.y - view.s) < 10000; if (lit.visible) { lit.y = ask.y - 4 - view.s; lit.height = ask.h + 4; } }
   drawnAt = now(); point();
 }
 
@@ -282,7 +288,7 @@ function draw() {
 
 const tool = n => n.replace(/^mcp__/, "").replace(/__/g, " ");
 function tally(calls) {
-  const by = {}; for (const c of calls) { by[c[2]] ??= [0, 0]; by[c[2]][0]++; by[c[2]][1] += c[3] ? 1 : 0; }
+  const by = { __proto__: null }; for (const c of calls) { by[c[2]] ??= [0, 0]; by[c[2]][0]++; by[c[2]][1] += c[3] ? 1 : 0; }
   return Object.entries(by).sort((a, b) => b[1][0] - a[1][0]);
 }
 const span = (a, b) => long(b - a) + ", " + (dayOf(a) + " " + clock(a, b - a < 120)) + " to " + (dayOf(a) === dayOf(b) ? "" : dayOf(b) + " ") + clock(b, b - a < 120);
@@ -296,7 +302,7 @@ function what(s, x, high) {
   const i = first(s.T, t - near), j = first(s.T, t + near), bad = s.F[j] - s.F[i];
   if (!wide && j - i > 1) return [count(j - i, "call") + (bad ? ", " + bad + " failed" : ""), tally(s.calls.slice(i, j)).slice(0, 3).map(([n, c]) => tool(n) + " " + c[0]).join(", ") + ", from " + clock(s.T[i], true) + " to " + clock(s.T[j - 1], true)];
   const c = wide ?? (j > i ? s.calls[i] : null) ?? [...s.far, ...s.calls.slice(first(s.T, t - SHORT), i)].find(c => c[0] <= t && t <= c[0] + c[1]);
-  if (c) return [tool(c[2]) + (c[3] ? " failed" : ""), "took " + long(c[1]) + ", " + dayOf(c[0]) + " " + clock(c[0], true)];
+  if (c) return [tool(c[2]) + (c[3] ? " failed" : c[4] ? " said no" : ""), "took " + long(c[1]) + ", " + dayOf(c[0]) + " " + clock(c[0], true)];
   const r = s.running.find(r => r[0] <= t && t <= now()); if (r) return [tool(r[1]) + " runs", span(r[0], now())];
   const k = s.work.findIndex(w => w[0] - near <= t && t <= w[1] + near); if (k >= 0) return ["At work", span(...s.work[k])];
   const n = s.work.findIndex(w => w[0] > t); return n > 0 ? ["Quiet", span(s.work[n - 1][1], s.work[n][0])] : null;
@@ -306,32 +312,32 @@ function point() {
   const at = probe && chosen ? { x: X(probe.t), y: top + chosen.y - view.y + chosen.h / 2, r: chosen } : hover && !press?.moved && hover.y > top && hover.y < bottom && hover.x < W - view.p * side ? { ...hover, r: rows.find(r => r.y <= hover.y - top + view.y && r.y + r.h > hover.y - top + view.y) } : null;
   if (!at?.r?.s || narrow && view.p) return;
   const s = at.r.s, inside = at.y - top + view.y - at.r.y, name = !probe && (at.x < left || narrow && inside < 28);
-  const say = (!name && what(s, at.x, probe?.ask || inside < (narrow ? 38 : 16))) || (name ? [s.name, "worked " + long(worked(s)) + ", " + count(s.calls.length, "call")] : null);
+  const say = (!name && what(s, at.x, probe?.ask || inside < (narrow ? 43 : 16))) || (name ? [s.name, "worked " + long(worked(s)) + ", " + count(s.calls.length, "call")] : null);
   if (!say) return;
-  const most = Math.min(520, W - 72), wide = Math.min(most, Math.max(textWidth(say[0], 24, 600), textWidth(say[1], 20)) + 6), ha = Math.min(3 * 32, textHeight(say[0], 24, wide, 600)), hb = Math.min(2 * 27, textHeight(say[1], 20, wide));
+  const most = Math.min(520, W - 72), end = W - view.p * side, wide = Math.min(most, Math.max(textWidth(say[0], 24, 600), textWidth(say[1], 20)) + 6), ha = Math.min(3 * 32, textHeight(say[0], 24, wide, 600)), hb = Math.min(2 * 27, textHeight(say[1], 20, wide));
   Object.assign(tipA, { text: say[0], width: wide }); Object.assign(tipB, { text: say[1], width: wide, y: 14 + ha });
   Object.assign(tipBox, { width: wide + 32, height: ha + hb + 28 });
-  tip.x = Math.max(12, Math.min(W - wide - 44, at.x + 18)); tip.y = at.y + 26 + tipBox.height > bottom ? at.y - 26 - tipBox.height : at.y + 26; tip.visible = true;
+  tip.x = Math.max(12, Math.min(end - wide - 44, at.x + 18)); tip.y = at.y + 26 + tipBox.height > bottom ? at.y - 26 - tipBox.height : at.y + 26; tip.visible = true;
 }
 
 // ---- the story of a session
 
 function tell() {
-  const s = ready(chosen.s), key = [s.id, side, H, s.calls.length, s.asks.length, s.state].join();
+  const s = ready(chosen.s), key = [s.id, side, H, s.calls.length, s.asks.length, s.state, Math.floor(until(s) / 60)].join();
   if (key === told) return;
   told = key; empty(story); askAt = [];
-  story.add(rect({ width: side, height: story.height, fill: "#130a22" })); page = story.add(group()); lit = page.add(rect({ x: 16, width: side - 32, radius: 8, fill: "#2c1850", visible: false })); if (!narrow) story.add(rect({ width: 2, height: story.height, fill: { ...NEON, x2: 0, y2: 1 } }));
+  story.add(rect({ width: side, height: story.height, fill: "#130a22" })); lit = story.add(rect({ x: 16, width: side - 32, radius: 8, fill: "#2c1850", visible: false })); page = story.add(group()); said = story.add(group()); if (!narrow) story.add(rect({ width: 2, height: story.height, fill: { ...NEON, x2: 0, y2: 1 } }));
   const w = side - 56, put = (o, h) => { page.add(text({ x: 28, y, fill: INK, ...o })); y += h; }; let y = 20;
   const para = (say, size, weight, lines, o) => put({ text: say, fontSize: size, fontWeight: weight, width: o?.width ?? w, maxLines: lines, ...o }, Math.min(lines * size * 1.32, textHeight(say, size, o?.width ?? w, weight)));
   para(s.name, 28, 650, 3); y += 6;
   para(short(s.folder), 20, 450, 2, { fill: DIM }); y += 6;
   if (s.state) para(s.state === "waiting" ? "Waits for you since " + clock(s.waiting) : "At work now", 22, 600, 1, { fill: s.state === "waiting" ? AMBER : BLUE });
   const from = s.work[0][0], to = until(s); para(dayOf(from) + " " + clock(from) + " to " + (dayOf(from) === dayOf(to) ? "" : dayOf(to) + " ") + clock(to), 20, 450, 2, { fill: DIM }); y += 18;
-  const bad = s.F[s.calls.length]; let x = 28;
+  const bad = s.F[s.calls.length], four = w > 500; let x = 28;   // four beside each other, or two and two
   for (const [n, of, part, fill] of [[long(worked(s)), "worked", 0.34], [many(s.calls.length), s.calls.length === 1 ? "call" : "calls", 0.24], [many(bad), "failed", 0.2, bad ? RED : INK], [many(s.helpers?.length ?? 0), "helpers", 0.22]]) {
-    page.add(text({ x, y, text: n, fontSize: 26, fontWeight: 650, fill: fill ?? INK })); page.add(text({ x, y: y + 34, text: of, fontSize: 20, fill: DIM })); x += part * w;
+    page.add(text({ x, y, text: n, fontSize: 26, fontWeight: 650, fill: fill ?? INK })); page.add(text({ x, y: y + 34, text: of, fontSize: 20, fill: DIM })); x += four ? part * w : w / 2; if (!four && x > w) { x = 28; y += 72; }
   }
-  y += 82;
+  y += four ? 82 : 10;
   const head = say => { y += 12; put({ text: say, fontSize: 22, fontWeight: 650, fill: LILAC }, 38); };
   const tools = tally(s.calls), some = tools.slice(0, 8);
   if (some.length) head("Calls by tool");
@@ -343,10 +349,12 @@ function tell() {
   }
   if (tools.length > 8) put({ text: "and " + count(tools.length - 8, "other tool"), fontSize: 20, fill: DIM }, 32);
   if (s.asks.length) head("What was asked");
-  let day = "";
+  headTall = y; let day = "";
   for (const [t, say] of s.asks) {
-    if (dayOf(t) !== day) { day = dayOf(t); put({ text: day, fontSize: 20, fill: DIM }, 32); }
-    const top = y; page.add(text({ x: 28, y: y + 2, text: clock(t), fontSize: 20, fill: DIM })); para(say, 22, 450, 4, { x: 100, width: w - 72 }); askAt.push([top, y - top + 4]); y += 10;
+    const next = dayOf(t) === day ? "" : day = dayOf(t); if (next) y += 32;
+    const h = Math.min(4 * 22 * 1.32, textHeight(say, 22, w - 72, 450));
+    askAt.push({ y, h: h + 4, make: () => [...next ? [text({ x: 28, y: -32, text: next, fontSize: 20, fill: DIM })] : [], text({ x: 28, y: 2, text: clock(t), fontSize: 20, fill: DIM }), text({ x: 100, width: w - 72, text: say, fontSize: 22, fill: INK, maxLines: 4 })] });
+    y += h + 10;
   }
   storyTall = y + 20; bound(); if (!stop) view.s = goal.s;
 }
@@ -376,9 +384,10 @@ function step(by, asks) {
   probe = { t: by > 0 ? Math.min(...all) : Math.max(...all) }; probe.ask = s.A.includes(probe.t);
   const to = {}, wide = goal.b - goal.a, part = (probe.t - goal.a) / wide;
   if (part < 0.03 || part > 0.97) { to.a = probe.t - wide / 2; to.b = to.a + wide; }
-  if (probe.ask && goal.p) to.s = askAt[s.A.indexOf(probe.t)][0] - 200;
+  if (probe.ask && goal.p) to.s = askAt[s.A.indexOf(probe.t)].y - 200;
   look(to);
 }
+function leaf(by) { if (goal.p) glide({ s: goal.s + by * story.height * 0.8 }); else glide({ y: goal.y + by * (bottom - top) * 0.8 }); }
 function type(f) { f(); goal.y = view.y = 0; hint(); rebuild(); }
 function click(x, y) {
   if (x >= box.x && y < 62) return type(() => { typing = true; });
@@ -416,7 +425,7 @@ on("key", ({ key }) => {
   const wide = goal.b - goal.a, at = probe ? X(probe.t) : (left + right()) / 2, by = { h: -0.2, ArrowLeft: -0.2, l: 0.2, ArrowRight: 0.2 }[key];
   if (by) return look({ a: goal.a + by * wide, b: goal.b + by * wide });
   ({ j: () => go(1), ArrowDown: () => go(1), k: () => go(-1), ArrowUp: () => go(-1), "+": () => zoom(1 / 1.5, at), "=": () => zoom(1 / 1.5, at), "-": () => zoom(1.5, at), n: () => step(1), p: () => step(-1), a: () => step(1, true), A: () => step(-1, true),
-    " ": () => look({ a: now() - wide * 0.96, b: now() + wide * 0.04 }), 0: () => look({ a: now() - widest(), b: now() + wide }), Enter: () => goal.p ? shut() : choose(chosen ?? laneRows().find(r => r.y >= goal.y), true),
+    " ": () => look({ a: now() - wide * 0.96, b: now() + wide * 0.04 }), 0: () => look({ a: now() - widest(), b: now() + wide }), PageDown: () => leaf(1), PageUp: () => leaf(-1), Home: () => leaf(-1e6), End: () => leaf(1e6), Enter: () => goal.p ? shut() : choose(chosen ?? laneRows().find(r => r.y >= goal.y), true),
     Escape: () => goal.p ? shut() : query ? type(() => { query = ""; }) : (chosen = probe = null, draw()) })[key]?.();
 });
 
