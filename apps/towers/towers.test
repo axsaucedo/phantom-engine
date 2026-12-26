@@ -89,6 +89,14 @@ wait 500
 move 520,530
 wait 500
 js if (!preview || preview.x !== 8 || preview.y !== 7) throw Error("no preview at the place")
+# Pause is not taken on the end screen, so that the next game runs.
+size 100x31
+js begin(3); paused = false; speed = 1; sel = null; pick = "spark"; cur = { x: 3, y: 4 }; wake(); 1
+wait 400
+js g.lives = 0; g.wave = 1; step(); wake(); 1
+wait 500
+key p
+js if (paused) throw Error("paused at the end"); paused = true; KEYS.r(); if (paused) throw Error("the next game starts paused")
 # It is lost when nobody defends: 8 and 13 drifters are more than 20 lives.
 js begin(3); paused = false; speed = 2; sel = null; wake()
 wait 300

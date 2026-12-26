@@ -75,10 +75,10 @@ function drop(t) { if (!t) return; sell(t); sel = null; }
 const mine = () => sel || under();
 const KEYS = {
   Enter: use, Space: use, Escape: () => { if (sel) sel = null; else pick = null; },
-  n: call, p: () => { paused = !paused; }, f: () => { speed = 3 - speed; }, q: () => quit(0),
+  n: call, p: () => { paused = !paused && !g.over; }, f: () => { speed = 3 - speed; }, q: () => quit(0),
   u: () => better(0), i: () => better(1), x: () => drop(sel),
   t: () => { const t = sel; if (t) t.aim = AIMS[(AIMS.indexOf(t.aim) + 1) % 3]; },
-  r: () => { if (g.over) { begin(g.seed + 1); sel = null; fx = []; } },
+  r: () => { if (g.over) { begin(g.seed + 1); paused = false; sel = null; fx = []; } },
 };
 KINDS.forEach((kind, i) => { KEYS[i + 1] = () => choose(kind); });
 const WAYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
