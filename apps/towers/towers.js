@@ -4,7 +4,7 @@ load("view.js");
 const seedAt = args.indexOf("--seed");
 begin(seedAt >= 0 ? Number(args[seedAt + 1]) || 1 : Date.now() % 1000000);
 
-let pick = "spark", sel = null, cur = { x: 3, y: 4 }, at = { x: 3, y: 4, r: 0 }, paused = false, speed = 1;
+let pick = "spark", sel = null, cur = { x: 3, y: 4 }, at = { x: 3, y: 4, r: 0 }, paused = false, speed = 1, preview = null;
 const KINDS = Object.keys(TOWERS);
 const under = () => g.towers.find(t => t.x === cur.x && t.y === cur.y);
 
@@ -25,7 +25,12 @@ function drawCursor() {
   ctx.lineWidth = 2 * k;
   to(reach, { x: x - mx, y: y - my, r: at.r * s, fill: c + "14", stroke: c + "88", visible: at.r > 0.1 });
   ctx.strokeStyle = c; ctx.strokeRect(x - s * 0.47, y - s * 0.47, s * 0.94, s * 0.94);
-  if (!t && ok) { ctx.globalAlpha = 0.5; shape(SHAPES[kind], x, y, s * 0.86, -Math.PI / 2, c); ctx.globalAlpha = 1; }
+  // With a tower chosen the hand can be elsewhere, and Enter builds there.
+  preview = pick && free(cur.x, cur.y) && g.coins >= TOWERS[pick].price ? { x: sel ? cur.x : at.x, y: sel ? cur.y : at.y } : null;
+  if (!preview) return;
+  const c2 = TOWERS[pick].color, px = X(preview.x), py = Y(preview.y);
+  if (sel) { ctx.strokeStyle = c2 + "88"; ctx.strokeRect(px - s * 0.47, py - s * 0.47, s * 0.94, s * 0.94); }
+  ctx.globalAlpha = 0.5; shape(SHAPES[pick], px, py, s * 0.86, -Math.PI / 2, c2); ctx.globalAlpha = 1;
 }
 // The cursor and its circle glide, fast and then settling, in about 200 ms.
 function glide(dt) {
