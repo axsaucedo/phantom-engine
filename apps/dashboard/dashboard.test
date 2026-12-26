@@ -149,6 +149,19 @@ wait 300
 js known.get(chosen).id === "maps"
 key Escape
 
+# The phantom that waits is the first that Tab goes to.
+js but("phantom", { state: "blocked", kind: "question", needs: "Shall I push to main?", waiting_since: 1798296400 })
+wait 400
+key Tab
+wait 300
+expect card
+expect sheet stroke "#ffb020"
+js known.get(chosen) === lead
+key Tab
+wait 300
+js known.get(chosen).id === "stations"
+key Escape
+
 # Every size, and back.
 copy 40.json live.json
 wait 800

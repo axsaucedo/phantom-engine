@@ -172,7 +172,7 @@ function show() {
   if (clear) part("clear", "threads", clear, () => [path({ d: clear, fill: "none", stroke: NEON, strokeWidth: 2.5, glow: 10 })]);
   for (const b of bubbles.values()) bubble(b);
   for (const a of list) session(a, near.has(a), at === a);
-  phantom(); footer(); if (at) card(at);
+  phantom(at === lead); footer(); if (at) card(at);
   sweep();
 }
 
@@ -214,13 +214,13 @@ function bubble(b) {
     lines > 0 && say(words, -w / 2, -h / 2 + big * 2.6, w, f, ink, { align: "center", maxLines: lines })], { x: b.x, y: b.y, from: { x: a.x, y: a.y } });
 }
 
-function phantom() {
+function phantom(held) {
   const a = lead, hue = !a ? "#3d2b69" : a.waits ? HUE.blocked : a.state === "working" ? NEON : HUE[a.state], more = waiting.length - [...bubbles.values()].filter(b => !b.red).length;
   const w = half ? 2 * cx - 16 : Math.min(R * 4.2, rx), words = !heard ? "" : !a ? (list.length ? "The phantom is not there" : "No sessions are open") : (a.waits ? "waits " + age(a) + ". " : "") + a.words;
   const lit = a && !["idle", "unknown"].includes(a.state), dark = { "#a870ff": "#2a1160", "#6d5a9c": "#1c1133", "#3d2b69": "#120a20" }[hue] ?? "#2b1030";
-  part("phantom", "core", JSON.stringify([hue, words.slice(0, 300), more, w, R, cx, cy]), () => {
+  part("phantom", "core", JSON.stringify([hue, words.slice(0, 300), more, w, R, cx, cy, held]), () => {
     const lines = half ? 4 : 3, y = R * 0.95, h = words ? Math.min(lines * 23.4, textHeight(words, 18, w)) : 0;
-    return [circle({ id: "orb", y: -R * 0.4, r: R, fill: { type: "radial", cx: 0.36, cy: 0.3, r: 0.85, stops: [[0, lit ? "#f6eaff" : hue], [0.32, hue], [1, dark]] }, glow: lit ? { size: R * 0.8, color: hue, strength: 0.8 } : 0 }), circle({ y: -R * 0.4, r: R * 1.2, stroke: hue + "66", strokeWidth: 2 }),
+    return [circle({ id: "orb", y: -R * 0.4, r: R, fill: { type: "radial", cx: 0.36, cy: 0.3, r: 0.85, stops: [[0, lit ? "#f6eaff" : hue], [0.32, hue], [1, dark]] }, glow: lit ? { size: R * 0.8, color: hue, strength: 0.8 } : 0 }), circle({ y: -R * 0.4, r: R * 1.2, stroke: held && a ? NEON : hue + "66", strokeWidth: held && a ? 3 : 2 }),
       words && say(words, -w / 2, y, w, 18, a?.waits ? HUE.blocked : DIM, { align: "center", maxLines: lines }),
       more > 0 && say(w < 150 ? "+" + more + " wait" : "and " + more + " more " + (more > 1 ? "wait" : "waits"), -w / 2, y + h + 4, w, 20, HUE.blocked, { align: "center", fontWeight: 600 })];
   }, { x: cx, y: cy });
@@ -268,7 +268,7 @@ function tell(s) { put(s); clearTimeout(end); end = setTimeout(() => put(""), 40
 function trouble(s) { clearTimeout(bad); if (s) { if (s !== trouble.now) bad = setTimeout(() => { trouble.now = s; put(s); }, 1500); } else if (trouble.now) { if (notice === trouble.now) put(""); trouble.now = ""; } }
 const STEP = { ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0] };
 on("key", e => {
-  const from = known.get(chosen), queue = [...waiting, ...broken];
+  const from = known.get(chosen), queue = [...(lead?.waits ? [lead] : []), ...waiting, ...broken];
   if (e.key === "q" || e.key === "Q") return quit(0);
   if (e.key === "Enter") return from && go(from);
   if (e.key === "Escape") { chosen = over = null; return show(); }
