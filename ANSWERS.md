@@ -151,7 +151,15 @@ In the guide: part 9
 
 > **You, on tmux:** ok then try it i want to know the spike.
 
-The trial is running while I write this, in a tmux of its own and not in yours. Without changes it does not work, since tmux throws the pictures away. I am trying a change that wraps them so that tmux lets them through. The mouse will only be exact to one letter there, since tmux does not know more. The result comes into this page and into the guide.
+**It works, with a small change to one file.** Pictures, clicks, dragging and the wheel all come through tmux, at 54 pictures a second. Two scenes side by side work, and so do hiding a window, detaching and attaching again. No tmux setting of yours has to change.
+
+One thing stays worse: the mouse is exact only to one letter, so what you drag moves in small jumps. I tried it with a tmux and a terminal of my own, and nobody has looked at it yet. It is not in the product. To see it, paste this in a ph pane, and end it with ctrl-c:
+
+```sh
+/opt/homebrew/bin/tmux -L e2d-try -f /dev/null new-session "tmp/target/release/e2d apps/home/home.js --data apps/home/agents/12.json"
+```
+
+**I recommend to take it in.** The cost is that every later change of the engine must be tried in tmux as well. What it took is in [the report of the trial](.github/adrs/001-engine-2d/research/tmux.md).
 
 In the guide: part 9
 

@@ -442,14 +442,14 @@ e2d needs three things from a terminal: that it shows pictures which stand in a 
 | ph in Ghostty | Yes. All was tried there |
 | Ghostty without ph | It should. Nobody has tried it |
 | iTerm2 | Perhaps. It has learned such pictures, and your version is 3.7.9. You said yes to a try, and it is still to be done |
-| tmux | Not today: version 3.4 throws the pictures away. The trial that you asked for comes next, and its result will stand here |
+| tmux | Not on main yet. The trial of 2026-12-26 works with a small change: pictures, clicks, dragging, two scenes side by side, detaching. The mouse is exact only to one letter. [The report](.github/adrs/001-engine-2d/research/tmux.md) |
 
 ### What you decided on 2026-12-26
 
 - **Mac only** is a design choice.
 - **Scripts are not restricted** for now.
 - **All small choices stay,** the orb stays sharp, and the wheel shall zoom in monitor too, which is not built yet.
-- **`q` ends timeline and disk, and `F` shows all everywhere.** Both are built and go in right after this guide.
+- **`q` ends timeline and disk, and `F` shows all in timeline, disk and monitor.** Both are in.
 - **To do, once the decisions are final:** the repository shall build from a fresh copy. Today the libraries that it needs lie in a folder that is not in git.
 - **The wish for ph goes to the session that builds it.** You wanted to understand it better:
 
@@ -472,7 +472,7 @@ e2d needs three things from a terminal: that it shows pictures which stand in a 
 4. **Shall it run in other terminals than ph in Ghostty?**
    - Yes: tmux and iTerm2 are kept working from now on, and every change is tried there too.
    - No: we try them once, write down the result, and stay with ph.
-   - I say no, until the trials show how much is lost there.
+   - I say yes for tmux, since the trial shows that only the exact mouse is lost. For iTerm2 I wait for its trial.
 
 ## 10. What could come next
 
