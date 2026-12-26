@@ -76,6 +76,7 @@ impl Play {
     fn sized(&mut self, w: u32, h: u32, cols: u32, rows: u32, now: f32) {
         let by = self.by();
         if let Err(e) = self.draw.resize((w / by, h / by)) { self.scene.wrong = e }
+        self.scene.paned(w as f32, h as f32);
         match &mut self.host {
             Host::Script(s) => if let Err(e) = s.sized([w, h, cols, rows]) { (self.fault, self.scene.wrong) = (e.clone(), e) },
             Host::Program(p) => p.sized([w, h, cols, rows]),

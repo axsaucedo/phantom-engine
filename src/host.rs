@@ -511,7 +511,7 @@ impl Script {
             (self.stamp, self.js, self.began, self.seen, self.broken, self.fresh) = (now_stamp, Js::new(), Some((w.now, w.clock)), w.now, false, true);
             self.js.run(include_str!("prelude.js"), "prelude.js")?;
             let [width, height, cols, rows] = self.screen;
-            self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {};", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
+            self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {}; stage.width = screen.width; stage.height = screen.height;", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
             let code = std::fs::read(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
             let code = String::from_utf8(code).map_err(|_| format!("{}: this file is not text in UTF-8", self.file))?;
             self.js.run(&code, &self.file)?;
