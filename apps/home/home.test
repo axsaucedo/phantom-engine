@@ -89,6 +89,28 @@ wait 800
 expect no card-atlas
 expect no detail
 
+# Also one that he only holds, and the light of one that waits leads to it.
+copy agents/12.json live.json
+wait 800
+down card-docs
+set live.json 0.state "none"
+expect card-docs still 900
+expect no card-home
+set live.json 4.state "none"
+wait 800
+up 1400,300
+wait 200
+expect no detail
+key Escape
+wait 400
+click light-ledger
+wait 400
+expect detail
+key Escape
+wait 300
+copy agents/12.json live.json
+wait 800
+
 # Names of every kind, and lists that nobody can read, which leave what was there.
 set live.json 3.pane "مراجعة التقرير"
 set live.json 4.pane "🚀 launch 👩‍🚀"
