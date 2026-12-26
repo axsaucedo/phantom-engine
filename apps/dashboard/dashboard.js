@@ -154,7 +154,7 @@ function sweep() {
 const say = (words, x, y, width, size, fill, more) => text({ x, y, width, maxLines: 1, text: words, fontSize: size, fill, ...more });
 const ring = (r, stroke, w = 2.5) => circle({ r, stroke, strokeWidth: w });
 
-let chosen = null, over = null, notice = "";
+let chosen = null, over = null, notice = "", sheet = null;   // the sheet is the card that is open: whose it is, and where
 const family = a => { let top = a; while (top.parent) top = top.parent; const all = new Set([top]); for (let n = -1; n !== all.size;) { n = all.size; for (const b of list) if (all.has(b.parent)) all.add(b); } return all; };
 
 function show() {
@@ -172,7 +172,7 @@ function show() {
   if (clear) part("clear", "threads", clear, () => [path({ d: clear, fill: "none", stroke: NEON, strokeWidth: 2.5, glow: 10 })]);
   for (const b of bubbles.values()) bubble(b);
   for (const a of list) session(a, near.has(a), at === a);
-  phantom(at === lead); footer(); if (at) card(at);
+  phantom(at === lead); footer(); sheet = null; if (at) card(at);
   sweep();
 }
 
@@ -232,9 +232,10 @@ function footer() {
   if (notice) part("notice", "front", notice + W, () => { const w = Math.min(W - 40, textWidth(notice, 20) + 44); return [rect({ x: (W - w) / 2, y: 12, width: w, height: 42, radius: 21, fill: "#27164a", stroke: "#553f87", strokeWidth: 1.5 }), say(notice, (W - w) / 2 + 18, 20, w - 36, 20, INK, { align: "center" })]; });
 }
 
-/** All that a session says, beside its light and never under the hand. */
+/** All that a session says, beside its light. */
 function card(a) {
-  const w = Math.min(560, W - 24), x = a === lead ? cx + R * 1.5 : a.s < 0 ? a.x + 36 : a.x - 36 - w, left = Math.max(12, Math.min(W - w - 12, x)), inner = w - 44;
+  // In a narrow pane it leaves the names free if it can, since the pointer walks along them.
+  const w = Math.min(560, half && a !== lead ? Math.max(300, a.x - 48) : W - 24), x = a === lead ? cx + R * 1.5 : a.s < 0 ? a.x + 36 : a.x - 36 - w, left = Math.max(12, Math.min(W - w - 12, x)), inner = w - 44;
   const state = (a.waits ? "waits " + age(a) + (a.state === "working" ? " and works on" : "") : SAYS[a.state]) + (a.parent ? ", started by " + a.parent.name : "");
   const rows = [[a.name, 26, INK, 700, 2], [state, 20, a.waits ? HUE.blocked : a.quiet ? DIM : a.hue, 600, 2], [a.about, 19, DIM, 400, 4], [a.needs, 21, HUE.blocked, 500, 6], [a.message === a.needs ? "" : a.message, 21, INK, 400, 10],
     ...a.children.slice(0, 8).map(c => [c.name + ": " + SAYS[c.state] + (c.question ? ": " + c.question : ""), 18, c.state === "blocked" ? HUE.blocked : DIM, 400, 2]), [a.children.length > 8 ? "and " + (a.children.length - 8) + " more" : "", 18, DIM, 400, 1]].filter(r => r[0]);
@@ -242,12 +243,15 @@ function card(a) {
   for (const [s, size, fill, weight, lines] of rows) { const t = Math.min(textHeight(s, size, inner, weight), lines * size * 1.3); if (h + t > H - 40) break; at.push([s, h, size, fill, weight, lines]); h += t + 8; }
   h += 12;
   const y = Math.max(10, Math.min(H - h - 10, (a === lead ? cy : a.y) - h / 2));
+  sheet = { a, x: left, y, w, h };
   part("card", "front", JSON.stringify([at, left, y]), () => [rect({ id: "sheet", x: left, y, width: w, height: h, radius: 18, fill: "#1a0f30f7", stroke: a.waits ? HUE.blocked : NEON, strokeWidth: 2, glow: 14 }), ...at.map(([s, dy, size, fill, fontWeight, maxLines]) => say(s, left + 22, y + dy, inner, size, fill, { fontWeight, maxLines }))]);
 }
 
 // ---- the hand
 
+const onSheet = (x, y) => sheet && x >= sheet.x && x <= sheet.x + sheet.w && y >= sheet.y && y <= sheet.y + sheet.h;
 function under(x, y) {
+  if (onSheet(x, y)) return sheet.a;
   for (const b of bubbles.values()) if (Math.hypot(x - b.x, y - b.y) <= b.r) return b.a;
   if (lead && Math.hypot(x - cx, y - cy + R * 0.4) <= R * 1.2) return lead;
   let best = null;

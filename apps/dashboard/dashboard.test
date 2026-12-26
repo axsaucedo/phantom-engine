@@ -162,6 +162,23 @@ wait 300
 js known.get(chosen).id === "stations"
 key Escape
 
+# A click on the open card goes to the session of the card, and not to one that lies under it.
+js globalThis.went = "", go = a => { went = a.id; }, true
+js put(l => l)
+wait 400
+size 60x40
+key Tab
+key Tab
+wait 300
+click sheet
+wait 100
+js chosen === "basket" && went === "basket"
+move sheet
+wait 300
+js known.get(over).id === "basket"
+size 105x61
+key Escape
+
 # Every size, and back.
 copy 40.json live.json
 wait 800
