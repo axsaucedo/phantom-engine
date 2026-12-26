@@ -62,6 +62,8 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
     let mut say = |what: &'static str, who: String| many.entry(what).or_default().push(who);
     // A large view over the rest, with a veil between: what is under it is out of play until it closes, and no fault.
     let under = |a: Rect, i: usize, before: usize| all.iter().any(|v| v.i > i && v.i < before && matches!(v.kind, "rect" | "shader" | "path") && v.alpha > 0.3 && covers(v.area, a) && v.area.width() * v.area.height() > a.width() * a.height() * 3.0 && filled(s, v));
+    // A box between two texts, such as a tip over a list, keeps them apart where they would meet.
+    let apart = |a: Rect, i: usize, before: usize| all.iter().any(|v| v.i > i && v.i < before && v.kind == "rect" && v.alpha > 0.6 && covers(v.area, a) && filled(s, v));
     for t in texts.iter().filter(|t| !under(t.area, t.i, usize::MAX)) {
         let tall = s.nodes[t.i].v.get("fontSize").and_then(|v| v.as_f64()).unwrap_or(24.0) as f32 * places[t.i].at.grow();
         let name = format!("{} \"{}\"", t.id, short(&t.text));
@@ -95,7 +97,7 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
             let (x, y) = (p.right.min(q.right) - p.left.max(q.left), p.bottom.min(q.bottom) - p.top.max(q.top));
             let least = a.area.height().min(b.area.height());
             // The same words twice are a shadow or a glow, and a box of letters has air above and below.
-            if x > 4.0 && y > least * 0.35 && a.text != b.text && a.alpha.min(b.alpha) > 0.3 && !under(if a.i < b.i { a.area } else { b.area }, a.i.min(b.i), a.i.max(b.i)) { say("stand on each other", format!("{} \"{}\" and {} \"{}\"", a.id, short(&a.text), b.id, short(&b.text))) }
+            if x > 4.0 && y > least * 0.35 && a.text != b.text && a.alpha.min(b.alpha) > 0.3 && !under(if a.i < b.i { a.area } else { b.area }, a.i.min(b.i), a.i.max(b.i)) && !apart(Rect::from_ltrb(p.left.max(q.left), p.top.max(q.top), p.right.min(q.right), p.bottom.min(q.bottom)), a.i.min(b.i), a.i.max(b.i)) { say("stand on each other", format!("{} \"{}\" and {} \"{}\"", a.id, short(&a.text), b.id, short(&b.text))) }
         }
     }
     for n in s.nodes.iter().filter(|n| n.v.get("interactive").or(n.v.get("draggable")).and_then(|v| v.as_bool()).unwrap_or(false)).take(80) {

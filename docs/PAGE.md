@@ -1,4 +1,4 @@
-# play: a 2D scene as a script
+# e2d: a 2D scene in a terminal pane
 
 You write one JavaScript file. `e2d app.js` runs it in a terminal pane and starts it anew whenever you save it. Nodes are plain objects: change a field and the picture follows. What you never set reads as its default: 0 for `x`, `y` and `rotation`, 1 for `scale` and `alpha`.
 
@@ -21,8 +21,10 @@ ball.on("click", async () => {
 - Each type is a function: `rect({...})`, `group({...}, [children])`. A node has `add`, `remove` (itself without an argument), `set({...})`, `to({...}, ms, ease)` (a promise; it moves numbers and pairs such as `scale: [2, 1]`; a later `to` of the same field takes over), `toFront()`, and `on(event, f)`. `onFrame` gives back a function that ends it: to move something for a while, end it when it is there, so that the picture rests. A burst of particles removes itself when it is over.
 - Events: `click pointerdown pointerup wheel drag drop` on a node. The global `on("click", f)` hears them wherever they are, also on empty ground, and `key` (`e.key` is a letter or `Enter Tab Space Escape Backspace Delete ArrowUp ArrowDown ArrowLeft ArrowRight Home End PageUp PageDown`, and `e.shift` says whether shift is held, for Tab and those behind it; a wheel event has it too if the terminal passes it on) and `pointermove` as well. A node behind others that hear nothing is hit through them. `drag` comes when the node has moved already, `drop` goes to the dragged node, after `pointerup`. An event has `x y` on the stage, `target`, `deltaX deltaY` for the wheel (deltaY is 1 or -1 a step, down is 1), and `on` for a drop (the interactive node under it). It goes on to the parent unless `e.stop()`. A node with `draggable: true` follows the hand by itself.
 - `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `textHeight(text, fontSize, width, fontWeight)`, `readText(file)`, `writeText(file, text)`, `load("other.js")` (looks beside your file). Files are named from the folder where e2d was started. There is no `import`, no network and no page.
-- With nothing in `onFrame` and no motion, nothing is drawn and it costs nothing. The `dt` of the first frame after a rest can be long, so limit it if you move things by it.
-- Ctrl C ends the application, whatever it does; all other keys are yours.
+- What `load` does not find beside your file comes from the library: `load("widgets.js")` has `card sign bar row column link graph board` for panels.
+- With nothing in `onFrame` and no motion, nothing is drawn and it costs nothing. What moves by itself goes at 20 pictures a second, a glide and a hand at 60. `stage.fps = 60` asks for more, for a game, and `stage.soft = true` draws half as many pixels each way, for a large shader of soft light. The `dt` of the first frame after a rest can be long, so limit it if you move things by it.
+- Ctrl C ends the application, whatever it does; all other keys are yours. `quit(code)` ends it from within, for a key such as q.
+- Many small shapes cost more than one `path` with all of them in it: draw a thousand marks of one colour as one path.
 - **Or draw as on the canvas of a browser:** `const ctx = canvas()` has paths, gradients, `fillText`, `save`, `rotate`, `shadowBlur` and the like, in the places of the stage. Call `clearRect` at the start of each frame.
 
 ## The world outside
@@ -41,14 +43,14 @@ The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself t
 
 | type | its own fields |
 |---|---|
-| `group` | holds others; `width`, `height` with `clip: true` cut off the shapes, text and images that are outside, and not light, particles or shaders |
+| `group` | holds others; `width`, `height` with `clip: true` cut off all that is outside, also light |
 | `rect` | `width` `height` `radius`; x, y is its top left corner |
 | `circle`, `ellipse` | `r`, or `rx` `ry`; x, y is the middle |
 | `arc` | a part of a circle: `r`, `start`, `end` in degrees, 0 to the right and on clockwise |
 | `line`, `polyline`, `polygon` | `x1 y1 x2 y2`, or `points: [[x, y], ..]` |
 | `path` | `d`, all of SVG's path language |
-| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `maxLines` to end the last line with "…" where more would follow (needs a `width`), `align` left center right, `lineHeight`; x, y is the top left, and the letters stand on y + 0.98 `fontSize`, so for two sizes on one line move the smaller one down by 0.98 of the difference. Without a `width`, center and right are round x |
-| `image` | `src` a PNG file, `width`, `height` |
+| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `maxLines` to end the last line with "…" where more would follow (needs a `width`), `align` left center right, `lineHeight`, `fontFamily: "mono"` for letters of one width, as for code; x, y is the top left, and the letters stand on y + 0.98 `fontSize`, so for two sizes on one line move the smaller one down by 0.98 of the difference. Without a `width`, center and right are round x |
+| `image` | `src` a PNG, JPEG or SVG file, `width`, `height` |
 | `particles` | round sparks of light. `rate` a second, or `burst`: so many at once, and then no more. `stretch: 10` makes them streaks, as rain. `life` in ms, `speed` in units a second, `direction` (-90 is up), `spread`, `gravity`, `size`, `sizeEnd`, `color`, `colorEnd`, `width` `height` of the area where they begin, with x, y as its top left corner. `life`, `speed` and the sizes can be `[least, most]` |
 | `shader` | `width` `height` (the whole stage if not said), `code`, `values`. See Shaders |
 
@@ -60,7 +62,9 @@ Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOf
 
 ## Shaders
 
-`code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node, which cannot be turned or mirrored. The pointer hits it, and by the box round it, as every shape but a circle. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
+`code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node, which can be turned and scaled as any other. The pointer hits it, and by the box round it, as every shape but a circle. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time. **Change values and never the text of `code`:** a new text is compiled, which stops the picture for a quarter of a second.
+
+A shader is read before it runs, since one without an end would stop the whole screen. Loops are `for (int i = 0; i < 40; i++)`: a counter that starts at a number, is compared with one that can be worked out, and moves by a fixed step; leave early with `break`. `while`, `do` and a function that calls itself are refused, and so are more than 100,000 rounds in all. One that takes more than 200 ms for a picture is stopped, and aim for less than 5 (`time` in a test says it). There is one channel, `iChannel0`; there are no other textures, buffers or frames before this one.
 
 ## Or a program in any language
 
@@ -88,6 +92,7 @@ for line in sys.stdin:
 - Print the whole scene every time, never a change. A node with the same `id` stays the same node: its animations go on, and with `"transition": 300` its numbers glide to the new ones.
 - The first event is `{"type": "resize", "width", "height", "cols", "rows"}`, and it comes again whenever the pane changes. Then `click pointerdown pointerup wheel` with `id` (null on empty ground), `x`, `y`, and `key`. A node hears the hand if it or a group round it has `"interactive": true`. One with `"draggable": true` follows the hand by itself, and at the end you get `{"type": "drop", "id", "on", "nodeX", "nodeY"}`. It glides back unless your next scene has it there.
 - With `"fps": 30` on the stage you also get `{"type": "frame", "t": seconds, "dt": seconds}` and `pointermove`. Leave it out if `animate` and `transition` are enough: then nothing runs when nothing moves.
+- `{"quit": 0}` as a line ends e2d with that code. Your last scene stands if you end without it. At ctrl-c you get SIGTERM, and have half a second before you and all that you started are killed.
 - Standard output is only for scenes. What goes to standard error is shown if the program ends.
 
 ## The look

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The memory stays where it is over 20,000 frames of shapes, words, shaders and nodes that are all other ones in each frame. Expected: our own rule. What is
-kept from frame to frame has a limit, so after the first thousands nothing may grow any more."""
+"""The memory stays where it is over 40,000 frames of shapes, words, shaders and nodes that are all other ones in each frame. Expected: our own rule. What is
+kept from frame to frame has a limit, so once that is full nothing may grow any more. That is after 17,000 frames of this, seen over 100,000 on 2026-12-26: 238 MB from there to the end."""
 from lib import *
 
 CODE = """
@@ -24,12 +24,12 @@ def memory(pid):
 
 t = Test(script(CODE), limit=280)
 seen = []
-for i in range(20):
+for i in range(40):
     for _ in range(17): t.ask("time")
     seen.append(memory(t.p.pid))
 print("      MB after each thousand frames:", " ".join(f"{m:.0f}" for m in seen))
-first, last = max(seen[4:10]), max(seen[14:])
-ok(f"20,400 frames: {first:.0f} MB, then {last:.0f}", last < first * 1.05 + 5 and not t.wrong(), t.wrong()[:3])
+first, last = sum(seen[18:24]) / 6, sum(seen[34:]) / 6
+ok(f"40,800 frames: {first:.0f} MB when all is full, then {last:.0f}", last < first * 1.02 and not t.wrong(), t.wrong()[:3])
 ok("and never more than 500 MB", max(seen) < 500, max(seen))
 t.end()
 end()

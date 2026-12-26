@@ -59,6 +59,7 @@ impl Test {
     fn tell(&mut self) {
         // Each line by itself, so that none of them looks like something that the engine says.
         LOG.with(|l| l.borrow_mut().drain(..).for_each(|l| l.split('\n').for_each(|l| println!("log: {}", l.chars().filter(|c| !c.is_control() || *c == '\t').collect::<String>()))));
+        if let Some(c) = QUIT.take() { println!("quit: {c}") }
         let wrong = self.play.scene.wrong.clone();
         if !wrong.is_empty() && self.said != wrong { self.wrong(&wrong) }
         self.said = wrong;
@@ -398,7 +399,7 @@ impl Test {
             }
             ["key", k] => {
                 let (k, shift) = k.strip_prefix("Shift+").map_or((k, false), |k| (k, true));
-                if k.chars().count() == 1 || NAMES.iter().any(|n| n.0 == k) { events = self.play.hand(&Event::Key(k.into(), shift || k.chars().any(char::is_uppercase)), now) }
+                if k.chars().count() == 1 || NAMES.iter().any(|n| n.0 == k) { events = self.play.hand(&Event::Key(k.into(), shift || k.chars().count() == 1 && k.chars().any(char::is_uppercase)), now) }
                 else { self.wrong(&format!("there is no key {k}. There are: letters, {}, and Shift+ before one", NAMES.map(|n| n.0).join(" "))) }
             }
             ["move", t] | ["click", t] | ["down", t] | ["up", t] | ["wheel", t, _] | ["drag", t, _] => {
