@@ -266,7 +266,13 @@ function under(x, y) {
 }
 let away = 0, end = 0, bad = 0;
 // The terminal does not say when the pointer leaves the pane, so what it was over is let go after a while.
-on("pointermove", e => { const a = under(e.x, e.y)?.id ?? null; clearTimeout(away); if (a) away = setTimeout(() => { over = null; show(); }, 30000); if (a !== over) { over = a; show(); } });
+// A card opens at once and does not glide, so 20 times a second is as good as 60 for an eye, with fewer pictures for the terminal.
+let hand = 0;
+on("pointermove", () => { hand ||= setTimeout(() => {
+  hand = 0; const a = under(pointer.x, pointer.y)?.id ?? null;
+  clearTimeout(away); if (a) away = setTimeout(() => { over = null; show(); }, 30000);
+  if (a !== over) { over = a; show(); }
+}, 50); });
 on("click", e => { const a = under(e.x, e.y); if (a) go(a); else if (chosen) { chosen = null; show(); } });
 const turn = by => { if (sheet?.most) { read += by; show(); } };
 on("wheel", e => { if (onSheet(e.x, e.y)) turn(e.deltaY * 60); });

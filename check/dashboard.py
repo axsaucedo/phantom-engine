@@ -56,6 +56,15 @@ ok("the minute is one picture", n == 1, n)
 for size in [(40, 20), (211, 64), (60, 40), (41, 21), (105, 61)]: p.size(*size); p.go(0.15)
 p.go(1.5); ok("sizes that follow each other end in the right one", p.picture()[:2] == (105 * 16, 60 * 33), p.picture()[:2])
 n = drawn(p, 2); ok("  and it rests again", n == 0, n)
+# The hand: nothing over empty ground or within one session, and never more than 20 pictures a second, whatever it passes over.
+def hand(p, seconds, where):
+    n, t, i = len(p.times), time.time(), 0
+    while time.time() < t + seconds: p.mouse("move", *where(i)); p.go(1 / 60); i += 1
+    return len(p.times) - n
+hand(p, 0.5, lambda i: (1200, 60)); p.go(0.3)
+n = hand(p, 2, lambda i: (1100 + i % 100, 40 + i % 60)); ok("a pointer over empty ground draws nothing", n == 0, n)
+n = hand(p, 2, lambda i: (200 + i % 100, 250 + i % 10)); ok("within one session it draws once", n == 1, n)
+n = hand(p, 2, lambda i: (250, 200 + i % 12 * 112)); ok(f"over another session at each move it draws {n / 2:.0f} a second, at most 20", 10 <= n <= 42, n)
 p.type("q"); ok("q ends it", p.gone() and p.code == 0, p.code); p.kill()
 
 # No ph at all.
