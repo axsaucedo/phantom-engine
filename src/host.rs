@@ -559,7 +559,7 @@ impl Script {
 
     /// A question of a test, or a change, as JavaScript. The answer is JSON.
     pub fn ask(&mut self, code: &str) -> Result<String, String> {
-        self.js.run(&format!("__ask({})", json!(code)), "ask.js").map_err(|e| e.rsplit_once(" (ask.js").map_or(e.clone(), |w| w.0.into()))
+        self.js.run(&format!("__ask({})", json!(code)), "ask.js").map_err(|e| if e.contains("variable: __ask") { "the script was stopped after its mistake, so nobody is left to ask. Mend it and start the test again".into() } else { e.rsplit_once(" (ask.js").map_or(e.clone(), |w| w.0.into()) })
     }
 
     /// What it wants next.

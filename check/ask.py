@@ -31,7 +31,7 @@ ok("it hears what the hand did, and what it changes is in the picture", got == [
 got, _ = js("js nothing.here", "js )", "js throw 5", "js hits")
 ok("a mistake is told, and the session goes on", len(got) == 4 and all(g.startswith("wrong:") for g in got[:3]) and "nothing" in got[0] and got[3] == "js: 0", got)
 ok("  without a place in a file that nobody has", not any(".js" in g for g in got), got)
-got, _ = js("js while (true) {}", "js hits"); ok("one without an end is stopped", got and got[0].startswith("wrong:"), got)
+got, _ = js("js while (true) {}", "js hits"); ok("one without an end is stopped, and after that it says that nobody is left to ask", "2 seconds" in got[0] and "start the test again" in got[-1], got)
 t = Test("run", "sh", "-c", """echo '{"children":[]}'; sleep 5"""); out = t.ask("wait 100", "js 1"); t.end()
 ok("a program is no script, and that is said", any(l.startswith("wrong:") and "JavaScript" in l for l in out), out)
 out, code = test(APP, "wait 50", "js"); ok("without a question it says how", code == 1 and any("js CODE" in l for l in out), out)
