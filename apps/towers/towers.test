@@ -258,6 +258,14 @@ js if (g.towers.length !== 1 || g.towers[0].hurt !== 14 || g.coins !== 10 || !pa
 js writeText(SAVE, "null"); again(); 1
 wait 300
 expect text "Not played yet"
+# Selling the last tower before the first wave is saved too, so it does not come back.
+size 100x31
+js globalThis.again = () => { kept = sound({}); readKept(); opened = false; begin(9); go("start"); }; play(0); 1
+key Enter
+key Enter
+key x
+wait 300
+js again(); if (kept.game) throw Error("the sold tower comes back")
 # Who watches is not stopped: when the frames stay away, a timer takes their place.
 js play(0); call(); 1
 wait 300

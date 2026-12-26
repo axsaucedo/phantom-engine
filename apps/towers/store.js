@@ -41,7 +41,7 @@ function keep() {
     }
     kept.game = null;
   } else if (g.queue.length || g.foes.length) kept.game = g.start;
-  else if (g.wave || g.towers.length) kept.game = snap();
+  else kept.game = begun() ? snap() : null;
   store();
 }
 function restore(o) {
