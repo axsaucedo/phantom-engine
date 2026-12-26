@@ -155,12 +155,13 @@ const say = (words, x, y, width, size, fill, more) => text({ x, y, width, maxLin
 const ring = (r, stroke, w = 2.5) => circle({ r, stroke, strokeWidth: w });
 
 let chosen = null, over = null, notice = "", sheet = null;   // the sheet is the card that is open: whose it is, and where
+const shown = () => known.get(over ?? chosen);
 const family = a => { let top = a; while (top.parent) top = top.parent; const all = new Set([top]); for (let n = -1; n !== all.size;) { n = all.size; for (const b of list) if (all.has(b.parent)) all.add(b); } return all; };
 
 function show() {
   if (!W) return;
   place(); float();
-  const at = known.get(over ?? chosen), near = at && at !== lead ? family(at) : new Set();
+  const at = shown(), near = at && at !== lead ? family(at) : new Set();
   for (const r of arcs) {
     let d = ""; for (let i = 0; i <= 12; i++) { const y = r.top + (r.end - r.top) * i / 12; d += (i ? "L" : "M") + edge(y, r.s).toFixed(1) + "," + y.toFixed(1); }
     const x = edge(r.top, r.s) + r.s * 26, w = r.s < 0 ? x - 16 : W - x - 16;
@@ -272,7 +273,7 @@ function tell(s) { put(s); clearTimeout(end); end = setTimeout(() => put(""), 40
 function trouble(s) { clearTimeout(bad); if (s) { if (s !== trouble.now) bad = setTimeout(() => { trouble.now = s; put(s); }, 1500); } else if (trouble.now) { if (notice === trouble.now) put(""); trouble.now = ""; } }
 const STEP = { ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0] };
 on("key", e => {
-  const from = known.get(chosen), queue = [...(lead?.waits ? [lead] : []), ...waiting, ...broken];
+  const from = shown(), queue = [...(lead?.waits ? [lead] : []), ...waiting, ...broken];
   if (e.key === "q" || e.key === "Q") return quit(0);
   if (e.key === "Enter") return from && go(from);
   if (e.key === "Escape") { chosen = over = null; return show(); }

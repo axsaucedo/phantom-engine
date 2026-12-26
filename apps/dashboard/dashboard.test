@@ -190,6 +190,18 @@ expect clear
 move 840,1900
 wait 300
 
+# Enter goes to the session whose card is open, also when the pointer opened it after a key chose another.
+key Tab
+move 840,1900
+move light-checkout
+wait 300
+expect text "The last page before somebody pays"
+key Enter
+wait 100
+js went === "checkout"
+move 840,1900
+key Escape
+
 # Every size, and back.
 copy 40.json live.json
 wait 800
