@@ -26,13 +26,13 @@ pub struct Draw {
 }
 type Room = objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2_metal::MTLTexture>>;
 
-/// 4 samples a pixel: with these the card fills any path by itself. Without them the processor draws a mask for each path that is not simple.
+/// 4 samples a pixel: with these the card fills any path by itself. Without them edges are a little smoother, and the processor draws a mask for each
+/// path that is not simple: 200 waves of 60 points took 120 ms a frame and not 6.
 fn wrap(gpu: &Gpu, context: &mut sk::DirectContext, size: (i32, i32)) -> Result<Surface, String> {
     // SAFETY: the picture lives in Gpu, and Skia keeps a hold of its own.
     let texture = unsafe { sk::backend_textures::make_mtl(size, sk::Mipmapped::Yes, &sk::mtl::TextureInfo::new(gpu.handles()[2]), "") };
-    let how = std::env::var("E2D_AA").unwrap_or_default();
-    let props = SurfaceProps::new_with_text_properties(if how == "d" { SurfacePropsFlags::DYNAMIC_MSAA } else { SurfacePropsFlags::empty() }, PixelGeometry::Unknown, 0.0, 1.0);
-    sk::surfaces::wrap_backend_texture(context, &texture, sk::SurfaceOrigin::TopLeft, if how.is_empty() { 4 } else { 0 }, ColorType::RGBA8888, None, Some(&props)).ok_or("Skia cannot draw on the graphics card".into())
+    let props = SurfaceProps::new_with_text_properties(SurfacePropsFlags::empty(), PixelGeometry::Unknown, 0.0, 1.0);
+    sk::surfaces::wrap_backend_texture(context, &texture, sk::SurfaceOrigin::TopLeft, 4, ColorType::RGBA8888, None, Some(&props)).ok_or("Skia cannot draw on the graphics card".into())
 }
 
 impl Draw {
