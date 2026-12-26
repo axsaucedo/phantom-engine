@@ -82,6 +82,8 @@ fn finish(c: &mut Child) -> Option<std::process::ExitStatus> {
 }
 
 static HERE: OnceLock<String> = OnceLock::new();
+/// The script itself, with its whole name.
+static OWN: OnceLock<String> = OnceLock::new();
 /// The folder of the script, or that where a program was started.
 pub fn here() -> &'static str {
     HERE.get_or_init(|| std::env::current_dir().map_or(".".into(), |d| d.display().to_string()))
@@ -326,7 +328,10 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         // As a script of its own and not by eval, which would keep its names to itself.
         "load" => {
             let file = if s(0).starts_with('/') { s(0) } else { format!("{}/{}", here(), s(0)) };
-            let code = if s(0) == "widgets.js" && !std::path::Path::new(&file).exists() { Ok(include_str!("../lib/widgets.js").to_string()) } else { read(file) };
+            let library = match s(0).as_str() { "widgets.js" => include_str!("../lib/widgets.js"), "ui.js" => include_str!("../lib/ui.js"), _ => "" };
+            // A script that has the name of a part of the library means that part and not itself.
+            let there = std::fs::canonicalize(&file).is_ok_and(|f| f.to_str() != OWN.get().map(String::as_str));
+            let code = if there || library.is_empty() { read(file) } else { Ok(library.to_string()) };
             code.and_then(|code| std::mem::ManuallyDrop::new(Js(c)).eval(&code, &s(0)).map(|_| Value::Null))
         }
         // It is known then, so that it does not come back, but what a script says itself is no news.
@@ -473,6 +478,7 @@ pub struct Script {
 impl Script {
     pub fn new(file: &str, args: &[String]) -> Script {
         let full = std::fs::canonicalize(file).map_or(file.to_string(), |f| f.display().to_string());
+        let _ = OWN.set(full.clone());
         let _ = HERE.set(full.rsplit_once('/').map_or(".".into(), |f| if f.0.is_empty() { "/".into() } else { f.0.to_string() }));
         ARGS.with(|a| *a.borrow_mut() = args.to_vec());
         Script { file: file.into(), js: Js::new(), stamp: None, began: None, seen: 0.0, broken: false, look: 0.0, fresh: false, tweens: false, frames: false, timer: None, screen: [0; 4], full: 128 << 20 }
