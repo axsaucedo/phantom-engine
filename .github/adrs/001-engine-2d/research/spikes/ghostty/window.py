@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """What a picture costs Ghostty: one window of our own, behind the owner's, with a ph, a home and a config of our own. The owner said yes to one.
-window.py TURNS SECONDS BIN_DIR. It says at the end for how long the window was in front, if it ever was, and stops what it started by process id."""
+window.py TURNS SECONDS BIN_DIR... [-- CASE...]. Several folders of e2d take turns in each case, so that they have the same load. A case is a word of its name. It says at the end for how long the window was in front, if it ever was, and stops what it started by process id."""
 import ctypes, json, os, pathlib, re, shutil, statistics, subprocess, sys, threading, time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "shared")]
 import measure
-turns, seconds, BIN = int(sys.argv[1]), float(sys.argv[2]), pathlib.Path(sys.argv[3])
+turns, seconds, more = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
+cut = more.index("--") if "--" in more else len(more)
+BINS, WORDS = [pathlib.Path(b) for b in more[:cut]], more[cut + 1:]
 T = measure.TMP; T.mkdir(parents=True); (T / "room").mkdir()
 HOME = T / "home"; (HOME / "stores").mkdir(parents=True)
 ENV = measure.NAMED | {"HOME": str(HOME), "PH_SOCK": str(T / "s"), "PH_DIR": str(HOME / ".ph"), "PH_STORES": str(HOME / "stores")}
@@ -76,27 +78,35 @@ try:
     if not (T / "size").exists():
         raise SystemExit("nothing runs in the window: " + ((T / "inside.log").read_text() if (T / "inside.log").exists() else "the program never started"))
     server = int(subprocess.run(["/usr/bin/pgrep", "-x", "WindowServer"], capture_output=True, text=True).stdout.split()[0])
-    # e2d and the projects, with their own made-up data. BIN is the folder of e2d.
-    e2d, apps = BIN / "e2d", HERE.parents[5] / "apps"
+    # e2d and the projects, with their own made-up data.
+    apps = HERE.parents[5] / "apps"
     agents = apps / "home/agents"
     quiet = T / "quiet.json"; quiet.write_text(json.dumps(json.loads((agents / "1.json").read_text())))
-    CASES = {
+    # A small sign that turns, at the left in the upper half, on a panel that stands still.
+    sign = T / "sign.js"; sign.write_text((HERE.parent / "play/show/neon.js").read_text() + "\nstage.add(rect({ x: 200, y: 200, width: 30, height: 30, fill: '#a870ff', animate: { rotation: { from: 0, to: 360, duration: 2000, repeat: true } } }));\n")
+    CASES = lambda e2d: {
         "a still picture": [e2d, HERE.parent / "play/show/neon.js"],
+        "a small sign on it": [e2d, sign],
+        "the map of home": [e2d, apps / "home/home.js", "--data", agents / "12.json"],
         "disk, at rest": [e2d, apps / "disk/disk.js", apps / "disk/made.json"],
         "home, the orb": [e2d, apps / "home/home.js", "--data", quiet],
         "home, the orb at half size": [e2d, "--half", apps / "home/home.js", "--data", quiet],
         "storm": [e2d, HERE.parent / "play/built/script/storm.js"],
     }
-    for shader in (False, True):
+    for shader in (False,) if WORDS else (False, True):
         config(shader); os.kill(pid, 31); time.sleep(2)   # SIGUSR2: it reads its config again
         for _ in range(turns):
-            for name, argv in CASES.items():
+            for name, BIN in [(n, b) for n in CASES(None) if not WORDS or any(w in n for w in WORDS) for b in BINS]:
+                argv = CASES(BIN / "e2d")[name]
                 pane = ph("new", "--", *argv); ph("focus", pane); time.sleep(2.5)
-                a, c, s, t = gpu([pid, server]), cpu(pid), cpu(daemon.pid), time.time()
+                if "map" in name: ph("send", pane, "--key", "Space"); time.sleep(1.5)
+                own = int(subprocess.run(["/usr/bin/pgrep", "-P", str(daemon.pid), "-f", str(BIN / "e2d")], capture_output=True, text=True).stdout.split()[-1])
+                if len(BINS) > 1: name += ", " + BIN.name
+                a, c, s, o, t = gpu([pid, server]), cpu(pid), cpu(daemon.pid), cpu(own), time.time()
                 time.sleep(seconds)
-                b, d, e, u = gpu([pid, server]), cpu(pid), cpu(daemon.pid), time.time()
+                b, d, e, q, u = gpu([pid, server]), cpu(pid), cpu(daemon.pid), cpu(own), time.time()
                 line = (ph("read", pane).strip().splitlines() or [""])[-1][-70:]
-                rows.setdefault((shader, name), []).append([100 * (d - c) / (u - t), 100 * (b[0] - a[0]) / (u - t), 100 * (b[1] - a[1]) / (u - t), 100 * (e - s) / (u - t), os.getloadavg()[0]])
+                rows.setdefault((shader, name), []).append([100 * (d - c) / (u - t), 100 * (b[0] - a[0]) / (u - t), 100 * (b[1] - a[1]) / (u - t), 100 * (e - s) / (u - t), 100 * (q - o) / (u - t), 100 * (d - c + e - s + q - o) / (u - t), os.getloadavg()[0]])
                 ph("close", pane); time.sleep(0.3)
 finally:
     stop = True
@@ -112,7 +122,7 @@ finally:
     else: print("the window is still there, pid", pid)
     shutil.rmtree(T, ignore_errors=True)
 print(f"our window was in front in {ahead} of {looks} looks, two a second")
-print(f"{'':34}{'Ghostty cpu %':>15}{'its card %':>12}{'WindowServer card %':>21}{'ph daemon %':>13}{'load':>7}")
+print(f"{'':34}{'Ghostty cpu %':>15}{'its card %':>12}{'WindowServer card %':>21}{'ph daemon %':>13}{'e2d %':>9}{'the three %':>13}{'load':>7}")
 for (shader, name), v in rows.items():
     m = [statistics.median(c) for c in zip(*v)]
-    print(f"{('ph shader, ' if shader else 'no shader, ') + name:45}{m[0]:6.1f}{m[1]:11.1f}{m[2]:14.1f}{m[3]:16.1f}{m[4]:11.0f}")
+    print(f"{('ph shader, ' if shader else 'no shader, ') + name:45}{m[0]:6.1f}{m[1]:11.1f}{m[2]:14.1f}{m[3]:16.1f}{m[4]:9.1f}{m[5]:13.1f}{m[6]:7.0f}")
