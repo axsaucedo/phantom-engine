@@ -363,8 +363,12 @@ impl Drop for Pane {
 
 /// Marks a file as never read, just before it is sent. macOS writes down when a file was read only if that is older than its last change.
 fn send_off(path: &PathBuf) {
-    let times = std::fs::FileTimes::new().set_accessed(SystemTime::UNIX_EPOCH).set_modified(SystemTime::now());
-    let _ = std::fs::OpenOptions::new().write(true).open(path).and_then(|f| f.set_times(times));
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
+    let at = |s, us| libc::timeval { tv_sec: s, tv_usec: us };
+    let name = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+    // By its name and not by opening it: a file that was open for writing is put on the disk when it is closed.
+    // SAFETY: a name that ends in 0 and two times, both read at once.
+    unsafe { libc::utimes(name.as_ptr(), [at(0, 0), at(now.as_secs() as _, now.subsec_micros() as _)].as_ptr()) };
 }
 
 fn was_read(path: &PathBuf) -> bool {

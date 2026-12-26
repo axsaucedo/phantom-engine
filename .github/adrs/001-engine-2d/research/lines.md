@@ -15,10 +15,10 @@
 | | Old | New |
 |---|---|---|
 | The terminal needs 0 ms more for a picture | whole | whole |
-| It needs 12 to 40 ms more, sizes from 149 by 51 to 300 by 110 cells | up to a quarter of the pictures torn, many of another size | whole |
+| It needs 12 to 40 ms more, sizes from 149 by 51 to 300 by 110 cells | of 379 pictures 4 torn, 88 of another size | none |
 | Steps that are right, both programs | 6 of 20 | 22 of 22, with two new ones for a tab that comes back |
 
-**In a real Ghostty** (`spikes/ghostty/tears.py`, a window of our own, never in front in any look): held up by 300 ms a picture, the old program shows one clean line across, in 1 of 292 shots. Held up by 400 ms and zoomed back and forth, it shows no picture in 75 of 80. The new one shows a whole picture in all 329 shots that worked. One old shot in 292 is few, so the count proves little by itself. The line in it is the proof that this fault looks like that. I did not see lines there without holding Ghostty up: every run went through the wrapper for heavy jobs, which slows our program to about 16 pictures a second.
+**In a real Ghostty** (`spikes/ghostty/tears.py`, a window of our own, never in front in any look): held up by 300 ms a picture, the old program shows one clean line across, in 1 of 292 shots. Held up by 400 ms and zoomed back and forth, it shows no picture in 75 of 80. The new one shows a whole picture in all 329 shots that worked, and in 60 more with the last build. One old shot in 292 is few, so the count proves little by itself. The line in it is the proof that this fault looks like that. I did not see lines there without holding Ghostty up: every run went through the wrapper for heavy jobs, which slows our program to about 16 pictures a second. At your 60 a file is written four times as often, so more pictures should be hit. That is reasoned and not measured.
 
 ## What was ruled out
 
@@ -33,7 +33,9 @@
 3. **If no file is free, the program waits.** So it never runs ahead of the terminal: at most two pictures wait, where it was ten. What is typed is still taken in.
 4. **The files have one length from the start,** 64 MB with nothing in them, and the command says how much to read (`S`). Only what is written takes room: 4 pictures now and not 8, so half the memory.
 
-It costs no speed that I could measure: 15 to 17 pictures a second before and after, 3% of a core for the test picture and 8 to 9% for the storm, no writes to the disk.
+It costs no speed that I could measure: 15 to 17 pictures a second before and after, 2 to 3% of a core for the test picture, no writes to the disk.
+
+**A trap for who builds it again:** set the time by the file's name (`utimes`). My first way opened the file for writing, and on closing it macOS put the picture on the disk: 120 MB a second with many small pictures, and a third more work.
 
 ## What is left
 
