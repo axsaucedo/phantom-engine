@@ -306,7 +306,7 @@ function overlay(fresh) {
   over = stage.add(group({}, [rect({ width: W, height: H, fill: "#0d0718", alpha: 0.72 })]));
   overSpots = [];
   if (showPath) {
-    const s = quoted(path(picked.node ?? picked.folder)), lines = Math.floor((H - 260) / (BODY * 1.3)), t = tail(s, w - 56, lines, BODY);
+    const s = quoted(path(picked.node ?? picked.folder)), lines = Math.max(1, Math.floor((H - 260) / (BODY * 1.3))), t = tail(s, w - 56, lines, BODY);
     const th = textHeight(t, BODY, w - 56);
     h = th + 118;
     kids.push(text({ x: 28, y: 22, text: "The path, as a shell takes it", fontSize: SMALL, fill: DIM }), text({ x: 28, y: 62, text: t, width: w - 56, fontSize: BODY, fill: INK }), text({ x: 28, y: 72 + th, text: "any key closes", fontSize: SMALL, fill: DIM }));
