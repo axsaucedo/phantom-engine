@@ -14,13 +14,13 @@ It has to be more complex than the four we have. You asked for "an actual game",
 
 **Why A:** it is the only one that needs both new things. It also needs no held keys, which ph drops today. No sound: that was left out by choice.
 
-## 2. Speed: numbers in place of text (started)
+## 2. Speed: numbers in place of text (done)
 
 1. The check first: the same random changes on both ways, compared by value and by pixel.
 2. The change itself, about 35 lines.
 3. **Done when** the check passes, all other checks pass, and 10,000 moving shapes take under 10 ms where they took 31.
 
-## 3. `js` (started, after 2)
+## 3. `js` (done)
 
 1. The checks first: ask a known value, change one and see it, make a mistake and go on.
 2. The command, about 15 lines, and a short part in the page that agents read.
