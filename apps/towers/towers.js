@@ -13,8 +13,10 @@ function layout() {
   k = Math.min(1.5, Math.max(1, Math.min(w / 1600, h / 990)));
   const head = 64 * k, foot = 44 * k, side = 350 * k, pad = 14 * k;
   s = Math.floor(Math.min((w - side - 3 * pad) / COLS, (h - head - foot) / ROWS));
-  mx = Math.round(pad + (w - side - 3 * pad - COLS * s) / 2); my = Math.round(head + (h - head - foot - ROWS * s) / 2);
-  drawLand(); build(w - pad - side, side, head, foot); wake();
+  // The map and the panel stay together in the middle, whatever the shape of the pane.
+  const high = Math.min(h, Math.max(head + ROWS * s + foot, 880 * k)), top = Math.round((h - high) / 2);
+  mx = Math.round((w - COLS * s - pad - side) / 2); my = Math.round(top + head);
+  drawLand(); build(mx + COLS * s + pad, side, top, high, head, foot); wake();
 }
 
 function drawCursor() {

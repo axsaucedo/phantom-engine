@@ -28,10 +28,10 @@ const cap = (parent, x, y, key) => {
 };
 const icon = (parent, kind, x, y, r, turn, color) => parent.add(polygon({ x, y, points: SHAPES[kind].map(([a, b]) => [a * r, b * r]), rotation: turn, fill: color }));
 
-function build(px, pw, head, foot) {
+function build(px, pw, from, high, head, foot) {
   for (const c of [...panel.children]) c.remove();
   buttons = {}; put = {}; coinsSeen = g.coins;
-  const H = stage.height, pad = 14 * k, u = n => n * k, hy = 16 * k;
+  const H = from + high, pad = 14 * k, u = n => n * k, hy = from + 16 * k;
   // The row above.
   icon(panel, "mite", mx + u(14), hy + u(17), u(11), 0, "#ff5e87"); word(panel, "lives", mx + u(34), hy, 28, { fontWeight: 700 });
   icon(panel, "shell", mx + u(174), hy + u(17), u(12), 0, "#a870ff"); word(panel, "coins", mx + u(196), hy, 28, { fontWeight: 700 });
@@ -42,7 +42,7 @@ function build(px, pw, head, foot) {
     cap(b, u(8), u(8), key); word(b, id + "-word", u(46), u(9), 22);
   }
   // The four towers.
-  const top = head, ch = u(74);
+  const top = from + head, ch = u(74);
   KINDS.forEach((kind, i) => {
     const t = TOWERS[kind], b = button(panel, "buy-" + kind, px, top + i * (ch + u(8)), pw, ch, () => choose(kind));
     cap(b, u(10), u(23), String(i + 1)); icon(b, kind, u(74), ch / 2, u(50), kind === "nova" || kind === "frost" ? 0 : -90, t.color);
@@ -111,7 +111,7 @@ function refresh(dt) {
     for (const c of [...put.nextIcons.children]) c.remove();
     for (let i = 0; i < 3; i++) {
       const [foe, n] = plan[i] || [];
-      to(put["next" + i], { text: foe ? `${n} ${n === 1 ? FOES[foe].name : FOES[foe].many}` : "" });
+      to(put["next" + i], { text: foe ? `${n} ${n === 1 ? FOES[foe].name : FOES[foe].many}${FOES[foe].says ? ", " + FOES[foe].says : ""}` : "" });
       if (foe) put.nextIcons.add(foe === "plain" ? circle({ y: i * 28 * k, r: 8 * k, fill: FOES[foe].color }) : polygon({ y: i * 28 * k, points: SHAPES[foe].map(([a, b]) => [a * 9 * k, b * 9 * k]), fill: FOES[foe].color }));
     }
   }

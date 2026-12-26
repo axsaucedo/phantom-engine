@@ -5,7 +5,7 @@ const BENDS = [[-1, 2], [5, 2], [5, 6], [1, 6], [1, 11], [9, 11], [9, 2], [14, 2
 // Distances in tiles, times in seconds. Blue and purple is yours, pink is theirs.
 const TOWERS = {
   spark: { name: "Spark", price: 50, color: "#00b0ff", range: 2.6, hurt: 7, every: 0.28, speed: 13, says: "quick, weak hits",
-    better: [{ name: "Faster", price: 45, says: "fires half as fast again", every: 0.19 }, { name: "Sharper", price: 60, says: "hits twice as hard", hurt: 14 }] },
+    better: [{ name: "Faster", price: 45, says: "fires half again as fast", every: 0.19 }, { name: "Sharper", price: 60, says: "hits twice as hard", hurt: 14 }] },
   nova: { name: "Nova", price: 90, color: "#6f7dff", range: 2.4, hurt: 20, every: 1.1, speed: 7, area: 1.1, says: "hits all in a circle",
     better: [{ name: "Wider", price: 60, says: "a much larger circle", area: 1.7 }, { name: "Heavier", price: 85, says: "hits twice as hard", hurt: 40 }] },
   frost: { name: "Frost", price: 70, color: "#8fe3ff", range: 2.5, hurt: 3, every: 0.9, speed: 9, area: 0.9, slow: 0.45, says: "slows what it hits",
@@ -15,10 +15,10 @@ const TOWERS = {
 };
 const FOES = {
   plain: { name: "drifter", many: "drifters", hp: 42, speed: 1.5, coins: 5, r: 0.24, color: "#ff5e87" },
-  quick: { name: "dart", many: "darts", hp: 30, speed: 2.7, coins: 5, r: 0.22, color: "#ff8fd0" },
+  quick: { name: "dart", many: "darts", says: "fast", hp: 30, speed: 2.7, coins: 5, r: 0.22, color: "#ff8fd0" },
   mite: { name: "mite", many: "mites", hp: 13, speed: 1.9, coins: 2, r: 0.14, color: "#ffb3c7" },
-  shell: { name: "shell", many: "shells", hp: 90, speed: 1.15, coins: 11, r: 0.3, armour: 6, color: "#d76bff" },
-  boss: { name: "BOSS", many: "BOSSES", hp: 850, speed: 0.85, coins: 90, r: 0.5, armour: 3, takes: 5, color: "#ff3fd0" },
+  shell: { name: "shell", many: "shells", says: "weak hits bounce off", hp: 90, speed: 1.15, coins: 11, r: 0.3, armour: 6, color: "#d76bff" },
+  boss: { name: "BOSS", many: "BOSSES", says: "takes 5 lives", hp: 850, speed: 0.85, coins: 90, r: 0.5, armour: 3, takes: 5, color: "#ff3fd0" },
 };
 const PLAN = [[["plain", 8]], [["plain", 13]], [["plain", 6], ["quick", 9]], [["mite", 26]], [["plain", 9], ["shell", 5]], [["quick", 10], ["boss", 1]],
   [["mite", 38], ["quick", 10]], [["shell", 13]], [["plain", 18], ["quick", 18]], [["mite", 34], ["boss", 1]], [["shell", 16], ["quick", 20]], [["mite", 40], ["shell", 10], ["boss", 2]]];
