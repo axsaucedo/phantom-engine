@@ -23,6 +23,9 @@ tab: build ## a tab in this ph with an agent at the left and home at the right, 
 timeline: build ## what the agents did over hours and days: make timeline A="--days 2"
 	@$(E2D) $(CURDIR)/apps/timeline/timeline.js $(A)
 
+dashboard: build ## the sessions of this ph round the phantom, and who waits for you: make dashboard A="--data FILE" for a made list
+	@$(E2D) $(CURDIR)/apps/dashboard/dashboard.js $(A)
+
 disk: build ## where the space of a folder goes: make disk A=FOLDER, else this one
 	@$(E2D) $(CURDIR)/apps/disk/disk.js $(or $(A),$(CURDIR))
 
@@ -34,7 +37,7 @@ monitor: build ## a made build as it happens. For yours: python3 <this folder>/a
 
 test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
 	@bad=0; printf '%s\n' $(or $(C),guard hit text told moves ask judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
-	for c in $(if $(C),,pace tears projects timeline); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
+	for c in $(if $(C),,pace tears projects timeline dashboard); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
 
 lint: ## clippy, and every warning is a mistake
 	@sh $(CURDIR)/build.sh clippy -- -D warnings
