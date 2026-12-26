@@ -124,3 +124,5 @@ if __name__ == "__main__":
         main()
     except (ValueError, OSError) as e:
         sys.exit(f"scan.py: {e}")
+    except (LookupError, TypeError, AttributeError):
+        sys.exit("scan.py: this is no export of ncdu")
