@@ -121,7 +121,7 @@ function refresh(dt) {
     put.end.visible = true; put.end.to({ alpha: 1 }, 200, "ease-out");
   } else if (!g.over && put.end.visible) { put.end.visible = false; put.end.alpha = 0; }
   state(buttons.again, !g.over);
-  to(put["call-word"], { text: g.over ? "it is over" : !callable() ? g.queue.length ? "still coming" : "the last wave" : g.wave ? `send it now, +${early()}` : "send the first wave" });
+  to(put["call-word"], { text: g.over ? "it is over" : !callable() ? g.queue.length ? "still coming" : "the last wave" : g.wave ? `send it now, +${early() + (g.wait === null ? cleared() : 0)}` : "send the first wave" });
   state(buttons.call, !callable(), false);
   to(put.keys, { text: g.over ? "r  play again     q  quit" : "1-4 tower   arrows move   enter place or select   u i improve   t aim   x sell   n wave   p pause   f speed   q quit" });
   return coinsSeen !== g.coins;

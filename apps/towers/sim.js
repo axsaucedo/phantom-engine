@@ -96,9 +96,12 @@ function sell(t) {
 }
 
 const early = () => g.wave ? Math.ceil(g.wait ?? 15) : 0;
+const cleared = () => 20 + 5 * g.wave;
 const callable = () => !g.over && !g.queue.length && g.wave < WAVES;
 function call() {
   if (!callable()) return false;
+  // Who calls before the wave is cleared gets the coins for clearing it now: an early call has to be worth it.
+  if (g.wave && g.wait === null) g.coins += cleared();
   g.coins += early(); g.wait = null;
   // Kinds overlap, so that a wave is not one kind after the other.
   L.plan[g.wave].forEach(([kind, n], i) => { let s = i * 4; for (let j = 0; j < n; j++) { g.queue.push({ kind, at: g.t + s }); s += GAP[kind] * (0.8 + 0.4 * roll()); } });
@@ -177,7 +180,7 @@ function step(dt = STEP) {
   g.foes = g.foes.filter(e => e.hp > 0);
   if (g.lives <= 0) { g.over = "lost"; tell("over"); return; }
   if (g.wave && !g.queue.length && !g.foes.length && g.wait === null) {
-    g.coins += 20 + 5 * g.wave; tell("clear", { n: g.wave });
+    g.coins += cleared(); tell("clear", { n: g.wave });
     if (g.wave === WAVES) { g.over = "won"; tell("over"); return; }
     g.wait = 15;
   }

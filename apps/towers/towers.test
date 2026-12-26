@@ -60,6 +60,13 @@ expect text "speed x2"
 js globalThis.t0 = g.t; 1
 wait 1000
 js Math.round((g.t - t0) * 10) / 10
+# Sending the next wave early is worth it: the coins for a cleared wave are paid as well.
+size 100x31
+js begin(3); paused = false; speed = 1; sel = null; pick = "spark"; cur = { x: 3, y: 4 }; wake(); 1
+wait 400
+js call(); wake(); 1
+wait 12000
+js if (g.queue.length || !g.foes.length) throw Error("the wave is not under way"); globalThis.before = g.coins; call(); if (g.coins - before < 25 + 15) throw Error("early gave " + (g.coins - before))
 # It is lost when nobody defends: 8 and 13 drifters are more than 20 lives.
 js begin(3); paused = false; speed = 2; sel = null; wake()
 wait 300
