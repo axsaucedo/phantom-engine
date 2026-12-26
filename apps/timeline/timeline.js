@@ -25,7 +25,7 @@ const short = path => path.startsWith(home + "/") ? "~" + path.slice(home.length
 
 // ---- the sessions
 
-let D = null, problem = "", readAt = 0, groups = [], query = "", typing = false;
+let D = null, problem = "", readAt = 0, hand = 0, groups = [], query = "", typing = false;
 const now = () => D ? D.now + (performance.now() - readAt) / 1000 : 0;
 // The first in a sorted list that is not before t.
 const first = (list, t) => { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m] < t) a = m + 1; else b = m; } return a; };
@@ -76,7 +76,8 @@ const worked = s => s.work.reduce((n, w) => n + w[1] - w[0], 0) + Math.max(0, un
 async function read() {
   const more = args.flatMap((x, i) => ["--days", "--home", "--cache"].includes(x) && args[i + 1] ? [x, args[i + 1]] : []);
   try { take(await run({ limit: 600000 }, "python3", here + "/sessions.py", ...more)); } catch (e) { problem = "sessions.py failed: " + clean(e?.message ?? e).slice(0, 200); rebuild(); }
-  setTimeout(read, D?.sessions.some(s => s.state) ? 15000 : 60000);
+  // Reading costs some percent of a core, and nothing tells us that our tab is not in front. After five minutes without a hand once a minute will do.
+  setTimeout(read, D?.sessions.some(s => s.state) && performance.now() - hand < 300000 ? 15000 : 60000);
 }
 
 // ---- where everything is
@@ -396,6 +397,7 @@ function click(x, y) {
   const r = y > top && y < bottom && laneRows().find(r => r.y <= y - top + view.y && r.y + r.h > y - top + view.y);
   if (r && !(goal.p && r === chosen)) choose(r, true); else if (goal.p) shut();
 }
+for (const e of ["pointermove", "wheel", "key"]) on(e, () => { hand = performance.now(); });
 on("pointerdown", e => { press = { x: e.x, y: e.y, from: { ...view }, moved: false, story: goal.p > 0 && e.x > W - side && e.y > top - 66 }; });
 on("pointermove", e => {
   hover = { x: e.x, y: e.y }; if (!pointer.down) { press = null; probe = null; return point(); }
