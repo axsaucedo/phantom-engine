@@ -323,6 +323,7 @@ class Monitor:
 
     def key(self, key):
         steps = self.make.steps
+        key = {"h": "ArrowLeft", "j": "ArrowDown", "k": "ArrowUp", "l": "ArrowRight"}.get(key, key)
         if key == "q":
             raise SystemExit
         if key == "r" and self.make.code is not None:
