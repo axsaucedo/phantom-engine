@@ -68,5 +68,10 @@ $new
 focus home"
 echo '[{"pane":"home","state":"idle"},{"pane":"home-view","state":"none"}]' > "$LIST"
 sh "$here/open.sh"; asked "open.sh goes to what is there" "focus home"
+# ph puts a new pane at the right of the one that is there, so the two change places and the agent is at the left again.
+echo '[{"pane":"home-view","state":"none"}]' > "$LIST"
+sh "$here/open.sh"; asked "open.sh puts a new agent at the left of home" "new -n home --right home-view
+swap-pane home --back
+focus home"
 [ $bad = 0 ] && echo "home: all is well"
 exit $bad

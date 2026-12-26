@@ -94,10 +94,14 @@ impl Pane {
         extern "C" fn over(_: libc::c_int) {
             OVER.store(true, Ordering::Relaxed);
         }
-        // SAFETY: the handler only sets a flag.
+        // SAFETY: the handler only sets a flag, and the others have none.
         unsafe {
             for s in [libc::SIGHUP, libc::SIGTERM, libc::SIGINT, libc::SIGQUIT] {
                 libc::signal(s, over as *const () as libc::sighandler_t);
+            }
+            // Who touches the terminal from the background is stopped by these, and that is where we are once a shell above us has ended with the pane.
+            for s in [libc::SIGTTIN, libc::SIGTTOU] {
+                libc::signal(s, libc::SIG_IGN);
             }
         }
         let (send, heard) = channel();

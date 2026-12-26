@@ -38,7 +38,7 @@ The lines of recipes run in a small shell script of ours, so a makefile that pri
 
 | Key | Hand | |
 |---|---|---|
-| arrows | click on a card | choose a step |
+| arrows, or `h j k l` | click on a card | choose a step |
 | Tab | | the next that runs, or that failed |
 | Escape | click on "follow" | follow what runs again |
 | Enter | click on the output | all of the pane for the output, and back |

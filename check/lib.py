@@ -59,7 +59,7 @@ class Test:
         from PIL import Image
         f = name or str(TMP / f"shot-{os.getpid()}.png")
         self.ask("shot " + f)
-        return np.asarray(Image.open(f).convert("RGB")).astype(int)
+        return np.asarray(Image.open(f).convert("RGB")).astype(np.int32)
 
     def end(self):
         """Closes its input. Gives the code that it ends with."""
@@ -88,13 +88,13 @@ def test(code, *commands, args=(), **more):
 
 class Pane:
     """A terminal of our own that answers the size of a cell, as ph does. Nothing is shown anywhere."""
-    def __init__(self, *args, cols=80, rows=25, cell=(14, 30), flags=(), blind=False):
+    def __init__(self, *args, cols=80, rows=25, cell=(14, 30), flags=(), blind=False, program=None):
         self.blind = blind
         self.cell, self.got, self.times, self.seen = cell, b"", [], 0
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(TMP)
-            os.execv(E2D, [E2D, *flags, *args])
+            os.execv(program or E2D, [program or E2D, *flags, *args])
         self.size(cols, rows)
         self.before = termios.tcgetattr(self.fd)
         self.code = None

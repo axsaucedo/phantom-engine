@@ -4,6 +4,7 @@ import os, pathlib, shutil, subprocess, sys, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "apps/monitor")); sys.dont_write_bytecode = True
 import steps
+for k in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL"): os.environ.pop(k, None)   # of make test
 os.environ.pop("MAKEFLAGS", None)   # whoever runs us may have set his own, and what runs side by side would differ
 bad = 0
 def ok(what, is_ok, more=""):
@@ -19,6 +20,7 @@ CASES = {
   "bash": (["all"], "SHELL := /bin/bash\nall:\n\t@shopt -q posix && echo posix || echo real bash\n"),
   "asks the shell": (["all"], "V := $(shell echo from the shell)\nall:\n\t@echo $(V) $(shell echo late)\n"),
   "calls itself": (["all"], "all: one\n\t@$(MAKE) -s two\none:\n\t@echo one\ntwo:\n\t@echo two level $$MAKELEVEL\n"),
+  "calls a make that runs two at once": (["-j3", "all"], "all:\n\t@$(MAKE) -s one two\none two:\n\t@touch $@.here; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do [ -e one.here ] && [ -e two.here ] && exec echo $@ met the other; sleep 0.1; done; echo $@ was alone\n"),
   "in a folder": (["all"], "all:\n\t@mkdir -p sub; printf 'x:\\n\\t@echo in x\\n' > sub/Makefile; $(MAKE) -s -C sub x\n"),
   "files": (["out.txt"], "out.txt: in.txt\n\tcp in.txt out.txt\nin.txt:\n\techo in > in.txt\n"),
   "patterns": (["all"], "all: a.o b.o\n\t@cat a.o b.o\n%.o: %.c\n\t@cp $< $@\na.c b.c:\n\t@echo $@ > $@\n"),

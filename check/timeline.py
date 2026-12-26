@@ -81,6 +81,13 @@ try:
                 l = datetime.fromtimestamp(t, z); x = 460 + (t - a) * px
                 if l.minute == 0 and l.hour % every == 0 and (every == 1 or l.fold == 0) and 460 + 32 < x < 2352 - 32: want.append((x, l.strftime("%H:%M")))
             ok(f"{zone} {y}-{m:02}-{d:02}, every {every} h: {len(want)} marks where they belong", [w for _, w in got] == [w for _, w in want] and all(abs(g[0] + 26 - w[0]) < 6 for g, w in zip(got, want)), (got, want))
+    # How often it reads: with a stand-in for python3 that counts, and one session at work.
+    (T / "bin").mkdir(); (T / "bin/python3").write_text(f'#!/bin/sh\necho x >> {T}/reads\ncat {data("work.json", [dict(id="a", project="/work/a", title="one", live=True, work=[[NOW - 900, NOW]], calls=[], asks=[])])}\n'); (T / "bin/python3").chmod(0o755)
+    was = os.environ["PATH"]; os.environ["PATH"] = f"{T}/bin:{was}"
+    def reads(s): (T / "reads").write_text(""); c, out = test(s); return len((T / "reads").read_text().split())
+    first, later, back = reads("wait 240000\n"), reads("wait 1200000\n"), reads("wait 1200000\nkey l\nwait 240000\n")
+    os.environ["PATH"] = was
+    ok("it reads four times a minute while there is a hand, and once a minute after five without", 14 <= first <= 18 and 30 <= later <= 38 and back - later >= 10, (first, later, back))
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print(f"{bad} failed"); sys.exit(bad > 0)

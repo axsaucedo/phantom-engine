@@ -27,7 +27,7 @@ disk: build ## where the space of a folder goes: make disk A=FOLDER, else this o
 	@$(E2D) $(CURDIR)/apps/disk/disk.js $(or $(A),$(CURDIR))
 
 monitor: build ## a made build as it happens. For yours: python3 <this folder>/apps/monitor/monitor.py -j4 TARGET, in its folder
-	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/apps/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/apps/monitor/demo.mk)
+	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/apps/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/apps/monitor/demo.mk) || :
 
 test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
 	@bad=0; printf '%s\n' $(or $(C),guard hit text told judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
