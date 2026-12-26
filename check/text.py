@@ -74,4 +74,9 @@ def edge(code):
     return ((a > 20) & (a < 235)).sum() / max(1, (a >= 235).sum())
 big, scaled = edge("text({ x: 100, y: 100, text: 'Sharp', fontSize: 300, fill: '#fff' })"), edge("text({ x: 100, y: 100, text: 'Sharp', fontSize: 10, scale: 30, fill: '#fff' })")
 ok("text is as sharp under a scale of 30", scaled < big * 1.3 + 0.01, (big, scaled))
+t = Test(script("const w = s => textWidth(s, 30, 450, 'mono'); console.log('widths', w('iiii'), w('MMMM'), w('0000'), textWidth('iiii', 30), textWidth('MMMM', 30)); stage.add(text({ text: 'fn main()', fontFamily: 'mono' }));"))
+t.ask("wait 50")
+w = [float(v) for v in [l for l in t.all if "widths" in l][0].split()[2:]]
+ok("letters of one width have one width, and the others not", w[0] == w[1] == w[2] > 60 and w[3] < w[4] / 2 and not t.wrong(), w)
+t.end()
 end()

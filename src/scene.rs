@@ -19,7 +19,7 @@ const TYPES: [(&str, &str); 13] = [
     ("polygon", "points"),
     ("path", "d"),
     ("arc", "r radius start end"),
-    ("text", "text fontSize fontWeight align width lineHeight maxLines"),
+    ("text", "text fontSize fontWeight align width lineHeight maxLines fontFamily"),
     ("image", "src width height"),
     ("shader", "width height code values"),
     ("particles", "rate burst stretch life speed direction spread gravity size sizeEnd color colorEnd width height"),
@@ -300,7 +300,7 @@ impl Scene {
             }
             let numbers = |x: &Value, least: usize, most: usize| x.as_array().is_some_and(|a| (least..=most).contains(&a.len()) && a.iter().all(|v| v.as_f64().is_some_and(|v| v.abs() <= MOST)));
             let want = match k.as_str() {
-                "id" | "type" | "text" | "d" | "src" | "code" | "align" | "blend" | "lineCap" => ("a text", x.is_string()),
+                "id" | "type" | "text" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" => ("a text", x.is_string()),
                 "children" | "points" => ("a list", x.is_array()),
                 "dash" => ("a list of numbers from 0 to 100000, such as [12, 8], and not all 0", numbers(x, 0, 1000) && x.as_array().unwrap().iter().all(|v| v.as_f64() >= Some(0.0)) && (x.as_array().unwrap().is_empty() || x.as_array().unwrap().iter().any(|v| v.as_f64() > Some(0.0)))),
                 "visible" | "interactive" | "draggable" | "clip" | "soft" => ("true or false", x.is_boolean()),
@@ -320,6 +320,7 @@ impl Scene {
         let text = |k: &str| o.get(k).and_then(Value::as_str);
         let raw = |k: &str| o.get(k).and_then(Value::as_f64).map(|v| v as f32);
         let is = |k: &str| o.get(k).and_then(Value::as_bool);
+        if let Some(a) = text("fontFamily").filter(|a| *a != "mono") { return Err(say(format!("\"fontFamily\" cannot be \"{a}\". It is \"mono\", for letters of one width, or left out"))) }
         if let Some(a) = text("align").filter(|a| !["left", "center", "right", "start", "middle", "end"].contains(a)) { return Err(say(format!("\"align\" cannot be \"{a}\". It is one of: left center right"))) }
         let cap = match text("lineCap") { None | Some("round") => PaintCap::Round, Some("butt") => PaintCap::Butt, Some("square") => PaintCap::Square, Some(c) => return Err(say(format!("\"lineCap\" cannot be \"{c}\". It is one of: round butt square"))) };
 
@@ -452,7 +453,7 @@ impl Scene {
             "text" => {
                 let raw = |k: &str, or: f32| n.v.get(k).and_then(Value::as_f64).map_or(or, |v| v as f32);
                 let w = f(W);
-                Shape::Text(draw::lay(n.str("text"), f(FONT), raw("fontWeight", 450.0), (!w.is_nan()).then_some(w.max(1.0)), match n.str("align") { "center" | "middle" => 0.5, "right" | "end" => 1.0, _ => 0.0 }, raw("lineHeight", 1.3), raw("maxLines", 0.0) as usize))
+                Shape::Text(draw::lay(n.str("text"), f(FONT), raw("fontWeight", 450.0), (!w.is_nan()).then_some(w.max(1.0)), match n.str("align") { "center" | "middle" => 0.5, "right" | "end" => 1.0, _ => 0.0 }, raw("lineHeight", 1.3), raw("maxLines", 0.0) as usize, n.str("fontFamily") == "mono"))
             }
             _ => Shape::Path(n.path.clone()?),
         })

@@ -80,6 +80,22 @@ for what, stop in [("its input ends", None), ("SIGTERM", signal.SIGTERM), ("SIGI
     for k in left:
         os.kill(k, signal.SIGKILL)
 
+# An application ends by itself, with a code, and a program hears that it is over before it is killed.
+HEARS = "import signal, sys, time\ndef end(*a):\n    open(sys.argv[1], 'w').write('heard')\n    sys.exit(0)\nsignal.signal(signal.SIGTERM, end)\nprint('{\"children\": [{\"type\": \"rect\"}]}', flush=True)\nfor line in sys.stdin:\n    if '\"q\"' in line: print('{\"quit\": 5}', flush=True)\n"
+for what, key, code, make in [
+    ("quit(3) in a script", "q", 3, lambda f: [script("stage.add(rect({})); on('key', e => { if (e.key === 'q') quit(3); });")]),
+    ("a program that prints quit", "q", 5, lambda f: ["run", "python3", script(HEARS, "app.py"), str(f)]),
+    ("ctrl-c to a program", "\x03", 0, lambda f: ["run", "python3", script(HEARS, "app.py"), str(f)])]:
+    f = folder() / "heard"
+    p = Pane(*make(f))
+    p.go(8, b"\x1b_Ga=T")
+    p.go(0.5)
+    p.type(key)
+    ok(f"{what} ends e2d with {code}", p.gone(4) and os.waitstatus_to_exitcode(p.code) == code, p.code)
+    ok("  and the terminal is given back", all(o in p.got[-400:] for o in OFF), p.got[-200:])
+    if len(make(f)) > 1: ok("  and the program hears of it", f.exists() and f.read_text() == "heard")
+    p.kill()
+
 # What is wrong at the start is said before the terminal is touched.
 for args, says in [([], "e2d FILE.js"), (["nothing.js"], "no file"), (["run", "no-such-program"], "no-such-program"), (["--fps", "fast", "a.js"], "--fps"), (["--colour", "a.js"], "--colour")]:
     r = subprocess.run([E2D, *args], capture_output=True, text=True, timeout=20, cwd=TMP)

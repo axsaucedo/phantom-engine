@@ -248,6 +248,7 @@ fn main() {
     play.half = half;
     show(play, neon, most, rests);
     end_all();
+    std::process::exit(QUIT.get().unwrap_or(0));
 }
 
 fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
@@ -307,6 +308,7 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
             let own = if play.scene.fps > 0.0 { play.scene.fps } else { 20.0 };
             let every = |rate: f32| 1.0 / rate.min(most) - 0.0007;
             loop {
+                if QUIT.get().is_some() { return }
                 let t = clock();
                 let pace = if resting.is_some() { None } else if fast || t < hand { Some(every(60.0)) } else if slow { Some(every(own)) } else { None };
                 // Until a picture that waits can go, only what happens goes on, and nothing moves.
