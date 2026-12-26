@@ -234,6 +234,19 @@ impl Scene {
         Ok(())
     }
 
+    /// Takes what only moved: the place in the list, x or y or the turn, and the value. The script hands over only numbers that a scene may have.
+    pub fn moved(&mut self, all: &[[f64; 3]]) {
+        for [i, which, v] in all {
+            let Some(n) = self.nodes.get_mut(*i as usize).map(Rc::make_mut) else { continue };
+            let (k, name) = [(X, "x"), (Y, "y"), (TURN, "rotation")][(*which as usize).min(2)];
+            // As in text: a zero has no sign, and a whole number stays one.
+            let v = v + 0.0;
+            if n.n[k] != v as f32 { n.glides.retain(|g| g.0 != k) }
+            n.n[k] = v as f32;
+            n.v.insert(name.into(), if v.fract() == 0.0 { (v as i64).into() } else { v.into() });
+        }
+    }
+
     /// Takes nodes that changed, by their places in the list, each without what is in it. If one has a mistake, none is taken.
     pub fn change(&mut self, list: Vec<(usize, Map<String, Value>)>, now: f32, draw: &mut Draw) -> Result<(), String> {
         let mut new = vec![];

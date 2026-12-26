@@ -96,7 +96,7 @@ impl Play {
             let Some(got) = got else { break };
             new = true;
             let taken = got.and_then(|v| {
-                match v { News::All(v) => self.scene.take(&v, w.now, &mut self.draw), News::Some(l) => self.scene.change(l, w.now, &mut self.draw) }.map_err(|e| if let Host::Script(s) = &mut self.host { s.refused(&e) } else { e })
+                match v { News::All(v) => self.scene.take(&v, w.now, &mut self.draw), News::Some(m, l) => { self.scene.moved(&m); self.scene.change(l, w.now, &mut self.draw) } }.map_err(|e| if let Host::Script(s) = &mut self.host { s.refused(&e) } else { e })
             });
             match taken {
                 Ok(()) => {
