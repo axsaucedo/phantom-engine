@@ -13,7 +13,7 @@ apps/home/open.sh
 
 In a pane of ph this opens a tab with an agent at the left and home at the right, or goes to it if it is there. `HOME_COMMAND` is the command of the agent, else it is ph's default program. `E2D_BIN` is the engine, else the one that `make build` made.
 
-`e2d home.js` alone shows it in the pane you are in. It asks `ph ls --json` once a second (`PH_BIN` for another ph) and changes nothing there but the pane in front, when you ask for it. The orb is the agent called `home`, or the one that `HOME_AGENT` names, else the one of the first tab. `--data FILE` or `HOME_DATA` shows a list from a file.
+`e2d home.js` alone shows it in the pane you are in. It asks `ph ls --json` once a second (`PH_BIN` for another ph) and changes nothing there but the pane in front, when you ask for it. The orb is the agent called `home`, or the one that `HOME_AGENT` names, else the one of the first tab. `--data FILE` or `HOME_DATA` shows a list from a file. `HOME_FPS=60` moves the orb at 60 pictures a second in place of 20, which costs the terminal more.
 
 ph does not say since when an agent is in its state, so home notes when it saw the change. What was so before home was started reads "since before 09:12".
 

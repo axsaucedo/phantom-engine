@@ -4,6 +4,8 @@ load("orb.glsl.js");
 
 const INK = "#f1eaff", DIM = "#a99bc9", MS = 200;
 const flag = args.indexOf("--data"), FILE = flag < 0 ? env("HOME_DATA") : args[flag + 1];
+// 20 pictures a second cost the terminal little. HOME_FPS=60 is smoother.
+if (env("HOME_FPS")) stage.fps = Number(env("HOME_FPS")) || 0;
 const PH = env("PH_BIN") || "ph", WHO = env("HOME_AGENT") || "home";
 const SAYS = { __proto__: null, working: "Works", blocked: "Waits for you", done: "Is done", error: "Failed", idle: "Is ready", unknown: "Has not said a word yet" };
 const ASKS = { __proto__: null, permission: "Asks for your permission", question: "Asks you", auth: "Asks you to sign in" };
