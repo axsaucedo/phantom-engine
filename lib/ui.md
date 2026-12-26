@@ -58,4 +58,4 @@ ui.button("Remove", { style: { main: "#ff5e87" }, does: remove });
 
 `show: "rest"`, `"hover"`, `"pressed"` or `"focus"` shows a component in that state, standing still and hearing nothing, for a page such as `apps/gallery/gallery.js`. A dialog takes it too, and `ui.menu([items], { show: "hover" })` gives a menu as a part.
 
-There is no right click and no copy yet.
+There is no right click and no copy yet. The parts of a map of sessions, such as cards and links, are in `map.md` beside this file.
