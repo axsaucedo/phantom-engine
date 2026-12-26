@@ -333,3 +333,13 @@ wait 400
 js who.kids[1].kids[0].value.startsWith("W") && who.kids[1].kids[1].value.startsWith("2 h") && who.kids.reduce((s, c) => s + c.wide() + 28, -28) <= stage.width - 2 * EDGE
 size 105x61
 wait 400
+
+# Tab with nobody waiting moves nothing, and says nothing a second time.
+copy calm.json live.json
+wait 800
+expect text "Nobody waits for you"
+js globalThis.spaceY = space.y, true
+key Tab
+wait 300
+js space.y === spaceY && !notice.visible && chosen === null
+expect rest

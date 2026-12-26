@@ -211,7 +211,7 @@ on("key", e => {
   if (e.key === "Enter") return from && go(from);
   if (e.key === "Escape") { chosen = over = null; return show(); }
   if (e.key === "Tab") {
-    if (!queue.length) return tell("Nobody waits for you");
+    if (!queue.length) return;   // the line above the map says so already
     const i = queue.indexOf(from); chosen = queue[i < 0 ? 0 : (i + (e.shift ? -1 : 1) + queue.length) % queue.length].id;
   } else if (STEP[e.key]) {
     const [dx, dy] = STEP[e.key], all = [...items.values()].map(i => i.p).filter(p => !p.group && !p.fold); let least = Infinity, to = from && items.has(from.id) ? null : queue[0] ?? lead ?? all[0];
