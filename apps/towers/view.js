@@ -11,11 +11,15 @@ const SHAPES = {
   boss: Array.from({ length: 16 }, (_, i) => [(i % 2 ? 0.78 : 1.05) * Math.cos(i * Math.PI / 8), (i % 2 ? 0.78 : 1.05) * Math.sin(i * Math.PI / 8)]),
 };
 const land0 = stage.add(group({ id: "land" }));
+// The circle of the reach is a node, since only a group can cut off what is outside the map.
+const reachIn = stage.add(group({ clip: true }));
+const reach = reachIn.add(circle({ r: 1, visible: false, strokeWidth: 2 }));
 const ctx = canvas();
 let mx = 0, my = 0, s = 60, k = 1;
 const X = x => mx + (x + 0.5) * s, Y = y => my + (y + 0.5) * s;
 
 function drawLand() {
+  reachIn.set({ x: mx, y: my, width: COLS * s, height: ROWS * s });
   for (const c of [...land0.children]) c.remove();
   land0.add(rect({ id: "map", x: mx, y: my, width: COLS * s, height: ROWS * s, radius: 14 * k, fill: "#120a22", stroke: EDGE, strokeWidth: 2 }));
   let dots = "";

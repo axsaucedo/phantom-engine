@@ -20,10 +20,8 @@ function layout() {
 function drawCursor() {
   const x = X(at.x), y = Y(at.y), t = sel || under(), kind = t ? t.kind : pick, ok = t || (kind && free(cur.x, cur.y) && g.coins >= TOWERS[kind].price);
   const c = kind && ok ? TOWERS[kind].color : DIM;
-  ctx.save(); ctx.beginPath(); ctx.rect(mx, my, COLS * s, ROWS * s); ctx.clip();
   ctx.lineWidth = 2 * k;
-  if (at.r > 0.1) disc(x, y, at.r * s, c + "14", c + "88");
-  ctx.restore(); ctx.lineWidth = 2 * k;
+  to(reach, { x: x - mx, y: y - my, r: at.r * s, fill: c + "14", stroke: c + "88", visible: at.r > 0.1 });
   ctx.strokeStyle = c; ctx.strokeRect(x - s * 0.47, y - s * 0.47, s * 0.94, s * 0.94);
   if (!t && ok) { ctx.globalAlpha = 0.5; shape(SHAPES[kind], x, y, s * 0.86, -Math.PI / 2, c); ctx.globalAlpha = 1; }
 }
