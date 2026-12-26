@@ -1,0 +1,78 @@
+// A tower defence game. The rules are in sim.js, the map in view.js; here are the hand and the clock.
+load("sim.js");
+load("view.js");
+const seedAt = args.indexOf("--seed");
+begin(seedAt >= 0 ? Number(args[seedAt + 1]) || 1 : Date.now() % 1000000);
+
+let pick = "spark", sel = null, cur = { x: 3, y: 4 }, at = { x: 3, y: 4, r: 0 }, paused = false, speed = 1;
+const KINDS = Object.keys(TOWERS);
+const under = () => g.towers.find(t => t.x === cur.x && t.y === cur.y);
+
+function layout() {
+  const w = stage.width = screen.width, h = stage.height = screen.height;
+  k = Math.min(1.5, Math.max(1, Math.min(w / 1600, h / 990)));
+  const head = 64 * k, foot = 44 * k, side = 350 * k, pad = 14 * k;
+  s = Math.floor(Math.min((w - side - 3 * pad) / COLS, (h - head - foot) / ROWS));
+  mx = Math.round(pad + (w - side - 3 * pad - COLS * s) / 2); my = Math.round(head + (h - head - foot - ROWS * s) / 2);
+  drawLand(); wake();
+}
+
+function drawCursor() {
+  const x = X(at.x), y = Y(at.y), t = sel || under(), kind = t ? t.kind : pick, ok = t || (kind && free(cur.x, cur.y) && g.coins >= TOWERS[kind].price);
+  const c = kind && ok ? TOWERS[kind].color : DIM;
+  ctx.lineWidth = 2 * k;
+  if (at.r > 0.1) disc(x, y, at.r * s, c + "14", c + "88");
+  ctx.strokeStyle = c; ctx.strokeRect(x - s * 0.47, y - s * 0.47, s * 0.94, s * 0.94);
+  if (!t && ok) { ctx.globalAlpha = 0.5; shape(SHAPES[kind], x, y, s * 0.86, -Math.PI / 2, c); ctx.globalAlpha = 1; }
+}
+// The cursor and its circle glide, fast and then settling, in about 200 ms.
+function glide(dt) {
+  const t = sel || under(), to = sel || cur, r = t ? t.range : pick && free(cur.x, cur.y) ? TOWERS[pick].range : 0, f = 1 - Math.exp(-dt * 18);
+  const off = Math.abs(to.x - at.x) + Math.abs(to.y - at.y) + Math.abs(r - at.r);
+  if (off < 0.01) { at = { x: to.x, y: to.y, r }; return false; }
+  at.x += (to.x - at.x) * f; at.y += (to.y - at.y) * f; at.r += (r - at.r) * f;
+  return true;
+}
+
+let stop = null, left = 0;
+function frame(t, dt) {
+  dt = Math.min(dt, 0.1);
+  const runs = !paused && !g.over && g.wave > 0;
+  if (runs) { left += dt * speed; while (left >= STEP) { step(); left -= STEP; } }
+  g.news.forEach(show); g.news.length = 0;
+  if (!paused) moveFx(dt);
+  const glides = glide(dt);
+  draw(drawCursor);
+  // Nothing is drawn while nothing moves.
+  if (!runs && !glides && (paused || (!fx.length && !shake))) { stop(); stop = null; }
+}
+function wake() { stage.fps = 60; if (!stop) stop = onFrame(frame); }
+
+function choose(kind) { pick = kind; sel = null; }
+function use() {
+  const t = under();
+  if (t) { sel = sel === t ? null : t; return; }
+  sel = null;
+  if (pick) place(pick, cur.x, cur.y);
+}
+function drop(t) { if (!t) return; sell(t); sel = null; }
+const mine = () => sel || under();
+const KEYS = {
+  Enter: use, Space: use, Escape: () => { if (sel) sel = null; else pick = null; },
+  n: call, p: () => { paused = !paused; }, f: () => { speed = 3 - speed; }, q: () => quit(0),
+  u: () => mine() && improve(mine(), 0), i: () => mine() && improve(mine(), 1), x: () => drop(mine()),
+  t: () => { const t = mine(); if (t) t.aim = AIMS[(AIMS.indexOf(t.aim) + 1) % 3]; },
+  r: () => { if (g.over) { begin(g.seed + 1); sel = null; fx = []; } },
+};
+KINDS.forEach((kind, i) => { KEYS[i + 1] = () => choose(kind); });
+const WAYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+on("key", e => {
+  if (WAYS[e.key]) { const n = e.shift ? 4 : 1; sel = null; cur = { x: Math.max(0, Math.min(COLS - 1, cur.x + WAYS[e.key][0] * n)), y: Math.max(0, Math.min(ROWS - 1, cur.y + WAYS[e.key][1] * n)) }; }
+  else if (KEYS[e.key]) KEYS[e.key]();
+  wake();
+});
+const tileAt = e => { const x = Math.floor((e.x - mx) / s), y = Math.floor((e.y - my) / s); return x >= 0 && y >= 0 && x < COLS && y < ROWS ? { x, y } : null; };
+on("pointermove", e => { const c = tileAt(e); if (c && !(c.x === cur.x && c.y === cur.y)) { cur = c; wake(); } });
+on("click", e => { const c = tileAt(e); if (c) { cur = c; use(); wake(); } });
+on("resize", layout);
+layout();
