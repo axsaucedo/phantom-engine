@@ -1,0 +1,88 @@
+# In an empty folder with a file old.txt: e2d test run python3 monitor.py -f made.mk < monitor.test, with full paths of both. check/monitor.py does that.
+# What is expected comes from made.mk and from the rules of the README.
+wait 3000
+expect text "gen has begun"
+expect text "running"
+expect text "0 of 6"
+expect title text "gen"
+expect picture moves 500
+# what the step says of itself is read, and what make passed by is up to date
+write go-gen x
+wait 5000
+expect title text "unit"
+expect text "3 of 40"
+expect text "up to date"
+expect text "2 of 6"
+# the arrows choose along the links, and Escape follows again
+key ArrowUp
+key ArrowLeft
+key ArrowUp
+wait 300
+expect title text "gen"
+expect text "gen is over"
+key Escape
+wait 300
+expect title text "unit"
+expect no text "follow"
+click step:old.txt
+wait 300
+expect title text "old.txt"
+expect text "It said nothing."
+click key:Escape
+# it ends with a failure
+write go-unit x
+wait 8000
+expect text "Failed with 2 after"
+expect text "failed with 3"
+expect text "not reached"
+expect title text "pack"
+expect rest
+key Tab
+wait 300
+expect text "packs"
+key ArrowLeft
+wait 300
+expect text "100% there"
+expect no text "20%"
+# make itself has its own words
+key m
+wait 300
+expect text "Error 3"
+key m
+# again, and all is well
+write good x
+key r
+wait 9000
+expect text "Done in"
+expect text "5 of 6 ran"
+expect no text "not reached"
+expect rest
+# all of a long output, back and forth
+click step:docs
+key Enter
+size 60x41
+wait 400
+expect text "page 60"
+expect no text "page 1"
+key PageUp
+key PageUp
+wait 400
+expect text "page 1"
+expect no text "page 60"
+wheel output 1
+wait 400
+expect text "page 4"
+key Enter
+key Escape
+wait 400
+# At every size in which all of it has room. In a smaller one the cards at the edge go out of the view, which is a hint and meant so.
+size 149x49
+wait 400
+expect no hints
+size 211x60
+wait 400
+expect no hints
+size 100x30
+wait 400
+expect no hints
+expect rest
