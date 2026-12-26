@@ -123,4 +123,6 @@ t = small("ui.app(ui.column([ui.bar({ File: [{ text: 'Save as', does: () => said
 t.ask("click menu-file", "wait 20", "click item-save-as"); ok("menus and items can be clicked by id", js(t, "said") == ["as"], t.all[-3:]); t.ask("click menu-öffnen", "click item-save-as", "click item-save", "click item-save-as"); ok("  also one straight after the other", js(t, "said") == ["as", "other", "free"], js(t, "said")); t.ask("wait 300"); fine(t, "  and no id is there twice")
 t = small("const a = ui.panel([ui.label('One')], { width: 300 }), b = ui.panel([ui.label('Two')], { width: 200, height: 120 }), c = ui.panel([ui.label('Three')]); ui.app(ui.column([c, ui.row([ui.space(), a, b])]));")
 ok("a panel in a row fills its height, and in a column it does not", js(t, "a.h === a.parent.h && a.y === 0 && b.h === 120 && c.h < 100") is True, js(t, "[a.h, a.parent.h, b.h, c.h]")); fine(t, "  without a mistake")
+t = small("const f = ui.field({ id: 'f' }), ask = () => { ui.dialog({ title: 'Name', body: [f] }); }; ui.app(ui.column([ui.label('Hello')]));")
+js(t, "ask()"); t.ask("wait 300", "key Escape", "wait 300"); js(t, "ask()"); t.ask("wait 300", "key Tab", "click f", "key y"); ok("a field that is used again in a later dialog hears the hand", js(t, "f.value") == "y", js(t, "f.value")); fine(t, "  without a mistake")
 end()
