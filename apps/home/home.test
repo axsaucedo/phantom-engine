@@ -5,6 +5,14 @@
 # There is no list yet, then there is one.
 wait 300
 expect text "There is no list of agents yet"
+key Space
+wait 400
+expect text "There is no list of agents yet"
+expect no text "No agents are open"
+expect no text "0 agents"
+expect no text "Nobody waits for you"
+key Space
+wait 400
 copy agents/12.json live.json
 wait 800
 expect text "Reads the report of the last phase"

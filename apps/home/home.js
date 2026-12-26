@@ -267,7 +267,7 @@ function dress(a) {
 let readFrom = 0, readMax = 0, panelKey = "";
 function drawPanel() {
   const a = agents.get(chosen), wait = queue, counts = ["blocked", "error", "done", "working", "idle"].map(s => [s, list.filter(b => b.state === s || (s === "idle" && b.state === "unknown")).length]).filter(c => c[1]);
-  const key = JSON.stringify([side, chosen, readFrom, counts, a && [a.name, a.state, a.message, age(a), a.parent?.name], wait.map(b => [b.id, b.name, what(b), age(b)])]);
+  const key = JSON.stringify([lastRaw === null, side, chosen, readFrom, counts, a && [a.name, a.state, a.message, age(a), a.parent?.name], wait.map(b => [b.id, b.name, what(b), age(b)])]);
   if (key === panelKey) return;
   panelKey = key;
   const more = !!readMax;
@@ -278,7 +278,7 @@ function drawPanel() {
   panel.add(rect({ width: wide ? 2 : side.w, height: wide ? side.h : 2, fill: { ...NEON, x2: wide ? 0 : 1, y2: wide ? 1 : 0 }, alpha: 0.6 }));
   // How many there are, and of each kind
   let y = wide ? 30 : 18, at = x;
-  const total = list.length + (list.length === 1 ? " agent" : " agents");
+  const total = lastRaw === null ? "No list yet" : list.length + (list.length === 1 ? " agent" : " agents");
   panel.add(label(total, x, y, 28, INK, { fontWeight: 650 }));
   if (wide) y += 52; else at += textWidth(total, 28, 650) + 34;
   const apart = Math.min(26, (inner - (at - x) - counts.reduce((s, c) => s + 30 + textWidth(String(c[1]), 23), 0)) / counts.length);
@@ -286,7 +286,7 @@ function drawPanel() {
   y += wide ? 60 : 54;
   if (a) y = drawDetail(a, x, y, inner, wide && wait.length ? end - 72 - 88 * Math.min(3, wait.length) : end) + 30; else readMax = 0;
   if (more !== !!readMax) drawFooter();
-  if (y + 130 > end && a) return;
+  if (lastRaw === null || y + 130 > end && a) return;
   panel.add(label(wait.length ? "Waiting for you" : "Nobody waits for you", x, y, 22, DIM, { fontWeight: 600 }));
   y += 42;
   if (!wait.length && !a && list.length) panel.add(label("Click a card to read all that it says.", x, y, 21, DIM, { width: inner }));
@@ -323,9 +323,12 @@ function drawDetail(a, x, y, w, end) {
 // ---- the orb's words, the bottom line, and the size of it all
 
 let ripple = -1, saysNext = null;
+// Before the first list came, nobody knows whether there are agents.
+const nothing = () => lastRaw !== null ? "No agents are open" : trouble.now || (FILE ? "There is no list of agents yet" : "");
 function drawWords() {
   const n = queue.filter(a => a !== me).length, put = (o, k, v) => { if (o[k] !== v) o[k] = v; };
-  const words = me ? what(me) : lastRaw === null ? (FILE ? "There is no list of agents yet" : trouble.now ? "ph does not answer" : "") : "No agents are open";
+  const words = me ? what(me) : nothing();
+  put(nobody, "text", nothing());
   put(called, "text", me?.name ?? ""); put(since, "text", me ? ((me.message ? SAYS[me.state] : "") + sinceWhen(me)).replace(/^[ ,]+s/, "S") : "");
   put(others, "text", n ? (n === 1 ? "1 other waits for you" : n + " others wait for you") : "");
   if (saysNext === words) return;
@@ -383,7 +386,7 @@ function measure() {
   drawPanel(); draw();
 }
 let toast = "", toastEnd = 0;
-function trouble(s) { trouble.now = s; const t = toast || s; if (notice.text === t) return; notice.text = t; told.visible = !!t; layNotice(); }
+function trouble(s) { trouble.now = s; const t = toast || (lastRaw === null ? "" : s); if (notice.text === t) return; notice.text = t; told.visible = !!t; layNotice(); }
 function tell(s) { toast = s; trouble(trouble.now); clearTimeout(toastEnd); toastEnd = setTimeout(() => { toast = ""; trouble(trouble.now); }, 4000); }
 
 // ---- the orb lives
@@ -447,7 +450,7 @@ function walk(dx, dy) {
   if (to) pick(to.id, true);
 }
 function next() {
-  if (!queue.length) return tell("Nobody waits for you");
+  if (!queue.length) return tell(lastRaw === null ? nothing() : "Nobody waits for you");
   show(true);
   const to = queue[(queue.findIndex(a => a.id === chosen) + 1) % queue.length];
   if (to.id === chosen) reveal(to); else pick(to.id, true);
