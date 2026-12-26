@@ -14,6 +14,9 @@ const SIZE: (u32, u32) = (2352, 1470);
 const ROOM: usize = 6400 * 4000 * 4;
 const HELP: &str = "wait MS | click AT | drag AT AT | down AT | move AT | up AT | wheel AT 1|-1 | key K | size 100x30 | look FILE.png | sheet FILE.png [MS...] | sizes FILE.png | shot FILE.png | zoom AT FILE.png | changes [MS] | hints | find WORD | texts | tree | time | expect ... | write FILE TEXT | set FILE PATH JSON | copy FILE FILE | remove FILE. AT is an id or X,Y. What expect knows: ID | no ID | text WORDS | no text WORDS | ID FIELD VALUE | ID at X,Y [WITHIN] | ID moves MS | ID still MS | picture moves MS | picture still MS | rest | no hints";
 
+/// What each node is and where, by its id.
+type Seen = std::collections::BTreeMap<String, (&'static str, (f32, f32), serde_json::Map<String, serde_json::Value>)>;
+
 struct Test {
     play: Play,
     now: f32,
@@ -220,7 +223,7 @@ impl Test {
 
     /// What is another in a while: nodes that came, went or have other fields, and how much of the picture.
     fn changes(&mut self, ms: f32) {
-        let keep = |t: &Test| -> std::collections::BTreeMap<String, (&'static str, (f32, f32), serde_json::Map<String, serde_json::Value>)> { t.play.scene.nodes.iter().enumerate().map(|(i, n)| (n.id.clone(), (n.kind(), t.play.scene.stands(i, t.now), n.v.clone()))).collect() };
+        let keep = |t: &Test| -> Seen { t.play.scene.nodes.iter().enumerate().map(|(i, n)| (n.id.clone(), (n.kind(), t.play.scene.stands(i, t.now), n.v.clone()))).collect() };
         let long = self.paint();
         let (before, was) = (self.room[..long].to_vec(), keep(self));
         self.step(ms);

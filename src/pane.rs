@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -320,7 +320,7 @@ impl Pane {
             }));
         }
         // ESC [ A, ESC [ 1 ; 2 A with shift, ESC [ 3 ~, ESC [ 3 ; 2 ~, and Z for tab with shift. Home and End have a second way each.
-        let shift = n.get(1).is_some_and(|m| (*m as u32).max(1) - 1 & 1 != 0);
+        let shift = n.get(1).is_some_and(|m| (*m as u32).max(1).is_multiple_of(2));
         let key = match (last, n.first().map(|n| *n as u32)) {
             (b'Z', _) => return Some(Some(Event::Key("Tab".into(), true))),
             (b'~', Some(1 | 7)) => named("H"),
@@ -339,7 +339,7 @@ impl Drop for Pane {
 }
 
 /// Marks a file as never read, just before it is sent. macOS writes down when a file was read only if that is older than its last change.
-fn send_off(path: &PathBuf) {
+fn send_off(path: &Path) {
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
     let at = |s, us| libc::timeval { tv_sec: s, tv_usec: us };
     let name = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
@@ -348,7 +348,7 @@ fn send_off(path: &PathBuf) {
     unsafe { libc::utimes(name.as_ptr(), [at(0, 0), at(now.as_secs() as _, now.subsec_micros() as _)].as_ptr()) };
 }
 
-fn was_read(path: &PathBuf) -> bool {
+fn was_read(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.atime() > 0)
 }
 

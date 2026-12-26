@@ -462,6 +462,7 @@ impl Letters {
         if self.kept.len() > 300 { self.kept.retain(|_, k| k.1 + 100 > turn) }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn lay(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize) -> Rc<Laid> {
         let mut key = DefaultHasher::new();
         text.hash(&mut key);
