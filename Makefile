@@ -26,11 +26,14 @@ timeline: build ## what the agents did over hours and days: make timeline A="--d
 disk: build ## where the space of a folder goes: make disk A=FOLDER, else this one
 	@$(E2D) $(CURDIR)/apps/disk/disk.js $(or $(A),$(CURDIR))
 
+towers: build ## a tower defence game. It rests only after 15 minutes without a hand, since a player also watches
+	@$(E2D) --rest 900 $(CURDIR)/apps/towers/towers.js $(A)
+
 monitor: build ## a made build as it happens. For yours: python3 <this folder>/apps/monitor/monitor.py -j4 TARGET, in its folder
 	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/apps/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/apps/monitor/demo.mk) || :
 
 test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
-	@bad=0; printf '%s\n' $(or $(C),guard hit text told moves ask judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
+	@bad=0; printf '%s\n' $(or $(C),guard hit text told moves ask judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
 	for c in $(if $(C),,pace tears projects timeline); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
 
 lint: ## clippy, and every warning is a mistake
