@@ -1,6 +1,6 @@
 # Getting started with e2d and its four projects
 
-**Read this in a ph pane, with a second pane beside it for the commands.** A fresh agent that built nothing here got through all of it on 2026-12-26, in ten minutes, in a ph of its own with a stand-in for the window. It could not try real Ghostty, a real agent in the tab (it used a small stand-in program), and how things look and feel to a person.
+**Read this in a ph pane, with a second pane beside it for the commands.** A fresh agent that built nothing here got through all of it on 2026-12-26 at 07:08 UTC, for the second time. The first time took ten minutes. It worked in a ph of its own with a stand-in for the window. It could not try real Ghostty, a real agent in the tab (it used a small stand-in program), and how things look and feel to a person.
 
 ## 1. What it is
 
@@ -92,7 +92,7 @@ It opens a tab with a shell or an agent at the left and home at the right. If th
 make -C engine-2d tab
 ```
 
-You should see the orb of the agent at the left. Until an agent runs there, it is a plain shell and the orb is idle. **Your keys go to the shell first. Click the orb once, and then Space, Tab and the others reach it.** The pane is narrow, so the list of who waits stands below the map and not beside it. Ctrl-c in the orb ends it, and the same command brings it back.
+You should see the orb of the agent at the left. Until an agent runs there, it is a plain shell and the orb is idle. **Your keys go to the left pane first. Click the orb once: that opens the map, and from then on Space, Tab and the others reach home.** The pane is narrow, so the list of who waits stands below the map and not beside it. Ctrl-c ends home once you have clicked it, and the same command brings it back. **Take care:** without the click, Ctrl-c goes to the left pane and can end the agent there.
 
 To start with an agent, put its command in front, when the tab is not open yet. This starts the program `claude` itself, and not a shell function of yours with that name. Nobody has tried it with the real one:
 
@@ -193,7 +193,7 @@ make -C engine-2d disk A=apps/disk/made.json
 
 Ctrl-c ends it.
 
-Verified: run by a fresh agent on 2026-12-26, all of the table, on this repository and on the made-up folder. An earlier one compared 2,555 folders with `du`: the same to the byte.
+Verified: run by a fresh agent on 2026-12-26, all of the table on the made-up folder. On this repository it only started it and looked. An earlier agent reported that 2,555 folders have the same size as in `du`, to the byte.
 
 ### Monitor: a run of make as it happens
 
@@ -231,7 +231,7 @@ You should see two green cards, `build` and `test`, and `0 failed` below. **Take
 | r | | run it again, when it is over |
 | q | | end, with all that make has started |
 
-Verified: run by a fresh agent on 2026-12-26, all of the table, with both builds. After `q` in the middle of a run nothing of make was left.
+Verified: run by a fresh agent on 2026-12-26, all of the table with the made-up build. The real one it ran, looked at and ended. After `q` in the middle of a run nothing of make was left.
 
 ### Write your own
 
@@ -317,7 +317,7 @@ Verified: run by a fresh agent on 2026-12-26, which also zoomed and dragged home
 | How often does it draw? | 20 pictures a second for what moves by itself, 60 under your hand, none at rest | 60 always, which costs Ghostty much more | `HOME_FPS=60` in front of `make ... home`, or `stage.fps = 60` in a scene |
 | The orb sharp or cheap? | Sharp. It costs Ghostty 35% of a core while it moves | Half size, softer, 19% | `F=--half`, as in question 4 below |
 | Send only what changed? | No, always the whole picture | Cut the picture into 4 strips and send only those that changed: 44% cheaper for a small sign that turns, but ph sometimes shows strips of two moments | Once ph holds pictures until a frame ends. [The numbers](.github/adrs/001-engine-2d/learnings/speed-learnings.md) |
-| When does it rest? | One minute without a hand or news stops all motion | Never | `make -C engine-2d run A=tmp/hello.js F="--rest 5"` rests after 5 seconds, and any number does |
+| When does it rest? | One minute without a hand or news stops all motion | Never | `make -C engine-2d run A="apps/home/home.js --data apps/home/agents/12.json" F="--rest 5"` stops the orb after 5 seconds, and any number does |
 | How often does timeline read? | Every 15 seconds, and once a minute after five minutes without a hand | Always every 15 seconds, 4 to 5% of a core | `300000` in `apps/timeline/timeline.js` |
 | What runs at the left of the tab? | A shell | An agent | `HOME_COMMAND`, or change `apps/home/open.sh` |
 | What colour is media in disk? | Magenta, since red means failed | Red | the kinds in `apps/disk/disk.js` |
@@ -329,7 +329,7 @@ The smaller ones are in `DECISIONS.md`.
 1. **Should `q` end timeline and disk too, as it does monitor?** I say yes. Home stays, since it is meant to be always on.
 2. **Should F show all everywhere?** It is F in home and 0 in timeline. I say yes, and 0 goes on working.
 3. **Should the wheel zoom in monitor too?** It moves the graph there and zooms in home and timeline. I say yes.
-4. **Does the orb stay sharp?** I say yes. The first of these is the smoothest, the second how it is, the third the cheapest:
+4. **Does the orb stay sharp?** I say yes. Try these one at a time, with Ctrl-c between them. The first is the smoothest, the second how it is, the third the cheapest:
 
    ```sh
    HOME_FPS=60 make -C engine-2d home A="--data apps/home/agents/12.json"
