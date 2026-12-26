@@ -90,14 +90,14 @@ try:
     def drag(n):
         x, y = int(wide * 0.75 + 200 * ((n % 60) / 60 - 0.5)), int(high * 0.5 + 150 * ((n % 47) / 47 - 0.5))
         os.write(keys, (f"\x1b[<0;{x};{y}M" if n == 0 else f"\x1b[<32;{x};{y}M").encode())
-    CASES = {"without the dashboard": None, "at rest": (0, None), "a change every 10 s": (10, change), "a change every second": (1, change), "a hand that drags": (1 / 60, drag)}
+    CASES = {"without the dashboard": None, "without, a hand that drags": (1 / 60, drag), "at rest": (0, None), "a change every 10 s": (10, change), "a change every second": (1, change), "a hand that drags": (1 / 60, drag)}
     # ONLY="rest,without" takes the cases with one of these words.
     CASES = {n: d for n, d in CASES.items() if any(w in n for w in os.environ.get("ONLY", "").split(","))}
     for turn in range(turns):
         for name, does in CASES.items():
             shutil.copy(DATA, live)
             left = ph("new", "--", "/usr/bin/python3", T / "left.py"); time.sleep(0.5)
-            right = ph("new", "--right", left, "--", *(["/bin/cat"] if does is None else [E2D, *FLAGS, APP, "--data", live])); ph("focus", left); time.sleep(4)
+            right = ph("new", "--right", left, "--", *(["/bin/cat"] if name.startswith("without") else [E2D, *FLAGS, APP, "--data", live])); ph("focus", left); time.sleep(4)
             found = subprocess.run(["/usr/bin/pgrep", "-P", str(daemon.pid), "-f", str(live)], capture_output=True, text=True).stdout.split()
             own = int(found[-1]) if found else None
             take = lambda: (gpu([pid, server]), cpu(pid), cpu(daemon.pid), cpu(own) if own else 0.0, time.time())
@@ -106,9 +106,9 @@ try:
                 if does and does[1] and time.time() - t >= n * does[0]: does[1](n); n += 1
                 time.sleep(0.004 if does and does[0] and does[0] < 0.1 else 0.05)
             (b, d, e, q, u) = take()
-            if name.startswith("a hand"): os.write(keys, b"\x1b[<0;10;10m")
+            if "hand" in name: os.write(keys, b"\x1b[<0;10;10m")
             rows.setdefault(name, []).append([100 * (q - o) / (u - t), 100 * (e - s) / (u - t), 100 * (d - c) / (u - t), 100 * (d - c + e - s + q - o) / (u - t), 100 * (b[0] - a[0]) / (u - t), 100 * (b[1] - a[1]) / (u - t), os.getloadavg()[0]])
-            print(f"turn {turn + 1}, {name}: " + " ".join(f"{v:.1f}" for v in rows[name][-1]), "" if own or does is None else "THE DASHBOARD DID NOT RUN", flush=True)
+            print(f"turn {turn + 1}, {name}: " + " ".join(f"{v:.1f}" for v in rows[name][-1]), "" if own or name.startswith("without") else "THE DASHBOARD DID NOT RUN", flush=True)
             for p in (right, left): ph("close", p)
             time.sleep(0.4)
 finally:
