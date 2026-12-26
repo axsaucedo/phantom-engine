@@ -344,7 +344,9 @@ function enter(b) { if (!b) return; if (b.node?.d) go(b.node); else if (b.folder
 function out() { if (cur?.up) go(cur.up); }
 // The next block of the same level, or a whole one of a higher level, that begins where this one ends and lies most beside it.
 function step(dx, dy) {
-  const a = picked && (picked.w ? picked : placeOf(map, picked.node)); if (!a) return;
+  const a = picked && (picked.w ? picked : placeOf(map, picked.node));
+  // What has no block has no neighbour either, so an arrow begins at the largest.
+  if (!a) { if (map.boxes[0]) { picked = map.boxes[0]; light(); } return; }
   let best, least = Infinity;
   for (const b of map.boxes) {
     if (b === a || !(b.depth === a.depth || b.depth < a.depth && !map.boxes.some(k => k.up === b))) continue;
