@@ -1,6 +1,6 @@
 # Plan: faster scenes, `js`, and a real project
 
-**The game (A) is being built, as a test for learnings and not as a promise.** You said on 2026-12-26: "still go forward with tower defense, just let's take the learnings and then we can assess whether implement or not". The engine is not changed for it. Your question whether we should aim at user interfaces stands in the [learnings](../learnings/game-learnings.md), and is answered there when the game is done.
+**The game (A) is built, as a test for learnings and not as a promise.** You said on 2026-12-26: "still go forward with tower defense, just let's take the learnings and then we can assess whether implement or not". The engine is not changed for it. Your question whether we should aim at user interfaces stands in the [learnings](../learnings/game-learnings.md), and is answered there.
 
 ## 1. The project that tests it all: A was chosen
 
