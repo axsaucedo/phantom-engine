@@ -1,0 +1,9 @@
+[1,2,{"progname":"made by hand for disk.test"},
+[{"name": "/odd", "dsize": 0, "dev": 1, "ino": 0},
+[{"name": "own", "dsize": 314572800, "dev": 1, "ino": 0}],
+{"name": " ", "dsize": 209715200, "dev": 1, "ino": 0},
+{"name": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67.png", "dsize": 157286400, "dev": 1, "ino": 0},
+{"name": "e\u0301te\u0301.txt", "dsize": 157286400, "dev": 1, "ino": 0},
+{"name": "a\u200eb\u0085.js", "dsize": 115343360, "dev": 1, "ino": 0},
+{"name": "same.o", "dsize": 52428800, "dev": 1, "ino": 0},
+{"name": "same.o", "dsize": 41943040, "dev": 1, "ino": 0}]]
