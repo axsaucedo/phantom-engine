@@ -48,6 +48,9 @@ TIP = 'stage.add(text({ x: 100, y: 100, text: "a long name in the list", fontSiz
 out, _, _ = look(TIP)
 ok("a tip that lies over half of a name is no text on a text", "hints: none" in out, out)
 LIST = 'const list = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); for (let i = 0; i < 9; i++) list.add(text({ y: 20 + i * 50, text: "line number " + i, fontSize: 30 })); list.add(text({ y: 100, width: 500, text: "a long story ".repeat(200), fontSize: 30, fill: "#f1eaff", visible: false })); stage.add(text({ x: 100, y: 320, text: "what stands below the list", fontSize: 30 }));'
+CUT = 'stage.width = 800; stage.height = 600; stage.add(rect({ x: 100, y: 100, width: 600, height: 200, fill: "#1c1030" })); const l = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); l.add(text({ x: 10, y: 176, text: "line number", fontSize: 30 }));'
+out = subprocess.run([E2D, "test", script(CUT)], input="hints\n", capture_output=True, text=True, timeout=60).stdout
+ok("a line that a scrolled list cuts in half does not run out of its box", "hints: none" in out, out[-300:])
 out, _, _ = look(LIST)
 ok("a list that is cut off below lies on nothing", "hints: none" in out, out)
 r = subprocess.run([E2D, "look", script(CLEAN), "--out", "x.png"], capture_output=True, text=True, timeout=60)

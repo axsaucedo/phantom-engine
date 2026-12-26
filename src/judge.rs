@@ -83,7 +83,7 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
             .filter(|b| !all.iter().any(|c| c.i > b.i && c.i < t.i && c.kind == "rect" && c.alpha > 0.5 && filled(s, c) && covers(c.area, b.area)))
             .min_by(|a, b| (a.area.width() * a.area.height()).total_cmp(&(b.area.width() * b.area.height())));
         if let Some(b) = holder {
-            let by = (t.area.right - b.area.right).max(t.area.bottom - b.area.bottom - tall * 0.3);
+            let by = (t.area.right - b.area.right).max(left(t).bottom - b.area.bottom - tall * 0.3);
             // A bar that is filled as far as something is, is no box for a text.
             if by > 2.0 && b.area.height() > tall { say("runs out of the box under it", format!("{name}: by {by:.0} pixels, out of {}", b.id)) }
         }
