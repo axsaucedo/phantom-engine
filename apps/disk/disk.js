@@ -109,7 +109,7 @@ function build(folder) {
     if (h >= 66 && textWidth(size(b.s), SMALL) <= w - 14) g.add(label(size(b.s), x + 8, y0 + 27, w - 14, { fill: "#d3c6ef" }));
   };
   const title = (s, n, x, y, w) => {
-    const right = size(n), rw = textWidth(right, SMALL) + 2, room = w - rw - 12 >= 60;
+    const right = size(n), rw = textWidth(right, SMALL) + 2, left = w - rw - 12, room = left >= 60 && (textWidth(s, SMALL, 600) <= left || textWidth(s, SMALL, 600) > w);
     g.add(label(s, x, y, room ? w - rw - 12 : w, { fontWeight: 600 }));
     if (room) g.add(text({ x: x + w - rw, y, text: right, fontSize: SMALL, fill: DIM }));
   };
