@@ -77,7 +77,7 @@ async function read() {
 
 // The view is what is seen, the goal where it glides to: a and b the times at the two sides, y the lanes, p how far the story is open, s its scroll.
 const view = { a: 0, b: 1, y: 0, p: 0, s: 0 }, goal = { ...view };
-let W = 0, H, narrow, left, top, bottom, side, rows = [], tall = 0, storyTall = 0, chosen = null, probe = null, hover = null, press = null, follow = true, stop = null, drawnAt = 0;
+let W = 0, H, narrow, left, top, bottom, side, rows = [], strips = [], tall = 0, storyTall = 0, chosen = null, probe = null, hover = null, press = null, follow = true, stop = null, drawnAt = 0;
 const right = () => narrow ? W : W - view.p * side;
 const pace = () => (view.b - view.a) / (right() - left), X = t => left + (t - view.a) / pace();
 const widest = () => Math.max(60, now() - D.since) * 1.06;
@@ -143,7 +143,7 @@ function layout() {
 function hint() {
   empty(hints); let x = 20;
   const say = typing ? [["type", "to find"], ["enter", "keep"], ["escape", "clear"]] : narrow && goal.p ? [["escape", "back"], ["wheel", "read on"], ["a", "next request"], ["j k", "sessions"]]
-    : [...goal.p ? [["escape", "close"]] : [], ["wheel + -", "zoom"], ["drag h l", "move"], ["j k", "lanes"], ["click enter", "story"], ["/", "find"], ["space", "now"], ["0", "all"], ["n p", "step"], ["a", "requests"]];
+    : [...goal.p ? [["escape", "close"]] : [], ["wheel + -", "zoom"], ["drag h l", "move"], [W > 1800 ? "shift wheel j k" : "j k", "lanes"], ["click enter", "story"], ["/", "find"], ["space", "now"], ["0", "all"], ["n p", "step"], ["a", "requests"]];
   for (const [key, does] of say) {
     const a = textWidth(key, 20, 600), b = textWidth(does, 20);
     if (x + a + b + 28 > W) break;
@@ -156,14 +156,14 @@ function hint() {
 function rebuild() {
   if (!W) return;
   const keep = goal.y > 0 && rows.find(r => r.s && r.y + r.h > goal.y), at = keep && goal.y - keep.y, held = chosen?.s.id;
-  empty(names); rows = []; tall = 8;
+  empty(names); rows = []; strips = []; tall = 8;
   const q = query.toLowerCase().split(/\s+/).filter(Boolean);
   let sessions = 0, calls = 0, working = 0, waiting = 0;
   for (const g of groups) {
     const list = g.list.filter(s => q.every(w => s.low.includes(w)));
     if (!list.length) continue;
     const name = g.path.split("/").filter(Boolean).pop() ?? "/", wide = Math.min(W * 0.6, textWidth(name, 24, 650) + 4), more = count(list.length, "session") + "   " + short(g.path);
-    names.add(rect({ y: tall + 4, width: W, height: 38, fill: "#170c2a" }));
+    strips.push(names.add(rect({ y: tall + 4, width: W, height: 38, fill: "#170c2a" })));
     names.add(text({ x: 20, y: tall + 8, width: wide, text: name, fontSize: 24, fontWeight: 650, fill: LILAC, maxLines: 1 }));
     if (W - wide > 200) names.add(text({ x: wide + 40, y: tall + 12, width: W - wide - 60, text: more, fontSize: 20, fill: DIM, maxLines: 1 }));
     rows.push({ y: tall, h: 46 }); tall += 46;
@@ -201,7 +201,7 @@ const midnight = t => date(t).setHours(0, 0, 0, 0) / 1000;
 function after(t, step) {
   const d = date(t);
   if (step <= 3600) { const off = -d.getTimezoneOffset() * 60; return (Math.floor((t + off) / step + 1e-9) + 1) * step - off; }
-  if (step < 86400) { const h = step / 3600; d.setHours((Math.floor(d.getHours() / h) + 1) * h, 0, 0, 0); } else { d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + step / 86400); }
+  if (step < 86400) { const h = step / 3600; do d.setHours((Math.floor(d.getHours() / h) + 1) * h, 0, 0, 0); while (d.getHours() % h); } else { d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + step / 86400); }
   return d.getTime() / 1000;
 }
 // A text of a group that is used again in the next frame.
@@ -255,7 +255,8 @@ function lane(r, d) {
 }
 function draw() {
   if (!W || !D) return;
-  names.y = -view.y; ruler();
+  // Nothing lies under the story: the hints of e2d would take a text there for one that runs out of what is below.
+  names.y = -view.y; ruler(); for (const n of [cover, ...strips]) n.width = right();
   const d = {}; let i = 0; for (const k in layer) d[k] = "";
   for (const r of rows) {
     if (!r.s || r.y + r.h < view.y || r.y > view.y + bottom - top) continue;
@@ -287,9 +288,11 @@ function what(s, x, high) {
   const ask = s.asks.find(a => Math.abs(a[0] - t) <= (high ? 7 : 3) * px); if (ask) return [ask[1], "asked " + dayOf(ask[0]) + " " + clock(ask[0], true)];
   if (s.waiting <= t && t <= now()) return ["Waits for you", span(s.waiting, now())];
   const w = s.waited.find(w => w[0] - near <= t && t <= w[1] + near); if (w) return ["Waited for you", span(...w)];
+  // A call that is wide enough to be seen as a bar goes before the marks on it, and a failed one before the others.
+  const wide = s.far.filter(c => c[1] > 6 * px && c[0] <= t && t <= c[0] + c[1]).sort((a, b) => (b[3] ? 1 : 0) - (a[3] ? 1 : 0))[0];
   const i = first(s.T, t - near), j = first(s.T, t + near), bad = s.F[j] - s.F[i];
-  if (j - i > 1) return [count(j - i, "call") + (bad ? ", " + bad + " failed" : ""), tally(s.calls.slice(i, j)).slice(0, 3).map(([n, c]) => tool(n) + " " + c[0]).join(", ") + ", from " + clock(s.T[i], true) + " to " + clock(s.T[j - 1], true)];
-  const c = j > i ? s.calls[i] : [...s.far, ...s.calls.slice(first(s.T, t - SHORT), i)].find(c => c[0] <= t && t <= c[0] + c[1]);
+  if (!wide && j - i > 1) return [count(j - i, "call") + (bad ? ", " + bad + " failed" : ""), tally(s.calls.slice(i, j)).slice(0, 3).map(([n, c]) => tool(n) + " " + c[0]).join(", ") + ", from " + clock(s.T[i], true) + " to " + clock(s.T[j - 1], true)];
+  const c = wide ?? (j > i ? s.calls[i] : null) ?? [...s.far, ...s.calls.slice(first(s.T, t - SHORT), i)].find(c => c[0] <= t && t <= c[0] + c[1]);
   if (c) return [tool(c[2]) + (c[3] ? " failed" : ""), "took " + long(c[1]) + ", " + dayOf(c[0]) + " " + clock(c[0], true)];
   const r = s.running.find(r => r[0] <= t && t <= now()); if (r) return [tool(r[1]) + " runs", span(r[0], now())];
   const k = s.work.findIndex(w => w[0] - near <= t && t <= w[1] + near); if (k >= 0) return ["At work", span(...s.work[k])];
@@ -410,7 +413,7 @@ on("key", ({ key }) => {
   const wide = goal.b - goal.a, at = probe ? X(probe.t) : (left + right()) / 2, by = { h: -0.2, ArrowLeft: -0.2, l: 0.2, ArrowRight: 0.2 }[key];
   if (by) return look({ a: goal.a + by * wide, b: goal.b + by * wide });
   ({ j: () => go(1), ArrowDown: () => go(1), k: () => go(-1), ArrowUp: () => go(-1), "+": () => zoom(1 / 1.5, at), "=": () => zoom(1 / 1.5, at), "-": () => zoom(1.5, at), n: () => step(1), p: () => step(-1), a: () => step(1, true), A: () => step(-1, true),
-    " ": () => look({ a: now() - wide * 0.96, b: now() + wide * 0.04 }), 0: () => look({ a: now() - widest(), b: now() + wide }), Enter: () => goal.p ? shut() : chosen ? choose(chosen, true) : go(0),
+    " ": () => look({ a: now() - wide * 0.96, b: now() + wide * 0.04 }), 0: () => look({ a: now() - widest(), b: now() + wide }), Enter: () => goal.p ? shut() : choose(chosen ?? laneRows().find(r => r.y >= goal.y), true),
     Escape: () => goal.p ? shut() : query ? type(() => { query = ""; }) : (chosen = probe = null, draw()) })[key]?.();
 });
 
