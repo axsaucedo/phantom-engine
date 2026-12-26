@@ -26,7 +26,7 @@ function take(text) {
   if (!Array.isArray(all)) return trouble("The list of sessions cannot be read");
   const first = !heard; raw = text; heard = true; trouble("");
   const seen = new Set(), names = new Map();
-  const real = all.filter(p => p && typeof p.pane === "string" && p.pane && !seen.has(p.pane) && (p.lead || p.phantom || (!p.shell && p.state && p.state !== "none")) && seen.add(p.pane));
+  const real = all.filter(p => p && typeof p.pane === "string" && p.pane && !seen.has(p.pane) && (p.lead || p.phantom || (p.state && p.state !== "none")) && seen.add(p.pane));
   list = real.map(p => {
     const a = known.get(p.pane) ?? { id: p.pane }, state = SAYS[p.state] ? p.state : "unknown", needs = clean(p.needs);
     const waits = state === "blocked" || !!needs || p.kind === "needs", since = Number(p.waiting_since) || (a.waits === waits && a.state === state && a.since) || now();
@@ -86,7 +86,7 @@ function place() {
   const top = 20, high = H - foot - 2 * top, sides = half ? [arcs] : [-1, 1].map(s => arcs.filter(r => r.side === s));
   // Room for the next few, so that one more moves nobody but those behind it.
   const places = sides.map(s => Math.max(4, Math.ceil(s.reduce((n, r) => n + r.of.length, 0) / 4) * 4)), most = Math.max(...places), titles = Math.max(1, ...sides.map(s => s.length));
-  const title = Math.min(high / titles / 4, high / (most + titles * 1.5) < 40 ? 34 : 52);
+  const title = Math.min(high / titles / 2, high / (most + titles * 1.5) < 40 ? (high < 700 ? 42 : 34) : 52);
   pitch = Math.max(4, Math.min(150, (high - titles * title) / most));
   for (const [i, side] of sides.entries()) {
     let y = top + Math.max(0, (high - side.length * title - places[i] * pitch) / 2);
@@ -98,7 +98,7 @@ function place() {
   }
   // Where there is no room for all names, those that matter most have theirs.
   const rank = a => a.waits ? 0 : a.state === "error" ? 1 : a.quiet ? 4 : a.state === "working" ? 3 : 2, taken = [];
-  for (const a of [...list].sort((a, b) => rank(a) - rank(b))) { a.named = !taken.some(b => b.s === a.s && Math.abs(b.y - a.y) < 25); if (a.named) taken.push(a); }
+  for (const a of [...list].sort((a, b) => rank(a) - rank(b))) { a.named = !taken.some(b => b.s === a.s && Math.abs(b.y - a.y) < 24); if (a.named) taken.push(a); }
 }
 
 const bubbles = new Map();
@@ -136,13 +136,14 @@ const parts = new Map();
 /** One part of the picture, which is made anew only if its key says something else. It glides to its place, and fades when it goes. */
 function part(id, where, key, make, at) {
   let p = parts.get(id);
-  if (!p) { parts.set(id, p = { node: layer[where].add(group({ id: "part-" + id, alpha: at?.from && !still ? 0 : 1 })) }); if (at) Object.assign(p.node, still || !at.from ? { x: at.x, y: at.y } : { ...at.from, scale: 0.3 }); }
+  if (!p) { parts.set(id, p = { node: layer[where].add(group({ id, alpha: at?.from && !still ? 0 : 1 })) }); if (at) Object.assign(p.node, still || !at.from ? { x: at.x, y: at.y } : { ...at.from, scale: 0.3 }); }
   p.live = true;
   if (p.key !== key) { p.key = key; for (const c of [...p.node.children]) c.remove(); for (const c of make().flat()) if (c) p.node.add(c); }
   const to = { x: at?.x ?? 0, y: at?.y ?? 0 }, goal = to.x.toFixed(1) + " " + to.y.toFixed(1);
   if (p.goal === goal) return;
   p.goal = goal;
-  // At once is a glide too, since only that ends one that is on its way.
+  // At once is a glide of no length as well, since only that ends one that is on its way.
+  if (still) Object.assign(p.node, to, { alpha: 1, scale: 1 });
   p.node.to({ ...to, alpha: 1, scale: 1 }, still ? 1 : MS, "ease-out");
 }
 function sweep() {
@@ -161,7 +162,7 @@ function show() {
   for (const r of arcs) {
     let d = ""; for (let i = 0; i <= 12; i++) { const y = r.top + (r.end - r.top) * i / 12; d += (i ? "L" : "M") + edge(y, r.s).toFixed(1) + "," + y.toFixed(1); }
     const x = edge(r.top, r.s) + r.s * 26, w = r.s < 0 ? x - 16 : W - x - 16;
-    part("arc " + r.path, "ground", d + r.name, () => [path({ d, fill: "none", stroke: "#3d2b69", strokeWidth: 3 }), say(r.name.slice(0, 80), r.s < 0 ? 16 : x, r.top - 28, w, 22, "#b18cf0", { align: r.s < 0 ? "right" : "left", fontWeight: 300 })]);
+    part("arc-" + r.path, "ground", d + r.name + pitch, () => [path({ d, fill: "none", stroke: "#3d2b69", strokeWidth: 3 }), say(r.name.slice(0, 80), r.s < 0 ? 16 : x, Math.min(r.top - 28, r.top + pitch / 2 - 42), w, 22, "#b18cf0", { align: r.s < 0 ? "right" : "left", fontWeight: 300 })]);
   }
   const curl = a => { const p = a.parent, k = Math.min(half ? 60 : W * 0.05, 24 + Math.abs(a.y - p.y) * 0.2); return "M" + [p.x, p.y].map(Math.round) + "C" + [p.x - p.s * k, p.y, a.x - a.s * k, a.y, a.x, a.y].map(Math.round); };
   const kin = list.filter(a => a.parent), faint = kin.map(curl).join(""), clear = kin.filter(a => near.has(a)).map(curl).join("");
@@ -177,9 +178,9 @@ function session(a, kin, held) {
   const s = a.s, one = pitch < 56, x = s * 26, w = s < 0 ? a.x - 42 : W - a.x - 42, b = bubbles.get(a.id), r = Math.min(a.quiet ? 6 : 10, Math.max(3, pitch * 0.4)), align = s < 0 ? "right" : "left";
   const dots = a.children.slice(0, 4).map(c => HUE[c.state]), more = a.children.length - dots.length;
   const words = !a.named || (a.quiet && !kin) ? "" : a.waits ? (b ? "" : "waits ") + age(a) + (b?.whole ? "" : ". " + a.words) : a.words;
-  const cut = words.slice(0, Math.ceil(w / 4)), ink = a.waits ? HUE.blocked : kin ? INK : a.quiet ? FAINT : INK;
-  part("s " + a.id, "rim", JSON.stringify([a.named && a.name, cut, a.hue, a.waits, a.quiet, dots, more, s, Math.round(w), one, r, ink, held]), () => {
-    const left = s < 0 ? -26 - w : x, all = [circle({ id: "light " + a.id, r, fill: a.quiet ? "#1c1133" : a.hue, stroke: a.hue, strokeWidth: 2, glow: a.quiet ? 0 : 12 }), a.waits && a.state === "working" && ring(r + 5, HUE.blocked), held && ring(r + 10, NEON, 3)];
+  const cut = words.slice(0, Math.ceil(w * 3 / 4)), ink = a.waits ? HUE.blocked : kin ? INK : a.quiet ? FAINT : INK;
+  part("session-" + a.id, "rim", JSON.stringify([a.named && a.name, cut, a.hue, a.waits, a.quiet, dots, more, s, Math.round(w), one, r, ink, held]), () => {
+    const left = s < 0 ? -26 - w : x, all = [circle({ id: "light-" + a.id, r, fill: a.quiet ? "#1c1133" : a.hue, stroke: a.hue, strokeWidth: 2, glow: a.quiet ? 0 : 12 }), a.waits && a.state === "working" && ring(r + 5, HUE.blocked), held && ring(r + 10, NEON, 3)];
     if (pitch >= 25) { dots.forEach((c, i) => { const t = (i - (dots.length - 1) / 2) * 0.62; all.push(circle({ x: -s * Math.cos(t) * 21, y: Math.sin(t) * 21, r: 3.5, fill: c })); }); if (more > 0) all.push(say("+" + more, s < 0 ? 27 : -67, -11, 40, 18, DIM, { align: s < 0 ? "left" : "right" })); }
     if (!a.named) return all;
     const name = a.name.slice(0, 200), nw = Math.min(w, textWidth(name, 22, 600) + 2), rest = w - nw - 12;
@@ -200,10 +201,10 @@ function bubble(b) {
   b.whole = lines > 0 && high <= lines * f * 1.3 + 1;
   // The tie follows the bubble by the same way in the same time.
   const ends = { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, goal = Object.values(ends).map(Math.round).join();
-  part("tie " + a.id, "ties", a.hue + red, () => [line({ ...ends, ...(still ? {} : { x2: a.x, y2: a.y }), stroke: red ? HUE.error : HUE.blocked, strokeWidth: red ? 2 : 3 })]);
-  const p = parts.get("tie " + a.id), l = p.node.children[0];
-  if (p.end !== goal) { p.end = goal; l.to(ends, still ? 1 : MS, "ease-out"); }
-  part("b " + a.id, "inside", JSON.stringify([a.name, time, words, Math.round(r), red, both]), () => [
+  part("tie-" + a.id, "ties", a.hue + red, () => [line({ ...ends, ...(still ? {} : { x2: a.x, y2: a.y }), stroke: red ? HUE.error : HUE.blocked, strokeWidth: red ? 2 : 3 })]);
+  const p = parts.get("tie-" + a.id), l = p.node.children[0];
+  if (p.end !== goal) { p.end = goal; if (still) Object.assign(l, ends); l.to(ends, still ? 1 : MS, "ease-out"); }
+  part("bubble-" + a.id, "inside", JSON.stringify([a.name, time, words, Math.round(r), red, both]), () => [
     circle({ r, fill: { type: "radial", cx: 0.4, cy: 0.3, r: 0.9, stops: red ? [[0, "#ff6a78"], [1, "#b51f33"]] : [[0, "#ffcf6b"], [1, "#ee930a"]] }, glow: { size: r * 0.35, color: red ? HUE.error : HUE.blocked, strength: 0.8 } }),
     both && ring(r + 7, HUE.working, 4),
     !small && say(a.name.slice(0, 80), -w / 2, -h / 2, w, big, ink, { align: "center", fontWeight: 700 }),
@@ -219,7 +220,7 @@ function phantom() {
     const lines = half ? 4 : 3, y = R * 0.95, h = words ? Math.min(lines * 23.4, textHeight(words, 18, w)) : 0;
     return [circle({ id: "orb", y: -R * 0.4, r: R, fill: { type: "radial", cx: 0.36, cy: 0.3, r: 0.85, stops: [[0, lit ? "#f6eaff" : hue], [0.32, hue], [1, dark]] }, glow: lit ? { size: R * 0.8, color: hue, strength: 0.8 } : 0 }), circle({ y: -R * 0.4, r: R * 1.2, stroke: hue + "66", strokeWidth: 2 }),
       words && say(words, -w / 2, y, w, 18, a?.waits ? HUE.blocked : DIM, { align: "center", maxLines: lines }),
-      more > 0 && say("and " + more + " more " + (more > 1 ? "wait" : "waits"), -w / 2, y + h + 4, w, 20, HUE.blocked, { align: "center", fontWeight: 600 })];
+      more > 0 && say(w < 150 ? "+" + more + " wait" : "and " + more + " more " + (more > 1 ? "wait" : "waits"), -w / 2, y + h + 4, w, 20, HUE.blocked, { align: "center", fontWeight: 600 })];
   }, { x: cx, y: cy });
 }
 
@@ -234,12 +235,12 @@ function card(a) {
   const w = Math.min(560, W - 24), x = a === lead ? cx + R * 1.5 : a.s < 0 ? a.x + 36 : a.x - 36 - w, left = Math.max(12, Math.min(W - w - 12, x)), inner = w - 44;
   const state = (a.waits ? "waits " + age(a) + (a.state === "working" ? " and works on" : "") : SAYS[a.state]) + (a.parent ? ", started by " + a.parent.name : "");
   const rows = [[a.name, 26, INK, 700, 2], [state, 20, a.waits ? HUE.blocked : a.quiet ? DIM : a.hue, 600, 2], [a.about, 19, DIM, 400, 4], [a.needs, 21, HUE.blocked, 500, 6], [a.message === a.needs ? "" : a.message, 21, INK, 400, 10],
-    ...a.children.slice(0, 8).map(c => [c.name + " " + SAYS[c.state] + (c.question ? ": " + c.question : ""), 18, c.state === "blocked" ? HUE.blocked : DIM, 400, 2]), [a.children.length > 8 ? "and " + (a.children.length - 8) + " more" : "", 18, DIM, 400, 1]].filter(r => r[0]);
+    ...a.children.slice(0, 8).map(c => [c.name + ": " + SAYS[c.state] + (c.question ? ": " + c.question : ""), 18, c.state === "blocked" ? HUE.blocked : DIM, 400, 2]), [a.children.length > 8 ? "and " + (a.children.length - 8) + " more" : "", 18, DIM, 400, 1]].filter(r => r[0]);
   let h = 18; const at = [];
   for (const [s, size, fill, weight, lines] of rows) { const t = Math.min(textHeight(s, size, inner, weight), lines * size * 1.3); if (h + t > H - 40) break; at.push([s, h, size, fill, weight, lines]); h += t + 8; }
   h += 12;
   const y = Math.max(10, Math.min(H - h - 10, (a === lead ? cy : a.y) - h / 2));
-  part("card", "front", JSON.stringify([at, left, y]), () => [rect({ id: "card", x: left, y, width: w, height: h, radius: 18, fill: "#1a0f30f7", stroke: a.waits ? HUE.blocked : NEON, strokeWidth: 2, glow: 14 }), ...at.map(([s, dy, size, fill, fontWeight, maxLines]) => say(s, left + 22, y + dy, inner, size, fill, { fontWeight, maxLines }))]);
+  part("card", "front", JSON.stringify([at, left, y]), () => [rect({ id: "sheet", x: left, y, width: w, height: h, radius: 18, fill: "#1a0f30f7", stroke: a.waits ? HUE.blocked : NEON, strokeWidth: 2, glow: 14 }), ...at.map(([s, dy, size, fill, fontWeight, maxLines]) => say(s, left + 22, y + dy, inner, size, fill, { fontWeight, maxLines }))]);
 }
 
 // ---- the hand
@@ -282,12 +283,14 @@ on("key", e => {
 
 // ---- the news
 
+// News comes before the time of its moment is set, so a glide that began in it after a rest would be over at once. In a timer the time is right.
+const hear = s => setTimeout(() => take(s), 0);
 /** Asked every two seconds: a feed that stays open costs more as soon as sessions work, and does not tell all (README.md). */
 async function ask() {
   clearTimeout(ask.next); const turn = ask.turn = (ask.turn ?? 0) + 1;
-  try { const s = await run({ limit: 5000 }, PH, "ls", "--json"); if (turn === ask.turn) take(s); } catch { if (turn === ask.turn) trouble("ph does not answer"); }
+  try { const s = await run({ limit: 5000 }, PH, "ls", "--json"); if (turn === ask.turn) hear(s); } catch { if (turn === ask.turn) trouble("ph does not answer"); }
   if (turn === ask.turn) ask.next = setTimeout(ask, 2000);
 }
 on("resize", measure); measure();
-if (FILE) { onFile(FILE, take); if (!heard) trouble("There is no list at " + FILE); } else ask();
-setInterval(() => { clock = now(); if (waiting.length || lead?.waits) show(); }, 60000);
+if (FILE) { onFile(FILE, hear); if (!heard) trouble("There is no list at " + FILE); } else ask();
+setInterval(() => { clock = now(); still = true; if (waiting.length || lead?.waits) show(); still = false; }, 60000);
