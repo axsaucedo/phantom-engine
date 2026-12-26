@@ -1,0 +1,48 @@
+{
+ "disk": [
+  [
+   "share(picked.s, cur.s) + \" of \"",
+   "share(picked.s, root.s) + \" of \""
+  ],
+  [
+   "find.at === find.hits.length - 1 ? 0",
+   "find.at === find.hits.length - 1 ? 1"
+  ],
+  [
+   "else ring.to(to, GLIDE, \"ease-out\");",
+   "else ring.to({ ...to, height: ring.height }, GLIDE, \"ease-out\");"
+  ]
+ ],
+ "timeline": [
+  [
+   "more = count(list.length, \"session\")",
+   "more = count(g.list.length, \"session\")"
+  ],
+  [
+   "const part = (x - left) / (right() - left), span",
+   "const part = (x - left) / (W - left), span"
+  ],
+  [
+   "l[first(l, t - near) - 1])",
+   "l[first(l, t - near) - 2])"
+  ],
+  [
+   "h = Math.floor(m / 60);",
+   "h = Math.round(m / 60);"
+  ]
+ ],
+ "home": [
+  [
+   "a.since - b.since || a.order - b.order);\n  me",
+   "b.since - a.since || a.order - b.order);\n  me"
+  ],
+  [
+   "glide(mark, { x: g.x, y: g.y, a: 1 });",
+   "glide(mark, { x: g.x, y: was.a && was.x !== g.x ? was.y : g.y, a: 1 });"
+  ],
+  [
+   " || (s === \"idle\" && b.state === \"unknown\")",
+   ""
+  ]
+ ]
+}

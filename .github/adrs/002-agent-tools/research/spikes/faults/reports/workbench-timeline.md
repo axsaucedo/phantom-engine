@@ -1,0 +1,5 @@
+1. SEEN | Stepping backwards (p, A) skips one mark: from the 3rd request (10:55) A goes to the 1st (08:00), not to 08:55. p from 1792915651.5 goes to ...373.6 and jumps over ...407.3 | key Enter, key a, key a, key a, key A; or key n x3, key p x2 | timeline.js step(): "l[first(l, t - near) - 2]" should be - 1
+2. SEEN | Lengths of an hour or more are rounded to the wrong hour when the rest is 30 min or more: 5400 s reads "2 h 30 min" instead of "1 h 30 min". On sample.json, payment has waited 1 h 53 min (11:06 to 13:00) but the pointer says "2 h 53 min" | move 2250,251 ; js long(5400) | long(): "h = Math.round(m / 60)" should be Math.floor
+3. SEEN | With the story open, zoom does not keep the time under the pointer (or the middle, for + and -) in place: wheel at x=900 moved the time under it from 1792881622 to 1792879368 (about 2255 s, some 45 px). With the story closed it stays put | key Enter, wheel 900,300 -3, compare view.a+(900-left)*pace() before and after | zoom(): "(x - left) / (W - left)" should use right() instead of W
+
+Tool calls: about 20.

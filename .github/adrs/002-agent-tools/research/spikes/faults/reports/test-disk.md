@@ -1,0 +1,5 @@
+1. SEEN | The share is of the whole scan but is said to be of the folder in view. In films/, talk.mov (400 MiB of 600) reads "40.0% of films", right is 66.7%. In names/, \xff.bin (20 of 100 MiB) reads "2.0% of names", right is 20.0%. app.js in code/ reads "10.0% of code", right is 33.3%. | open made.json, click the films/ row, read the card | disk.js:273 `share(picked.s, root.s) + " of " + name(cur)` (should be cur.s)
+2. SEEN | The line round the picked block keeps its old height when it moves by arrows or mouse. From films to code (ArrowRight) it moves to 1015,3 with width 674 but stays 1354 high, while code is 1014 high (the line should be 1016), so it reaches down over names/. | wait 1000, key ArrowRight, wait 500, tree (see "rect ring"), or shot | disk.js:268 `ring.to({ ...to, height: ring.height }, ...)` (should be `to`)
+3. SEEN | In find, Tab on the last hit goes to the second, not the first. With "b" (3 hits), after three Tabs it says "2 of 3", right is "1 of 3". | wait 1000, key /, key b, key Tab, key Tab, key Tab, wait 300, texts | disk.js:375 `? 1 : find.at + 1` (should be 0)
+
+Tool calls used: 14 (7 REPL, 7 Poll), counting the write of this report.

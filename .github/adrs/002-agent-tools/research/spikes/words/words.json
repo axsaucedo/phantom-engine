@@ -1,0 +1,20 @@
+{
+ "every": "id x y rotation scale pivot alpha visible blend data interactive draggable transition animate",
+ "paint": "fill stroke strokeWidth dash dashOffset glow",
+ "types": {
+  "group": "width height clip",
+  "rect": "width height radius",
+  "circle": "r",
+  "ellipse": "rx ry",
+  "arc": "r start end",
+  "line": "x1 y1 x2 y2",
+  "polyline": "points",
+  "polygon": "points",
+  "path": "d",
+  "text": "text fontSize fontWeight width maxLines align lineHeight fontFamily",
+  "image": "src width height",
+  "particles": "rate burst stretch life speed direction spread gravity size sizeEnd color colorEnd width height",
+  "shader": "width height code values"
+ },
+ "stage": "width height background fps"
+}

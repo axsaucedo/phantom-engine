@@ -1,0 +1,5 @@
+1. SEEN | Lengths of time from 1 h to 48 h show one hour too many whenever the minutes past the hour are 30 or more: a wait from 11:06 to 13:00 says "2 h 53 min" but is 1 h 53 min. This affects every place that shows such a length | load sample.json, 'wait 600', 'move 2200,254', 'texts' | timeline.js line 21, h = Math.round(m / 60) should be Math.floor
+2. SEEN | Stepping back with p or A skips one mark: with requests at 08:00, 08:55 and 10:55, A from 10:55 goes to 08:00 and never to 08:55. p skips a mark in the same way | 'click 100,210', 'key Escape', then 'key a' three times and 'key A', with a wait after each, then 'texts' | line 383, first(l, t - near) - 2 should be - 1
+3. SEEN | With the story open, zooming does not keep the time under the pointer (or under the stepped mark) in place: 08:00 at x=1371 moves to x=1453 after two wheel notches out at x=1371 | 'click 100,210', 'wait 400', 'shot', 'wheel 1371,500 -2', 'wait 400', 'shot' | line 114, (W - left) should be (right() - left), in zoom()
+
+Tool calls used: about 28.
