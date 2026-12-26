@@ -1,21 +1,13 @@
-# Styled components, a diagram editor, and the question of the foundation
+# Styled components, and the question of the foundation
 
-**The spike is done.** You asked for option 1: shared components that are styled, and a diagram editor made with them. Both work. **Nothing of it is in main yet.** It waits for you.
+**What you decided on 2026-12-26, 21:40 UTC:**
 
-## Try it
+- **No diagram editor.** "We absolutely do NOT need an editor, and you building it was a misunderstanding." It is never merged and nothing more is built on it. It stays on its branch only as proof that the foundation carries an application.
+- **The components:** you want to see them first. So there is a **gallery** to open and click through. [Its page has the command](components.md).
+- **The skill:** yes. It is written anew with your skill for writing skills, without the editor.
+- **The foundation:** it stays. An engine for applications alone would be about a fifth smaller, and not much simpler.
 
-The diagram editor, with a drawing to play with:
-
-    cp apps/editor/example.json tmp/try.json
-    tmp/target/release/e2d apps/editor/editor.js tmp/try.json
-
-Double click makes a box. Drag a pink dot to another box to join them. `q` ends it.
-
-All components in one place, a small address book:
-
-    tmp/target/release/e2d apps/ui/ui.js
-
-![The diagram editor](pictures/editor.png)
+**Your two questions back, "2. dont understand. 3. dont understand",** are answered in plain words at the end of this page.
 
 ---
 
@@ -69,28 +61,37 @@ Neither costs anything while nothing happens.
 |---|---|---|
 | The find list in disk, rewritten as a trial | 27 lines | **9 lines** |
 | The address book: menu, search, table, form, dialogs | not tried | 40 lines |
-| The diagram editor | not tried | 663 lines |
 
 The new find list also has a real cursor, marking, undo and paste, which the old one never had.
 
-**The best sign is another one.** A fresh agent tried to break the editor and found eight faults. **All eight were in the editor's own code, and none in the components.** They are mended.
+**The best sign is another one.** Two applications were built with them as a trial. In the first, a fresh agent found eight faults, and all eight were in the application and none in the components.
 
 ---
 
 # 2. The skill
 
-**Written, and tried twice.** Each time a fresh agent got only the skill and a wish in plain words.
+You said yes. **It is written, with your skill for writing skills, and without the editor:** [skills/e2d/SKILL.md](../../../../skills/e2d/SKILL.md).
 
-| | Built by | Time | Result |
-|---|---|---|---|
-| The diagram editor | Opus | 9 minutes | the picture at the top |
-| A viewer for CSV files | Sonnet, a smaller model | 2.5 minutes | the picture below, 265 lines |
+**What it holds,** in eight steps and about 700 words:
 
-![The CSV viewer, with made-up cities](pictures/csv.png)
+1. Decide what is seen first.
+2. Read the page of the engine.
+3. Look at the look, with the neon cards ready to use.
+4. Make data that hurts: empty, far too much, odd names, cut off.
+5. Build in small steps: write, look, test, and ask with `js`.
+6. Keep what was tried as a test.
+7. Check a list before saying "done".
+8. Let another agent break it.
 
-**What it holds:** when to take e2d and when not, the loop of write, look, test and ask, the page, the components, and six things that have to be true before an agent says "done". It has 720 words.
+The components are not in it yet. They come in when you have approved them.
 
-**It is in** `skills/e2d` of this repository, on the branch of the spike. To give it to all your agents, you run this once after the merge. It touches your agent settings, so I do not do it:
+**It was tried** with a fresh agent, a smaller model, that got nothing but the skill and a wish: a view of a log file that grows. After two and a half minutes there was one of 223 lines. I looked at it with a log of my own:
+
+![The log view, with a made-up log](pictures/log-view.png)
+
+It named five places where the skill was unclear, and all are mended. The most important: it did not know how to call the neon cards, so its view looks plainer than it should.
+
+**To give it to all your agents,** run this once. It touches your agent settings, so I do not do it myself:
 
     ln -s skills/e2d ~/.claude/skills/e2d
 
@@ -162,18 +163,32 @@ A script begins with a stage of 1600 by 1000 that is made larger or smaller to f
 
 ---
 
+# Questions 2 and 3, in plain words
+
+## Question 2: how large is a new scene when it begins?
+
+**What happens today.** Somebody writes a new scene and says nothing about its size. Then the engine takes a picture of a fixed size, 1600 wide and 1000 high, and **stretches or shrinks it until it fits your pane**, like a photo in a frame. In a small pane all letters become tiny. In a large one all letters become huge.
+
+**What I propose.** A new scene begins **exactly as large as your pane.** Letters then have the same size as those of your terminal, always. A larger pane shows more, and not the same in larger.
+
+**What it means for you:** nothing changes in what we have. All our applications do it this way already, each with one line of its own. It is only about what happens when somebody forgets that line. A game that wants the photo in the frame says so in one line.
+
+**I recommend yes.** It is a small change, a few lines.
+
+## Question 3: is not needed any more
+
+It asked whether the engine shall hear three more things from your hand: Shift held while you click, a click with the right button, and copying text. **I asked because the diagram editor wanted them. Without the editor nobody needs the first two.**
+
+**Does a component need one of them?** Only one, and only a little: in a **text field** you can mark words, but not copy or cut them. Paste works. It can wait until you miss it.
+
 # What does not work yet
 
-- **Shift with a click** does not reach an application, so in the editor `x` adds to the choice. Right click and copy are missing too. You have not yet decided on these.
-- **ctrl-c** ends the editor without asking whether you want to save.
-- The Mermaid text that the editor writes has not been read by Mermaid itself.
-- A table cannot yet be sorted by a click on its head without extra work.
+- A table cannot be sorted by a click on its head without extra work.
+- Copying out of a text field, as said above.
 - An application that names something of its own `pointer` breaks. That is a small fault in the engine.
-- Nobody has used any of it by hand in a real pane yet. **How it feels, only you can say.**
 
 # What I need from you
 
-1. **The components and the editor:** into main, yes or no?
-2. **The foundation:** A, B or C? I recommend A.
-3. **Shift with a click, right click and copy:** shall I build them? The editor shows that they are missed.
-4. **The skill:** do you want it for all your agents? Then you run the command above after the merge.
+1. **The components:** open the gallery, and say whether they shall go into main.
+2. **Question 2** above: yes or no?
+3. **The dashboard:** [which of the three stills?](dashboard-stills.md)

@@ -4,7 +4,7 @@
 
 - **Finished:** a whole game with three levels, a saved game and a table of results. Fresh agents built it from our page alone.
 - **What it says about your question:** aim at user interfaces, and do it as a **layer on top** of the engine. That is my recommendation, not a decision.
-- **Next test:** the diagram editor. Yes, I would take it.
+- **No diagram editor.** This page proposed one as the next test. You said on 2026-12-26, 21:40 UTC, that it is not wanted. What it says about an editor below is out of date.
 
 To play it, in a large pane:
 

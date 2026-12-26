@@ -5,8 +5,8 @@
 - **Faster:** a shape that only moves is handed over as numbers. 10,000 moving dots take 8 milliseconds a picture and not 31 (part 3).
 - **`js`:** an agent can ask a running scene anything (part 5).
 - **Two new applications:** a tower defence game, and the dashboard beside the phantom, with what it costs (part 7).
-- **Proposed, not merged:** finished components such as buttons, lists and menus, a diagram editor built with them, and a skill for agents (part 10).
-- **Four questions wait for you** (part 9).
+- **Proposed, not merged:** finished components such as buttons, lists and menus, with a gallery to look at them (part 10).
+- **What waits for you** stands in part 9.
 
 **What was checked:** no fresh reader has been through this version yet. Whatever has not been run says so beside it.
 
@@ -395,6 +395,8 @@ ph new --right -- tmp/target/release/e2d apps/dashboard/dashboard.js
 | Much changes | 3 to 7 |
 | A hand sweeps over it | 26 |
 
+**You do not like how it looks, so it gets a new look.** Three stills are ready, and [you pick one](.github/adrs/002-agent-tools/learnings/dashboard-stills.md).
+
 Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The dashboard draws nothing while nothing changes. It has 319 lines and needed nothing new in the engine. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
 
 ### Towers: can it carry a game?
@@ -481,14 +483,11 @@ make -C engine-2d monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"
 
 ## 9. Limits, what you decided, and what is open
 
-### Four questions wait for you, since 26 December, 20:38 UTC
+### What waits for you, since 26 December, 21:45 UTC
 
-1. **The components and the diagram editor:** into main? They are done, and wait on a branch.
-2. **The default size of a stage:** shall a new scene begin at the natural size of the pane, and not at 1600 by 1000? I recommend yes. On the fixed stage, letters shrink to 14 pixels in a small pane, where those of the terminal have 26.
-3. **Shift with a click, right click and copy:** shall I build them? The editor shows that they are missed.
-4. **The skill:** do you want it for all your agents?
-
-[All four with their reasons](.github/adrs/002-agent-tools/learnings/ui-layer.md).
+1. **The look of the dashboard:** [one of three stills](.github/adrs/002-agent-tools/learnings/dashboard-stills.md).
+2. **The components:** open the [gallery](.github/adrs/002-agent-tools/learnings/components.md), and say whether they shall go into main.
+3. **How large a new scene is when it begins.** Today it has a fixed size and is stretched or shrunk to fit your pane, like a photo in a frame, so letters become tiny or huge. I propose that it begins exactly as large as the pane. [In plain words](.github/adrs/002-agent-tools/learnings/ui-layer.md).
 
 ### Limits of the engine
 
@@ -529,9 +528,9 @@ e2d needs three things from a terminal: that it shows pictures which stand in a 
 
 ## 10. What could come next
 
-### Proposed: finished components, an editor and a skill
+### Proposed: finished components
 
-This is a trial that you asked for. **It is done, and not merged.** It waits for your answers above.
+This is a trial that you asked for. **It is done, and not merged.** It waits for your answer above.
 
 **Components** are buttons, text fields, lists, tables, menus and dialogs that look finished by themselves. An author writes what is there, and no colour, size or place:
 
@@ -542,21 +541,11 @@ const save = ui.button("Save", { main: true, does: () => ui.dialog({ title: "Sav
 ui.app(ui.column([name, save], { pad: 20 }));
 ```
 
-They are 366 lines of JavaScript on top of the engine, and 72 lines in it. The find list of disk, written anew with them as a trial, needs 9 lines in place of 27.
+They are 389 lines of JavaScript on top of the engine, and 72 lines in it. The find list of disk, written anew with them as a trial, needs 9 lines in place of 27.
 
-**A diagram editor** was built with them in nine minutes, by an agent that had nothing but the skill:
+**Is e2d the right base for applications, and not only for games?** Yes, as far as we can tell. An engine made only for applications would be about a fifth smaller, and not much simpler. What was missing is the layer of components, and a new scene that begins as large as the pane.
 
-![The diagram editor](.github/adrs/002-agent-tools/learnings/pictures/editor.png)
-
-You can try it without a merge:
-
-```sh
-tmp/target/release/e2d apps/editor/editor.js tmp/try.json
-```
-
-**A skill for agents** tells them when to take e2d, how to work, and what has to be true before they say "done". With it a smaller model built a viewer for CSV files in two and a half minutes.
-
-**Is e2d the right base for applications, and not only for games?** Yes, as far as we can tell. An engine made only for applications would be about a fifth smaller, and not much simpler. What was missing is the layer of components, and the default size of question 2.
+**A skill for agents** tells them when to take e2d, how to work, and what has to be true before they say "done". You said yes to it. It is in [skills/e2d](skills/e2d/SKILL.md).
 
 ### What happened with the projects that you named
 
@@ -564,7 +553,7 @@ tmp/target/release/e2d apps/editor/editor.js tmp/try.json
 |---|---|
 | The disk usage tool, the always-on tab | Built, as disk and home |
 | An actual game | Built, as towers |
-| An actual program | The diagram editor, on the branch |
+| An actual program | Not built. A diagram editor was made by a misunderstanding, and is not wanted |
 | A mini renderer | Not built. Rust can run inside the engine for such calculation, which was tried |
 | A Markdown renderer, a browser | Not built. You called the first overkill, and the second probably too much |
 | Interactive parts inside terminal output | Not begun. ph would have to keep a picture with its lines as they scroll |
@@ -573,8 +562,8 @@ tmp/target/release/e2d apps/editor/editor.js tmp/try.json
 
 | | What | Why |
 |---|---|---|
-| 1 | Your four answers of part 9 | The components, the editor and the skill wait for them |
-| 2 | The dashboard in the phantom's own tab | It is tried beside a shell only. The session that builds the phantom knows how to start it |
+| 1 | The dashboard in the look that you pick, then in the phantom's own tab | It is what you look at all day |
+| 2 | The components, once you have seen them | Every tool then looks finished by itself |
 | 3 | A repository that builds from a fresh copy | Needed before anybody else uses it |
 | 4 | Only the changed part of a picture, once ph can wait | Up to 44% cheaper for small motion |
 | 5 | tmux into main, and a try in iTerm2 | The trial in tmux works. You have not said whether it shall come in |
