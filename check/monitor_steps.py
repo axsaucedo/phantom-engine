@@ -61,6 +61,10 @@ try:
     m = steps.Make(["-j6"], d); most = 0; t = time.time()
     while m.code is None and time.time() - t < 30: m.look(); most = max(most, sum(s["open"] > 0 for s in m.steps.values())); time.sleep(0.02)
     ok("with -j6 six run at once and are seen to", most == 6 and m.code == 0, (most, m.code)); m.end()
+    d = T / "fast"; d.mkdir(); (d / "Makefile").write_text("all: " + " ".join(f"t{i}" for i in range(80)) + "\n" + "".join(f"t{i}:\n\t@echo {i}\n" for i in range(80)))
+    m = steps.Make(["-j3"], d); most = 0; t = time.time()
+    while m.code is None and time.time() - t < 30: m.look(); most = max(most, sum(s["state"] == "working" for s in m.steps.values())); time.sleep(0.02)
+    ok("with -j3 never more than three are said to run", 0 < most <= 3 and m.code == 0, (most, m.code)); m.end()
     d = T / "built"; d.mkdir(); (d / "Makefile").write_text("all: prog\nprog: a.o b.o\n\tcat a.o b.o > prog\n%.o: %.c\n\tcp $< $@\n.PHONY: all\n"); (d / "a.c").write_text("a"); (d / "b.c").write_text("b")
     seen = lambda m: {n: s["state"] + (" fresh" if s["fresh"] else "") for n, s in m.steps.items()}
     ok("what is built runs, and a name for others is done with them", seen(under([], d)) == {"all": "done", "prog": "done", "a.o": "done", "b.o": "done"})

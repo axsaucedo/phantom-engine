@@ -96,6 +96,9 @@ class Make:
         (self.folder / "events").touch()
         self.read, self.ids, self.outs, self.text, self.log = 0, {}, {}, {}, open(log, "a", errors="replace") if log else None
         self.began, self.ended, self.code = time.time(), None, None
+        # How many steps make runs at once, and the steps that wait for a make they have called, which take no place among these.
+        jobs = [a for a in goals(self.args)[1] if re.fullmatch(r"-[a-zA-Z]*j\d*|--jobs(=\d+)?", a)]
+        self.jobs, self.callers = int(re.search(r"\d*$", jobs[-1])[0] or 1e9) if jobs else 1, set()
         env = os.environ | {"E2D_STEPS": str(self.folder), "E2D_SHELL": shell}
         if env.pop("MAKELEVEL", None):   # started by a make itself, which has told us its own flags, and that ours would be one below it
             env.pop("MAKEFLAGS", None), env.pop("MFLAGS", None)
@@ -106,7 +109,7 @@ class Make:
         self.main = open(self.folder / "make.out", "wb")
         self.p = subprocess.Popen([program, *self.args, LINE % self.folder], cwd=self.cwd, env=env, stdin=subprocess.DEVNULL, stdout=self.main, stderr=subprocess.STDOUT, start_new_session=True)
         self.outs["make"] = [open(self.folder / "make.out", "r+b"), None, codecs.getincrementaldecoder("utf-8")("replace"), False]
-        # Whoever ends us with kill -9, as e2d does at ctrl-c, leaves us no time to end make. This one hears of it, since its input ends with us.
+        # e2d leaves us half a second at ctrl-c, too little for a step that does not hear. This one goes on, and hears of our end since its input ends with us.
         self.guard = subprocess.Popen(["/bin/sh", "-c", 'read x || { kill -TERM -- "-$0"; sleep 1.5; kill -KILL -- "-$0"; }; cat >/dev/null; rm -rf "$1"', str(self.p.pid), str(self.folder)],
                                       stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
@@ -159,6 +162,8 @@ class Make:
                     s = self.steps[name]
                     # A step of a make that a line of another step has called is what that one waits for.
                     above = self.ids.get(w[5])
+                    if above and above != name:
+                        self.callers.add(above)
                     if above and above != name and name not in self.steps[above]["needs"]:
                         self.steps[above]["needs"].append(name)
                     if not s["began"]:
@@ -200,8 +205,12 @@ class Make:
             self.log.write(late)
             self.log.flush()
         # Between two lines of a recipe nothing runs for a moment, so a step is over only when that has lasted.
-        for n, s in self.steps.items():
-            if s["state"] == "working" and s["open"] <= 0 and time.time() - s["ended"] > 0.3:
+        # It is over sooner if others have taken its place.
+        works = [(n, s) for n, s in self.steps.items() if s["state"] == "working"]
+        rest = sorted((s["ended"], n) for n, s in works if s["open"] <= 0 and n not in self.callers)
+        gone = {n for _, n in rest[:max(0, sum(n not in self.callers for n, _ in works) - self.jobs)]}
+        for n, s in works:
+            if s["open"] <= 0 and (n in gone or time.time() - s["ended"] > 0.3):
                 s["state"] = "error" if self.failed(n, s) else "done"
                 new = True
         if over:
