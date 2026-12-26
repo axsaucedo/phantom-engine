@@ -47,7 +47,7 @@ ok("a block that a card hides is no box for the text on the card", "hints: none"
 TIP = 'stage.add(text({ x: 100, y: 100, text: "a long name in the list", fontSize: 32 })); stage.add(group({ x: 250, y: 90 }, [rect({ width: 300, height: 60, radius: 10, fill: "#211339" }), text({ x: 16, y: 10, text: "what it is", fontSize: 32 })]));'
 out, _, _ = look(TIP)
 ok("a tip that lies over half of a name is no text on a text", "hints: none" in out, out)
-LIST = 'const list = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); for (let i = 0; i < 9; i++) list.add(text({ y: 20 + i * 50, text: "line number " + i, fontSize: 30 })); stage.add(text({ x: 100, y: 320, text: "what stands below the list", fontSize: 30 }));'
+LIST = 'const list = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); for (let i = 0; i < 9; i++) list.add(text({ y: 20 + i * 50, text: "line number " + i, fontSize: 30 })); list.add(text({ y: 100, width: 500, text: "a long story ".repeat(200), fontSize: 30, fill: "#f1eaff", visible: false })); stage.add(text({ x: 100, y: 320, text: "what stands below the list", fontSize: 30 }));'
 out, _, _ = look(LIST)
 ok("a list that is cut off below lies on nothing", "hints: none" in out, out)
 r = subprocess.run([E2D, "look", script(CLEAN), "--out", "x.png"], capture_output=True, text=True, timeout=60)

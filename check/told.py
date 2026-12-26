@@ -128,6 +128,7 @@ t.end(); u.end()
 # Small things that the first projects stumbled over.
 right("half a letter in a name shows as an unknown one, and what only looks like it stays", "stage.add(text({ id: 'a', text: 'a' + String.fromCharCode(0xdcff) + 'b' + String.fromCharCode(92) + 'ud9ff' })); stage.add(rect({ id: 'b', width: 9, height: 9 }));", "ok: b", "ok: text a" + chr(0xfffd) + "b" + chr(92) + "ud9ff", commands=("wait 50", "expect b", "expect text a" + chr(0xfffd) + "b" + chr(92) + "ud9ff"))
 right("to() moves a pair, also from a number, and back", "const r = stage.add(rect({ id: 'r', width: 90, height: 90, scale: 1 })); r.to({ scale: [2, 1] }, 100).then(() => { console.log('there', r.scale); r.to({ scale: 3 }, 100).then(() => console.log('back', r.scale)); });", "there [2,1]", "back [3,3]", commands=("wait 400",))
+right("a command that prints without end is ended, and says so", "run('yes').catch(e => console.log('told', e.message)); stage.add(rect({}));", "more than 64 MB", commands=("wait 100",))
 told("a pair with something else in it", "stage.add(rect({})).to({ scale: [1, 'a'] });", "to() moves numbers")
 right("a group that is empty has no children, and each gets its own", "const a = stage.add(group({})), b = stage.add(group({})); console.log('n', a.children.length); a.add(rect({})); console.log('n', a.children.length, b.children.length);", "n 0", "n 1 0")
 
