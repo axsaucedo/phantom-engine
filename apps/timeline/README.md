@@ -6,7 +6,7 @@ The sessions of Claude Code over hours and days, one lane each, grouped by proje
 tmp/target/release/e2d apps/timeline/timeline.js
 ```
 
-Behind the file: `--days N` (7 when left out), `--home DIR`, `--cache DIR`, or `--data FILE` with what `sessions.py` printed.
+Behind the file: `--days N` (7 when left out), `--home DIR` for another home folder with a `.claude/projects` in it, `--cache DIR`, or `--data FILE` with what `sessions.py` printed.
 
 A bar is work, brighter where a call ran and brightest where many did. A light tick is one call. Red is a call that failed, and where many calls are one mark it is as high as their part of it. A search that found nothing and a call that was declined or forbidden are not red: the pointer says "said no". Amber is a wait for you, a small pink light something you asked. The blue line is now, and a blue dot a session at work. When a session has nothing in what you see, its lane says when it was.
 
