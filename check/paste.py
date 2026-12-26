@@ -43,4 +43,7 @@ got = heard(p, 5); ok("who does not ask for it gets keys, as before", got == ["k
 
 out, code = test(LISTEN.replace("writeText", "((f, s) => console.log(s)); void ") + "on('paste', e => console.log('got', JSON.stringify(e.text)));", "wait 50", "paste two  words\\nand a line")
 ok("e2d test has a command for it", 'log: got "two  words\\nand a line"' in out and code == 0, out)
+out, code = test("stage.add(rect({ width: 9, height: 9 })); on('paste', e => console.log(JSON.stringify(e.text))); on('key', e => console.log('key', JSON.stringify([...e.key].map(c => c.charCodeAt(0)))));", "wait 50", "paste  two spaces  ", "key Ctrl+S", "key Ctrl+z")
+ok("  which keeps the spaces at both ends, and ctrl with a letter is what a terminal sends", 'log: " two spaces  "' in out and "log: key [19]" in out and "log: key [26]" in out and code == 0, out)
+out, code = test("stage.add(rect({ width: 9, height: 9 }));", "wait 50", "key Ctrl+I"); ok("  and ctrl that no application hears is refused", code == 1 and any("as Backspace, Tab and Enter" in l for l in out), out)
 end()

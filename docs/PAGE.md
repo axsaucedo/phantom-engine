@@ -120,7 +120,7 @@ expect no hints
 expect rest
 ```
 
-- The hand: `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K` (a letter or a name such as `ArrowUp` or `Shift+Tab`), `paste TEXT` (`\n` is a line break). AT is an id or a place on the stage such as `400,300`. `wait MS` lets time pass, and waits as well for each `run` that is under way.
+- The hand: `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K` (a letter or a name such as `ArrowUp`, `Shift+Tab` or `Ctrl+S`), `paste TEXT` (`\n` is a line break). AT is an id or a place on the stage such as `400,300`. `wait MS` lets time pass, and waits as well for each `run` that is under way.
 - Expectations end the test with 1 if they are not so, and say what is there instead: `ID`, `no ID`, `text WORDS`, `no text WORDS`, `ID FIELD VALUE`, `ID at X,Y [WITHIN]`, `ID moves MS` (more than a pixel in the next MS, from now), `ID still MS`, `picture moves MS`, `picture still MS`, `rest`, `no hints`.
 - Data: `write FILE TEXT`, `set FILE a.0.b JSON`, `copy FROM TO`, `remove FILE`. `size 100x31` makes the pane another size, in cells; one row of it is for the line at the bottom. **These change your real files.** Try with a copy of the data: `e2d --in COPY test app.js`, or give the file as an argument.
 - Looking: `look FILE.png` in a test looks from all sides at the state that you have brought it to, such as an open view. `sheet FILE.png 0 100 200 400` (moments in one image, such as those of a motion), `zoom AT FILE.png` (one place at full size), `sizes FILE.png`, `shot FILE.png`, `changes 500` (what is another after so long), `find WORD`, `texts`, `tree`, `hints`, `time`.

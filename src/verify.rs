@@ -404,10 +404,16 @@ impl Test {
             }
             ["key", k] => {
                 let (k, shift) = k.strip_prefix("Shift+").map_or((k, false), |k| (k, true));
+                // As a terminal sends it: one letter below the space. These four are something else there.
+                let ctrl = k.strip_prefix("Ctrl+").and_then(|c| c.parse::<char>().ok()).filter(char::is_ascii_alphabetic).map(|c| c.to_ascii_uppercase());
+                if let Some(c) = ctrl.filter(|c| "CHIM".contains(*c)) { return self.wrong(&format!("Ctrl+{c} reaches no application: ctrl-c ends it, and a terminal sends Ctrl+H, Ctrl+I and Ctrl+M as Backspace, Tab and Enter")) }
+                let low = ctrl.map(|c| ((c as u8 & 31) as char).to_string());
+                let k = low.as_deref().unwrap_or(k);
                 if k.chars().count() == 1 || NAMES.iter().any(|n| n.0 == k) { events = self.play.hand(&Event::Key(k.into(), shift || k.chars().count() == 1 && k.chars().any(char::is_uppercase)), now) }
-                else { self.wrong(&format!("there is no key {k}. There are: letters, {}, and Shift+ before one", NAMES.map(|n| n.0).join(" "))) }
+                else { self.wrong(&format!("there is no key {k}. There are: letters, {}, Shift+ before one and Ctrl+ before a letter", NAMES.map(|n| n.0).join(" "))) }
             }
-            ["paste", ..] => events = self.play.hand(&Event::Paste(rest(line, 1).replace("\\n", "\n")), now),
+            // One space ends the word paste, and all others are the text's own.
+            ["paste", ..] => events = self.play.hand(&Event::Paste(line.trim_start().split_once(char::is_whitespace).map_or("", |l| l.1).replace("\\n", "\n")), now),
             ["move", t] | ["click", t] | ["down", t] | ["up", t] | ["wheel", t, _] | ["drag", t, _] => {
                 let Some(a) = self.at(t) else { return };
                 let (down, up) = (Event::Press(0, a.0, a.1), Event::Release(0, a.0, a.1));
