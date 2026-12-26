@@ -1,0 +1,152 @@
+# TZ=Europe/Berlin e2d test timeline.js --data sample.json < timeline.test
+# sample.json is made up. In it now is Sunday 25 October 2026, 14:00 in Berlin, and summer time ended that night, so every time here is known.
+expect no hints
+expect text "1 waiting for you"
+expect text "6 sessions"
+expect text "Sun 25 Oct"
+expect text "‹ Fri 23 Oct 20:23"
+# names of every kind, without the control characters
+expect text "رتب الرسائل"
+expect text "a session without words"
+# the pointer tells what something is: waiting, a request, a failed call, a quiet time
+move 2200,255
+expect text "Waits for you"
+move 1882,198
+expect text "asked Sun 25 Oct 09:00:00"
+move 2083,255
+expect text "Bash failed"
+move 2098,213
+expect text "Quiet"
+move 200,297
+expect text "worked 3 h, "
+# now goes on, and is followed
+move 2200,255
+expect text "to 14:00"
+wait 120000
+expect text "to 14:01"
+expect rest
+# the wheel zooms in at the pointer, down to a minute, and the scale has seconds then
+move 2083,255
+wheel 2083,255 -1
+wait 250
+expect text "Bash failed"
+expect rest
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wait 250
+expect text "Bash failed"
+expect text "11:33:40"
+expect no hints
+# a drag moves it, and a pane of another size keeps the place
+drag 1500,700 1300,700
+expect text "11:33:50"
+size 100x31
+expect text "11:33:50"
+size 147x45
+# all of it, with the evening before the last
+key 0
+wait 250
+expect text "Fri 23 Oct"
+expect no text "‹"
+# a click opens the story, with what was asked and the calls by tool
+click 1500,213
+wait 250
+expect text "At work now"
+expect text "Calls by tool"
+expect text "4 h 27 min"
+expect text "The button is too small"
+expect no hints
+# a goes through the requests, and those that are close together too
+key a
+key a
+wait 250
+expect text "asked Sun 25 Oct 09:55:00"
+# down to the next session, by both names of the key
+key j
+wait 250
+expect text "Waits for you since 12:06"
+key ArrowUp
+wait 250
+expect text "At work now"
+key Escape
+wait 250
+expect no text "Calls by tool"
+# n goes from mark to mark
+key n
+wait 250
+expect text "asked Sun"
+key Escape
+# finding, by words of a request too, in any order and with a blank
+key /
+key t
+key o
+key o
+key Space
+key B
+key u
+key t
+wait 100
+expect text "1 session"
+expect no text "night build"
+expect no hints
+key q
+expect text "No session has these words in it"
+key Escape
+wait 100
+expect text "night build"
+# every size of pane, with the story too
+size 211x61
+expect no hints
+size 100x31
+expect no hints
+size 60x41
+expect no hints
+size 40x71
+expect no hints
+key Enter
+wait 250
+expect no hints
+expect text "What was asked"
+size 100x31
+expect no hints
+key Escape
+wait 250
+expect rest

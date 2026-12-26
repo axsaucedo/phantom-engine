@@ -44,6 +44,24 @@ try:
     ok("the other half completes it", len({s["id"]: s for s in run()[0]["sessions"]}["small"]["running"]) == 1)
     h = P / "small/subagents"; h.mkdir(parents=True); (h / "agent-1.jsonl").write_text(use(t + 40, "s1", "Bash") + result(t + 50, "s1"))
     ok("helpers are counted with their session", [round(x - t) for x in {s["id"]: s for s in run()[0]["sessions"]}["small"]["helpers"][0][:2]] == [40, 50])
+    # The marks of Claude Code itself, as its files have them: forkedFrom, an attachment for what is typed while it works, toolDenialKind.
+    said = lambda t, id, text, **k: line("user", t, [{"tool_use_id": id, "type": "tool_result", "content": text, "is_error": True}], **k)
+    s = line("user", t, "copied", forkedFrom={"sessionId": "small"}, **human) + use(t + 1, "c1", "Bash").replace('"type":"assistant"', '"forkedFrom":{"sessionId":"small"},"type":"assistant"', 1) + result(t + 2, "c1", size=90000).replace('"type":"user"', '"forkedFrom":{"sessionId":"small"},"type":"user"', 1)
+    s += line("user", t + 100, [{"type": "text", "text": "<b>look</b> at this"}, {"type": "image", "source": {"data": "A" * 90000}}], **human)
+    s += use(t + 110, "e1", "Bash") + json.dumps({"type": "attachment", "timestamp": stamp(t + 130), "attachment": {"type": "queued_command", "prompt": "and hurry", "origin": {"kind": "human"}, "timestamp": stamp(t + 120)}}, separators=(",", ":")) + "\n"
+    s += said(t + 140, "e1", "Exit code 1") + use(t + 141, "e2", "Bash") + said(t + 142, "e2", "Exit code 1\nno such file") + use(t + 143, "e3", "Bash") + said(t + 144, "e3", "The user said no", toolDenialKind="user-rejected") + use(t + 145, "e4", "Edit") + said(t + 146, "e4", "x" * 90000, toolDenialKind="permission-rule")
+    s += line("user", t + 150, [{"type": "text", "text": "[Request interrupted by user]"}]) + use(t + 160, "q1", "AskUserQuestion")
+    (P / "marks.jsonl").write_text(s); d = run()[0]; m = {s["id"]: s for s in d["sessions"]}["marks"]
+    ok("a copy of another session is not counted again", round(m["work"][0][0] - t) == 100 and len(m["calls"]) == 4, (m["work"], m["calls"]))
+    ok("requests with a picture and those typed meanwhile, and no other", [(round(a - t), w) for a, w in m["asks"]] == [(100, "look at this"), (120, "and hurry")], m["asks"])
+    ok("a search without a match and what was declined are not failures", [c[3] for c in m["calls"]] == [2, 1, 2, 2], m["calls"])
+    O = T / ".claude/sessions"; O.mkdir(); held = lambda pid, status: (O / "1.json").write_text(json.dumps(dict(pid=pid, sessionId="marks", status=status)))
+    late = lambda: {s["id"]: s for s in run(now=t + 160 + 5 * 3600)[0]["sessions"]}["marks"]
+    held(os.getpid(), "idle"); a = late(); held(os.getpid(), "busy"); b = late(); gone = subprocess.Popen(["true"]); gone.wait(); held(gone.pid, "busy"); c = late()
+    ok("a question waits for hours if its Claude Code runs, and not if it is gone", [len(x["running"]) for x in (a, b, c)] == [1, 1, 0], (a["running"], c["running"]))
+    ok("at work is what Claude Code says of itself", [x["live"] for x in (a, b, c)] == [False, True, False])
+    shutil.rmtree(O); (T / "cache").chmod(0o500); shutil.copy(P / "marks.jsonl", P / "new.jsonl")
+    ok("without room for the summaries the sessions are there", "new" in [s["id"] for s in run()[0]["sessions"]]); (T / "cache").chmod(0o700)
     ok("days are kept to", run("--days", "0.01")[0]["sessions"] == [])
     ok("no folder is no fault", run("--home", str(T / "none"))[0]["sessions"] == [])
     big = "".join(use(t + i, f"b{i}", "Bash") + result(t + i + 0.5, f"b{i}", size=20000) for i in range(6000)); (P / "big.jsonl").write_text(big)
