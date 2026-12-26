@@ -82,7 +82,7 @@ size 100x31
 expect text "11:33:50"
 size 147x45
 # all of it, with the evening before the last
-key 0
+key f
 wait 250
 expect text "Fri 23 Oct"
 expect no text "‹"
@@ -150,3 +150,13 @@ expect no hints
 key Escape
 wait 250
 expect rest
+# 0 does what f does, and q ends it
+key +
+key +
+key +
+key +
+key 0
+wait 250
+expect text "Fri 23 Oct"
+key q
+wait 100
