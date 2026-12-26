@@ -20,7 +20,7 @@ class Run:
         shutil.copytree(folder, self.dir)
         cmd = [play, "test"] + ([name + ".js"] if way == "script" else ["run", "python3", name + ".py"])
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        self.watch = threading.Timer(150, self.p.kill)
+        self.watch = threading.Timer(400, self.p.kill)   # the printed game runs in real time, and takes 27 s alone and 150 at a low priority
         self.watch.start()
         self.wrong, self.n = [], 0
         self.ask()

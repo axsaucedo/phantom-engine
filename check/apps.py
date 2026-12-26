@@ -10,7 +10,7 @@ SPIKE = ROOT / ".github/adrs/001-engine-2d/research/spikes/play"
 # first throw is by chance, and so is this.
 SAME = ["FAIL  bricks go when they are hit  3"]
 for folder_, way in [("script", "script"), ("canvas", "script"), ("print", "print")]:
-    r = subprocess.run([sys.executable, SPIKE / "check.py", E2D, SPIKE / "built" / folder_, way], capture_output=True, text=True, timeout=600, env={**os.environ, "CHECK_TMP": str(TMP)})
+    r = subprocess.run([sys.executable, SPIKE / "check.py", E2D, SPIKE / "built" / folder_, way], capture_output=True, text=True, timeout=1200, env={**os.environ, "CHECK_TMP": str(TMP)})
     lines = [l for l in r.stdout.split("\n") if l.startswith(("ok", "FAIL"))]
     for l in lines:
         if l.startswith("FAIL"): print(f"      {folder_}: {l}")
