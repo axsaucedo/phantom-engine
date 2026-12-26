@@ -12,7 +12,7 @@ const CELL: (u32, u32) = (16, 33);
 const SIZE: (u32, u32) = (2352, 1470);
 /// Room for the largest pane there is.
 const ROOM: usize = 6400 * 4000 * 4;
-const HELP: &str = "wait MS | click AT | drag AT AT | down AT | move AT | up AT | wheel AT 1|-1 | key K | size 100x30 | look FILE.png | sheet FILE.png [MS...] | sizes FILE.png | shot FILE.png | zoom AT FILE.png | changes [MS] | hints | find WORD | js CODE | texts | tree | time | expect ... | write FILE TEXT | set FILE PATH JSON | copy FILE FILE | remove FILE. AT is an id or X,Y. What expect knows: ID | no ID | text WORDS | no text WORDS | ID FIELD VALUE | ID at X,Y [WITHIN] | ID moves MS | ID still MS | picture moves MS | picture still MS | rest | no hints";
+const HELP: &str = "wait MS | click AT | drag AT AT | down AT | move AT | up AT | wheel AT 1|-1 | key K | paste TEXT | size 100x30 | look FILE.png | sheet FILE.png [MS...] | sizes FILE.png | shot FILE.png | zoom AT FILE.png | changes [MS] | hints | find WORD | js CODE | texts | tree | time | expect ... | write FILE TEXT | set FILE PATH JSON | copy FILE FILE | remove FILE. AT is an id or X,Y. What expect knows: ID | no ID | text WORDS | no text WORDS | ID FIELD VALUE | ID at X,Y [WITHIN] | ID moves MS | ID still MS | picture moves MS | picture still MS | rest | no hints";
 
 /// What each node is and where, by its id.
 type Seen = std::collections::BTreeMap<String, (&'static str, (f32, f32), serde_json::Map<String, serde_json::Value>)>;
@@ -407,6 +407,7 @@ impl Test {
                 if k.chars().count() == 1 || NAMES.iter().any(|n| n.0 == k) { events = self.play.hand(&Event::Key(k.into(), shift || k.chars().count() == 1 && k.chars().any(char::is_uppercase)), now) }
                 else { self.wrong(&format!("there is no key {k}. There are: letters, {}, and Shift+ before one", NAMES.map(|n| n.0).join(" "))) }
             }
+            ["paste", ..] => events = self.play.hand(&Event::Paste(rest(line, 1).replace("\\n", "\n")), now),
             ["move", t] | ["click", t] | ["down", t] | ["up", t] | ["wheel", t, _] | ["drag", t, _] => {
                 let Some(a) = self.at(t) else { return };
                 let (down, up) = (Event::Press(0, a.0, a.1), Event::Release(0, a.0, a.1));

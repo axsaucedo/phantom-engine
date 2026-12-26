@@ -199,6 +199,7 @@ impl Play {
                 let (w, id) = (self.scene.world(x, y, size), id(&self.scene, x, y));
                 say(self, json!({"type": "wheel", "id": id, "x": round(w.0), "y": round(w.1), "deltaX": dx, "deltaY": -dy, "shift": shift}));
             }
+            Event::Paste(ref text) => say(self, json!({"type": "paste", "text": text})),
             Event::Key(ref key, shift) => say(self, json!({"type": "key", "key": key, "shift": shift})),
             _ => {}
         }

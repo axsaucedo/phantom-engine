@@ -20,6 +20,8 @@ pub enum Event {
     Wheel(f32, f32, f32, f32, bool),
     /// A letter, or a name of NAMES. And whether shift is held, as far as the terminal says so.
     Key(String, bool),
+    /// All that was pasted, at once.
+    Paste(String),
     Resize,
     /// The terminal is gone.
     Gone,
@@ -34,6 +36,8 @@ pub struct Pane {
     pub sent: usize,
     heard: Receiver<(Vec<u8>, Instant)>,
     held: Vec<u8>,
+    /// How much of a paste was searched for its end already.
+    looked: usize,
     ready: Vec<(Event, Instant)>,
     folder: PathBuf,
     /// Files that are mapped into memory, by their name, with where and how long.
@@ -61,8 +65,11 @@ pub fn over() -> bool {
     OVER.load(Ordering::Relaxed)
 }
 
-const ON: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[2J";
-const OFF: &str = "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?25h\x1b[0m\x1b[?1049l";
+const ON: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[?2004h\x1b[2J";
+const OFF: &str = "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[?2004l\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?25h\x1b[0m\x1b[?1049l";
+
+const PASTE: &[u8] = b"\x1b[200~";
+const PASTED: &[u8] = b"\x1b[201~";
 
 /// How the terminal was before, and the folder of the pictures.
 static BEFORE: OnceLock<(libc::termios, PathBuf)> = OnceLock::new();
@@ -127,7 +134,7 @@ impl Pane {
         std::fs::create_dir_all(&folder).expect("a folder for the pictures");
         let folder = folder.canonicalize().unwrap();
         let _ = BEFORE.set((before, folder.clone()));
-        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, sent: 0, heard, held: vec![], ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), open_files: HashMap::new(), tells: false };
+        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, sent: 0, heard, held: vec![], looked: 0, ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), open_files: HashMap::new(), tells: false };
         let probe = p.folder.join("probe");
         let _ = std::fs::write(&probe, "x");
         send_off(&probe);
@@ -263,7 +270,11 @@ impl Pane {
             match self.heard.recv_timeout(left) {
                 Ok((b, at)) if b.is_empty() => return Some((Event::Gone, at)),
                 Ok((b, at)) => {
+                    // The end of a paste may never come, and ctrl-c has to work all the same.
+                    if b == [3] { self.held.clear() }
                     self.held.extend(b);
+                    // A piece may end within a mark, and escape by itself is a key.
+                    if self.held.last() == Some(&0x1b) && let Ok((more, _)) = self.heard.recv_timeout(Duration::from_millis(5)) { self.held.extend(more) }
                     while let Some(e) = self.parse() {
                         self.ready.extend(e.map(|e| (e, at)));
                     }
@@ -283,6 +294,18 @@ impl Pane {
             let n = std::str::from_utf8(b).ok().and_then(|s| s.chars().next());
             self.held.drain(..n.map_or(1, char::len_utf8));
             return Some(n.map(|c| { let c = if c == '\x08' { '\x7f' } else { c }.to_string(); Event::Key(if c.as_bytes()[0] < b'A' || c == "\x7f" { named(&c) } else { None }.unwrap_or(c.clone()), c.chars().any(char::is_uppercase)) }));
+        }
+        if b.starts_with(PASTE) {
+            let from = self.looked.max(PASTE.len());
+            let Some(end) = b[from..].windows(PASTED.len()).position(|w| w == PASTED).map(|n| n + from) else {
+                self.looked = b.len().saturating_sub(PASTED.len());
+                return None;
+            };
+            self.looked = 0;
+            // Terminals send a line break as the key does.
+            let text = String::from_utf8_lossy(&b[PASTE.len()..end]).replace("\r\n", "\n").replace('\r', "\n");
+            self.held.drain(..end + PASTED.len());
+            return Some(Some(Event::Paste(text)));
         }
         // An answer about a picture. Alt and _ begin in the same way.
         if b[1] == b'_' && b.get(2).is_none_or(|c| *c == b'G') {

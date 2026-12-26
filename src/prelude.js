@@ -46,7 +46,7 @@
   global.stage = stage;
   global.pointer = { x: 0, y: 0, down: false };
   global.onFrame = f => { if (typeof f !== "function") fail("onFrame needs a function"); frames.add(f); return () => frames.delete(f); };
-  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key resize'); (heard[event] ??= []).push(f); };
+  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key", "paste", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key paste resize'); (heard[event] ??= []).push(f); };
   const timer = (f, ms, a, every) => { if (typeof f !== "function") fail("a timer needs a function"); timers.set(++count, { f: () => f(...a), at: clock + (+ms || 0) / 1000, every }); return count; };
   global.setTimeout = (f, ms = 0, ...a) => timer(f, ms, a);
   global.setInterval = (f, ms, ...a) => timer(f, ms, a, Math.max(+ms || 0, 1) / 1000);
@@ -122,6 +122,8 @@
   const tell = (n, e) => { for (let at = n; at; at = at.parent) { for (const f of at.handlers[e.type] ?? []) f(e, at); if (e.stopped) return; } };
   global.__event = json => {
     const e = JSON.parse(json);
+    // Who does not ask for paste gets it as keys, as from a terminal that knows nothing of it.
+    if (e.type === "paste" && !heard.paste) { for (const c of e.text) global.__event(JSON.stringify({ type: "key", key: { "\n": "Enter", "\t": "Tab", " ": "Space" }[c] ?? c, shift: /\p{Lu}/u.test(c) })); return; }
     if ("x" in e) { pointer.x = e.x; pointer.y = e.y; }
     if (e.type === "pointerdown") pointer.down = true;
     if (e.type === "pointerup") pointer.down = false;
