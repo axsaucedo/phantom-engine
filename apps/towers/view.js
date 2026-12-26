@@ -95,7 +95,8 @@ function drawFoe(e) {
   else if (e.kind === "shell") { shape(SHAPES.shell, x, y, r, a, "#3a1450", paint); shape(SHAPES.shell, x, y, r * 0.5, a, paint); }
   else shape(SHAPES[e.kind], x, y, r, e.kind === "boss" ? g.t : a, paint);
   if (e.kind === "boss") disc(x, y, r * 0.45, "#2a0a2c");
-  if (e.hp < e.max) {
+  // Mites come so thick that their bars would hide them.
+  if (e.hp < e.max && e.kind !== "mite") {
     const w = Math.max(r * 2, 0.4 * s), h = 4 * k, top = y - r - 10 * k;
     ctx.fillStyle = "#0d0718"; ctx.fillRect(x - w / 2 - 1, top - 1, w + 2, h + 2);
     ctx.fillStyle = INK; ctx.fillRect(x - w / 2, top, w * Math.max(0, e.hp / e.max), h);

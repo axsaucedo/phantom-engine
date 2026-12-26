@@ -83,8 +83,7 @@ function call() {
   return true;
 }
 // Steep up to wave 8, where a player without a plan falls, and gentler from there.
-let LATE = 1.2;
-const tough = w => 1.28 ** Math.min(w - 1, 7) * LATE ** Math.max(0, w - 8);
+const tough = w => 1.28 ** Math.min(w - 1, 7) * 1.2 ** Math.max(0, w - 8);
 function spawn(kind) {
   const f = FOES[kind], hp = Math.round(f.hp * tough(g.wave));
   g.foes.push({ id: g.next++, kind, d: 0.5, side: (g.roll() - 0.5) * 0.36, hp, max: hp, slow: 0, cold: 0, brittle: false, flash: 0, x: -1, y: 2 });

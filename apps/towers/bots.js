@@ -15,7 +15,7 @@ function careless(roll) {
 }
 // Follows a list, and puts each tower where it sees the most of the road.
 function thoughtful() {
-  const list = globalThis.LIST ? [...globalThis.LIST] : ["spark", "frost", "lance", "nova", "frost+1", "spark+1", "nova+1", "lance+1", "frost+0", "nova+0", "lance+0", "lance", "lance+1", "nova", "nova+1", "spark", "spark+1", "frost", "frost+1", "lance+0", "nova+0", "spark+0", "lance", "lance+1", "lance+0", "nova", "nova+1", "nova+0", "frost+0", "lance", "lance+1", "lance+0", "nova", "nova+1", "nova+0"];
+  const list = ["spark", "frost", "lance", "nova", "frost+1", "spark+1", "nova+1", "lance+1", "frost+0", "nova+0", "lance+0", "lance", "lance+1", "nova", "nova+1", "spark", "spark+1", "frost", "frost+1", "lance+0", "nova+0", "spark+0", "lance", "lance+1", "lance+0", "nova", "nova+1", "nova+0", "frost+0", "lance", "lance+1", "lance+0", "nova", "nova+1", "nova+0"];
   return () => {
     if (!list.length) return;
     const [kind, up] = list[0].split("+");
