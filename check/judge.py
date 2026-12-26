@@ -43,6 +43,16 @@ ok("a large view over the rest has no hints for what it covers", "hints: none" i
 r = subprocess.run([E2D, "look", script(CLEAN), "--out", "x.png"], capture_output=True, text=True, timeout=60)
 ok("--out behind the file is refused, and not passed by", r.returncode == 2 and "before the file" in r.stderr, r)
 
+t = Test(script('''const long = "One title that is far too long for a card of this width, whatever its height may be";
+stage.add(text({ id: "one", x: 100, y: 100, width: 300, maxLines: 1, text: long, fontSize: 30 })); stage.add(text({ id: "two", x: 500, y: 100, width: 300, maxLines: 2, text: long, fontSize: 30 })); stage.add(text({ id: "all", x: 900, y: 100, width: 300, text: long, fontSize: 30 }));
+console.log("tall", textHeight(long, 30, 300), textHeight("a", 30, 300));'''))
+out = t.ask("find text")
+tall = {l.split()[1]: [float(v) for v in l.split(" to ")[1].split(" on ")[0].split(",")] for l in out if l.startswith("text ")}
+ok("maxLines: one line, two lines, and all of it, within the width", abs(tall["one"][1] - 139) < 2 and abs(tall["two"][1] - 178) < 2 and tall["all"][1] > 217 and tall["one"][0] <= 401, tall)
+said = [l for l in t.all if "tall" in l][0].split()
+ok("  and textHeight says the same as the picture has", abs(float(said[-2]) + 100 - tall["all"][1]) < 2 and abs(float(said[-1]) - 39) < 1, (said, tall))
+t.end()
+
 APP = '''const n = stage.add(text({ id: "n", x: 100, y: 100, text: "none", fontSize: 40 }));
 const b = stage.add(rect({ id: "b", x: 100, y: 300, width: 200, height: 100, fill: "#a870ff" }));
 b.on("click", () => b.to({ x: 600 }, 200));

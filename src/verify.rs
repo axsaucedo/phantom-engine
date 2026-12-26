@@ -163,6 +163,8 @@ impl Test {
 
     fn hints(&mut self) -> Vec<String> {
         let long = self.paint();
+        // A scene that stopped half way has faults that only follow from that.
+        if !self.play.scene.wrong.is_empty() { return vec![] }
         judge::hints(&self.play.scene, self.now, self.play.draw.size, &self.room[..long])
     }
 
