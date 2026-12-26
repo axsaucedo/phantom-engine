@@ -1,0 +1,293 @@
+// dashboard: the agent sessions of ph, beside the talk with the phantom. The phantom is in the middle and the sessions stand round it, each at its own
+// place. Who needs the owner comes in to the phantom, and an empty middle means that nobody does. What has not changed is never drawn again.
+const INK = "#f1eaff", DIM = "#a99bc9", FAINT = "#7d6ca3", NEON = "#a870ff", MS = 200;
+const HUE = { __proto__: null, working: "#00b0ff", blocked: "#ffb020", done: "#2ee6a0", error: "#ff3b4e", idle: "#6d5a9c", unknown: "#6d5a9c" };
+const SAYS = { __proto__: null, working: "works", blocked: "waits for you", done: "is done", error: "broke", idle: "rests", unknown: "has not said a word yet" };
+const ASKS = { __proto__: null, permission: "Asks for your permission", question: "Asks you something", auth: "Asks you to sign in" };
+const flag = args.indexOf("--data"), FILE = flag < 0 ? null : args[flag + 1], PH = env("PH_BIN") || "ph";
+stage.background = { type: "radial", cx: 0.5, cy: 0.5, r: 0.8, stops: [[0, "#180c2c"], [1, "#0d0718"]] };
+
+// ---- the sessions
+
+const known = new Map(), arcs = [];   // pane -> what is known of it; the projects, each with the places of its sessions
+let list = [], lead = null, waiting = [], broken = [], raw = null, heard = false;
+// Ages go by a clock that only the tick of a minute moves, so that news never redraws an age. A made list has a time of its own.
+const shift = env("DASHBOARD_NOW") ? Number(env("DASHBOARD_NOW")) - Date.now() / 1000 : 0, begun = Date.now() - performance.now();
+const now = () => Math.max(Date.now(), begun + performance.now()) / 1000 + shift;
+let clock = now();
+const clean = s => String(s ?? "").slice(0, 4000).replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim();
+const minutes = p => Math.max(0, Math.floor((clock - p.since) / 60));
+const age = p => { const m = minutes(p); return m < 1 ? "now" : m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : Math.floor(m / 1440) + " d"; };
+
+function take(text) {
+  if (text === raw) return trouble("");
+  let all;
+  try { all = JSON.parse(text); } catch { /* caught half way through writing */ }
+  if (!Array.isArray(all)) return trouble("The list of sessions cannot be read");
+  const first = !heard; raw = text; heard = true; trouble("");
+  const seen = new Set(), names = new Map();
+  const real = all.filter(p => p && typeof p.pane === "string" && p.pane && !seen.has(p.pane) && (p.lead || p.phantom || (!p.shell && p.state && p.state !== "none")) && seen.add(p.pane));
+  list = real.map(p => {
+    const a = known.get(p.pane) ?? { id: p.pane }, state = SAYS[p.state] ? p.state : "unknown", needs = clean(p.needs);
+    const waits = state === "blocked" || !!needs || p.kind === "needs", since = Number(p.waiting_since) || (a.waits === waits && a.state === state && a.since) || now();
+    // ph works out since when from how long ago, so the second can differ from one answer to the next.
+    if (!(Math.abs(since - a.since) < 3)) a.since = since;
+    const path = clean(p.project || p.folder), message = clean(p.message), about = clean(p.about);
+    Object.assign(a, { state, waits, needs, message, about, path, unseen: p.waiting_since != null, up: p.parent, lead: !!(p.lead || p.phantom),
+      name: (/^p?\d+$/.test(p.pane) && clean(p.tab_name)) || clean(p.pane) || "no name",
+      children: (Array.isArray(p.children) ? p.children : []).filter(c => c && typeof c === "object").map(c => ({ name: clean(c.name) || "no name", state: SAYS[c.state] ? c.state : "unknown", question: clean(c.question) })) });
+    a.words = (waits && needs) || message || (state === "blocked" ? ASKS[p.kind] ?? "Waits for you" : "") || (a.lead ? "" : about) || "It " + SAYS[state];
+    a.quiet = !waits && (state === "idle" || state === "unknown" || (state === "done" && !a.unseen));
+    a.hue = waits && state !== "working" ? HUE.blocked : HUE[state];
+    names.set(a.name, (names.get(a.name) ?? 0) + 1); known.set(a.id, a);
+    return a;
+  });
+  for (const a of list) if (names.get(a.name) > 1 && a.name !== clean(a.id)) a.name += " " + clean(a.id);
+  for (const id of [...known.keys()]) if (!seen.has(id)) { if (chosen === id) chosen = null; if (over === id) over = null; known.delete(id); }
+  lead = list.find(a => a.lead) ?? list.find(a => a.id === "phantom") ?? null;
+  list = list.filter(a => a !== lead);
+  for (const a of list) { a.parent = known.get(a.up); if (a.parent === lead) a.parent = null; }
+  // Who opened it may be gone, or by a mistake be itself or one that it opened.
+  for (const a of list) for (let up = a.parent, n = 0; up; up = up.parent) if (up === a || ++n > list.length) { a.parent = null; break; }
+  waiting = list.filter(a => a.waits).sort((a, b) => a.since - b.since);
+  broken = list.filter(a => a.state === "error" && !a.waits && a.unseen).sort((a, b) => a.since - b.since);
+  still = first; settle(); show(); still = false;
+}
+
+/** Each session keeps its place: a gap stays where one has ended, and a new one goes to the end of its project. */
+function settle() {
+  const at = new Set();
+  for (const r of arcs) r.of = r.of.map(id => known.get(id) && known.get(id) !== lead && known.get(id).path === r.path && at.add(id) ? id : null);
+  for (const a of list) if (!at.has(a.id)) {
+    let r = arcs.find(r => r.path === a.path);
+    if (!r) { const load = s => arcs.reduce((n, r) => n + (r.side === s ? r.of.length + 1 : 0), 0); arcs.push(r = { path: a.path, name: a.path.split("/").filter(Boolean).pop() ?? "elsewhere", side: load(-1) <= load(1) ? -1 : 1, of: [] }); }
+    r.of.push(a.id);
+  }
+  // Gaps at an end hold nobody's place. When there are more gaps than sessions, all move together once.
+  const all = arcs.flatMap(r => r.of), tight = all.filter(id => !id).length > Math.max(4, list.length);
+  for (const r of arcs) { if (tight) r.of = r.of.filter(Boolean); while (r.of.length && !r.of.at(-1)) r.of.pop(); }
+  for (let i = arcs.length; i--;) if (!arcs[i].of.length) arcs.splice(i, 1);
+}
+
+// ---- where everything stands
+
+let W = 0, H = 0, cx = 0, cy = 0, rx = 0, R = 0, half = false, foot = 0, pitch = 0, still = true;
+const edge = (y, s) => { const k = Math.max(-1, Math.min(1, (y - cy) / (H * 0.56))); return cx + s * rx * Math.sqrt(1 - k * k * (half ? 0.45 : 0.72)); };
+function measure() {
+  W = stage.width = screen.width; H = stage.height = screen.height;
+  half = W < 1400 || W < H * 0.7;
+  R = Math.max(26, Math.min(W * 0.055, H * 0.05, 92));
+  foot = H >= 900 && W >= 860 ? 44 : 0;
+  cy = (H - foot) / 2; cx = half ? Math.max(R * 1.5 + 14, W * 0.1) : W / 2; rx = half ? W * 0.34 : Math.min(W * 0.29, H * 0.5);
+  still = true; for (const b of bubbles.values()) b.x = null;
+  show(); still = false;
+}
+function place() {
+  const top = 20, high = H - foot - 2 * top, sides = half ? [arcs] : [-1, 1].map(s => arcs.filter(r => r.side === s));
+  // Room for the next few, so that one more moves nobody but those behind it.
+  const places = sides.map(s => Math.max(4, Math.ceil(s.reduce((n, r) => n + r.of.length, 0) / 4) * 4)), most = Math.max(...places), titles = Math.max(1, ...sides.map(s => s.length));
+  const title = Math.min(high / titles / 4, high / (most + titles * 1.5) < 40 ? 34 : 52);
+  pitch = Math.max(4, Math.min(150, (high - titles * title) / most));
+  for (const [i, side] of sides.entries()) {
+    let y = top + Math.max(0, (high - side.length * title - places[i] * pitch) / 2);
+    for (const r of side) {
+      r.s = half ? 1 : r.side; y += title; r.top = y;
+      for (const id of r.of) { const a = known.get(id); if (a) Object.assign(a, { s: r.s, y: y + pitch / 2, x: edge(y + pitch / 2, r.s) }); y += pitch; }
+      r.end = y;
+    }
+  }
+  // Where there is no room for all names, those that matter most have theirs.
+  const rank = a => a.waits ? 0 : a.state === "error" ? 1 : a.quiet ? 4 : a.state === "working" ? 3 : 2, taken = [];
+  for (const a of [...list].sort((a, b) => rank(a) - rank(b))) { a.named = !taken.some(b => b.s === a.s && Math.abs(b.y - a.y) < 25); if (a.named) taken.push(a); }
+}
+
+const bubbles = new Map();
+/** At most five come in, the longest first. They keep off the phantom, the names and each other, and stay where they are if they can. */
+function float() {
+  const inner = half ? rx * 1.1 : rx * 1.7, most = Math.min(inner * 0.25, H * 0.1), come = [...waiting, ...broken].slice(0, 5);
+  for (const id of [...bubbles.keys()]) if (!come.some(a => a.id === id)) bubbles.delete(id);
+  const all = come.map(a => {
+    const b = bubbles.get(a.id) ?? { x: null }, long = Math.min(1, Math.log2(1 + minutes(a)) / 8), red = !a.waits, k = red ? 0.25 : 0.5;
+    if (b.x === null || b.red !== red) Object.assign(b, { x: a.x + (cx - a.x) * k, y: a.y + (cy - a.y) * k * 0.7 });
+    bubbles.set(a.id, Object.assign(b, { a, red, r: most * (red ? 0.52 : 0.5 + 0.5 * long) }));
+    return b;
+  });
+  const core = { x: cx, y: cy + R * 0.35, r: R * 2.05 };
+  for (let n = 0, bad = true; n < 1500 && bad; n++) {
+    bad = false;
+    for (const a of all) {
+      for (const b of half ? all : [core, ...all]) if (a !== b) {
+        const dx = a.x - b.x || 0.1, dy = a.y - b.y || 0.1, d = Math.hypot(dx, dy), gap = a.r + b.r + 14 - d;
+        if (gap > 0.5) { a.x += dx / d * gap * 0.55; a.y += dy / d * gap * 0.55; bad = true; }
+      }
+      a.y = Math.max(a.r + 12, Math.min(H - foot - a.r - 12, a.y));
+      const right = Math.min(edge(a.y - a.r * 0.7, 1), edge(a.y + a.r * 0.7, 1)) - a.r - 40, beside = a.y > cy - R * 1.7 - a.r && a.y < cy + R + 100 + a.r;
+      const left = half ? a.r + (beside ? 2 * cx : 12) : 2 * cx - right;
+      a.x = Math.max(left, Math.min(right, a.x));
+    }
+    if (n % 100 === 99) for (const a of all) a.r *= 0.94;
+  }
+}
+
+// ---- the picture
+
+const layer = {}; for (const k of ["ground", "threads", "ties", "rim", "core", "inside", "front"]) layer[k] = stage.add(group({}));
+const parts = new Map();
+/** One part of the picture, which is made anew only if its key says something else. It glides to its place, and fades when it goes. */
+function part(id, where, key, make, at) {
+  let p = parts.get(id);
+  if (!p) { parts.set(id, p = { node: layer[where].add(group({ id: "part-" + id, alpha: at?.from && !still ? 0 : 1 })) }); if (at) Object.assign(p.node, still || !at.from ? { x: at.x, y: at.y } : { ...at.from, scale: 0.3 }); }
+  p.live = true;
+  if (p.key !== key) { p.key = key; for (const c of [...p.node.children]) c.remove(); for (const c of make().flat()) if (c) p.node.add(c); }
+  const to = { x: at?.x ?? 0, y: at?.y ?? 0 }, goal = to.x.toFixed(1) + " " + to.y.toFixed(1);
+  if (p.goal === goal) return;
+  p.goal = goal;
+  // At once is a glide too, since only that ends one that is on its way.
+  p.node.to({ ...to, alpha: 1, scale: 1 }, still ? 1 : MS, "ease-out");
+}
+function sweep() {
+  for (const [id, p] of parts) { if (!p.live) { parts.delete(id); if (still || id === "card") p.node.remove(); else p.node.to({ alpha: 0 }, MS, "ease-out").then(() => p.node.remove()); } p.live = false; }
+}
+const say = (words, x, y, width, size, fill, more) => text({ x, y, width, maxLines: 1, text: words, fontSize: size, fill, ...more });
+const ring = (r, stroke, w = 2.5) => circle({ r, stroke, strokeWidth: w });
+
+let chosen = null, over = null, notice = "";
+const family = a => { let top = a; while (top.parent) top = top.parent; const all = new Set([top]); for (let n = -1; n !== all.size;) { n = all.size; for (const b of list) if (all.has(b.parent)) all.add(b); } return all; };
+
+function show() {
+  if (!W) return;
+  place(); float();
+  const at = known.get(over ?? chosen), near = at && at !== lead ? family(at) : new Set();
+  for (const r of arcs) {
+    let d = ""; for (let i = 0; i <= 12; i++) { const y = r.top + (r.end - r.top) * i / 12; d += (i ? "L" : "M") + edge(y, r.s).toFixed(1) + "," + y.toFixed(1); }
+    const x = edge(r.top, r.s) + r.s * 26, w = r.s < 0 ? x - 16 : W - x - 16;
+    part("arc " + r.path, "ground", d + r.name, () => [path({ d, fill: "none", stroke: "#3d2b69", strokeWidth: 3 }), say(r.name.slice(0, 80), r.s < 0 ? 16 : x, r.top - 28, w, 22, "#b18cf0", { align: r.s < 0 ? "right" : "left", fontWeight: 300 })]);
+  }
+  const curl = a => { const p = a.parent, k = Math.min(half ? 60 : W * 0.05, 24 + Math.abs(a.y - p.y) * 0.2); return "M" + [p.x, p.y].map(Math.round) + "C" + [p.x - p.s * k, p.y, a.x - a.s * k, a.y, a.x, a.y].map(Math.round); };
+  const kin = list.filter(a => a.parent), faint = kin.map(curl).join(""), clear = kin.filter(a => near.has(a)).map(curl).join("");
+  if (faint) part("faint", "threads", faint, () => [path({ d: faint, fill: "none", stroke: "#33245a", strokeWidth: 1.5 })]);
+  if (clear) part("clear", "threads", clear, () => [path({ d: clear, fill: "none", stroke: NEON, strokeWidth: 2.5, glow: 10 })]);
+  for (const b of bubbles.values()) bubble(b);
+  for (const a of list) session(a, near.has(a), at === a);
+  phantom(); footer(); if (at) card(at);
+  sweep();
+}
+
+function session(a, kin, held) {
+  const s = a.s, one = pitch < 56, x = s * 26, w = s < 0 ? a.x - 42 : W - a.x - 42, b = bubbles.get(a.id), r = Math.min(a.quiet ? 6 : 10, Math.max(3, pitch * 0.4)), align = s < 0 ? "right" : "left";
+  const dots = a.children.slice(0, 4).map(c => HUE[c.state]), more = a.children.length - dots.length;
+  const words = !a.named || (a.quiet && !kin) ? "" : a.waits ? (b ? "" : "waits ") + age(a) + (b?.whole ? "" : ". " + a.words) : a.words;
+  const cut = words.slice(0, Math.ceil(w / 4)), ink = a.waits ? HUE.blocked : kin ? INK : a.quiet ? FAINT : INK;
+  part("s " + a.id, "rim", JSON.stringify([a.named && a.name, cut, a.hue, a.waits, a.quiet, dots, more, s, Math.round(w), one, r, ink, held]), () => {
+    const left = s < 0 ? -26 - w : x, all = [circle({ id: "light " + a.id, r, fill: a.quiet ? "#1c1133" : a.hue, stroke: a.hue, strokeWidth: 2, glow: a.quiet ? 0 : 12 }), a.waits && a.state === "working" && ring(r + 5, HUE.blocked), held && ring(r + 10, NEON, 3)];
+    if (pitch >= 25) { dots.forEach((c, i) => { const t = (i - (dots.length - 1) / 2) * 0.62; all.push(circle({ x: -s * Math.cos(t) * 21, y: Math.sin(t) * 21, r: 3.5, fill: c })); }); if (more > 0) all.push(say("+" + more, s < 0 ? 27 : -67, -11, 40, 18, DIM, { align: s < 0 ? "left" : "right" })); }
+    if (!a.named) return all;
+    const name = a.name.slice(0, 200), nw = Math.min(w, textWidth(name, 22, 600) + 2), rest = w - nw - 12;
+    if (one || !cut) {
+      all.push(say(name, s < 0 ? -26 - nw : x, -16, nw, 22, ink, { fontWeight: 600, align }));
+      if (cut && rest > 60) all.push(say(cut, s < 0 ? left : x + nw + 12, -12.5, rest, 18, a.quiet ? FAINT : "#bfb0dd", { align }));
+    } else {
+      const lines = Math.max(1, Math.min(3, Math.floor((pitch - 34) / 24))), h = 28 + Math.min(lines * 23.4, textHeight(cut, 18, w));
+      all.push(say(name, left, -h / 2, w, 22, ink, { fontWeight: 600, align }), say(cut, left, 28 - h / 2, w, 18, a.waits ? ink : a.quiet ? FAINT : "#bfb0dd", { align, maxLines: lines }));
+    }
+    return all;
+  }, { x: a.x, y: a.y });
+}
+
+function bubble(b) {
+  const { a, r, red } = b, w = r * 1.55, big = r > 120 ? 28 : r > 78 ? 22 : 18, f = r > 120 ? 21 : 18, small = r < 66, ink = red ? "#fff0f2" : "#241000", both = a.waits && a.state === "working";
+  const lines = small ? 0 : Math.max(0, Math.floor((r * 1.4 - big * 2.6) / (f * 1.3))), time = red ? "broke" : age(a), words = a.words.slice(0, 400), high = lines ? textHeight(words, f, w) : 0, h = big * (small ? 1.3 : 2.6) + Math.min(lines * f * 1.3, high);
+  b.whole = lines > 0 && high <= lines * f * 1.3 + 1;
+  // The tie follows the bubble by the same way in the same time.
+  const ends = { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, goal = Object.values(ends).map(Math.round).join();
+  part("tie " + a.id, "ties", a.hue + red, () => [line({ ...ends, ...(still ? {} : { x2: a.x, y2: a.y }), stroke: red ? HUE.error : HUE.blocked, strokeWidth: red ? 2 : 3 })]);
+  const p = parts.get("tie " + a.id), l = p.node.children[0];
+  if (p.end !== goal) { p.end = goal; l.to(ends, still ? 1 : MS, "ease-out"); }
+  part("b " + a.id, "inside", JSON.stringify([a.name, time, words, Math.round(r), red, both]), () => [
+    circle({ r, fill: { type: "radial", cx: 0.4, cy: 0.3, r: 0.9, stops: red ? [[0, "#ff6a78"], [1, "#b51f33"]] : [[0, "#ffcf6b"], [1, "#ee930a"]] }, glow: { size: r * 0.35, color: red ? HUE.error : HUE.blocked, strength: 0.8 } }),
+    both && ring(r + 7, HUE.working, 4),
+    !small && say(a.name.slice(0, 80), -w / 2, -h / 2, w, big, ink, { align: "center", fontWeight: 700 }),
+    say(small && !red ? time.replace(/(h|d) .*/, "$1") : time, -r * 0.95, small ? -h / 2 : -h / 2 + big * 1.25, r * 1.9, big, red ? ink : "#5a2c00", { align: "center", fontWeight: 600 }),
+    lines > 0 && say(words, -w / 2, -h / 2 + big * 2.6, w, f, ink, { align: "center", maxLines: lines })], { x: b.x, y: b.y, from: { x: a.x, y: a.y } });
+}
+
+function phantom() {
+  const a = lead, hue = !a ? "#3d2b69" : a.waits ? HUE.blocked : a.state === "working" ? NEON : HUE[a.state], more = waiting.length - [...bubbles.values()].filter(b => !b.red).length;
+  const w = half ? 2 * cx - 16 : Math.min(R * 4.2, rx), words = !heard ? "" : !a ? (list.length ? "The phantom is not there" : "No sessions are open") : (a.waits ? "waits " + age(a) + ". " : "") + a.words;
+  const lit = a && !["idle", "unknown"].includes(a.state), dark = { "#a870ff": "#2a1160", "#6d5a9c": "#1c1133", "#3d2b69": "#120a20" }[hue] ?? "#2b1030";
+  part("phantom", "core", JSON.stringify([hue, words.slice(0, 300), more, w, R, cx, cy]), () => {
+    const lines = half ? 4 : 3, y = R * 0.95, h = words ? Math.min(lines * 23.4, textHeight(words, 18, w)) : 0;
+    return [circle({ id: "orb", y: -R * 0.4, r: R, fill: { type: "radial", cx: 0.36, cy: 0.3, r: 0.85, stops: [[0, lit ? "#f6eaff" : hue], [0.32, hue], [1, dark]] }, glow: lit ? { size: R * 0.8, color: hue, strength: 0.8 } : 0 }), circle({ y: -R * 0.4, r: R * 1.2, stroke: hue + "66", strokeWidth: 2 }),
+      words && say(words, -w / 2, y, w, 18, a?.waits ? HUE.blocked : DIM, { align: "center", maxLines: lines }),
+      more > 0 && say("and " + more + " more " + (more > 1 ? "wait" : "waits"), -w / 2, y + h + 4, w, 20, HUE.blocked, { align: "center", fontWeight: 600 })];
+  }, { x: cx, y: cy });
+}
+
+function footer() {
+  const keys = [["Tab", "next that waits"], ["Arrows", "walk"], ["Enter", "go there"], ["Esc", "let go"], ["Q", "end"]], wide = keys.reduce((n, [k, s]) => n + textWidth(k, 18, 650) + textWidth(s, 18) + 36, -28);
+  if (foot && wide < W - 32) part("keys", "ground", "" + W + H, () => { let x = (W - wide) / 2; return keys.map(([k, s]) => { const kw = textWidth(k, 18, 650), out = [say(k, x, H - 34, kw + 4, 18, "#8a6cc4", { fontWeight: 650 }), text({ x: x + kw + 8, y: H - 34, text: s, fontSize: 18, fill: FAINT })]; x += kw + textWidth(s, 18) + 36; return out; }); });
+  if (notice) part("notice", "front", notice + W, () => { const w = Math.min(W - 40, textWidth(notice, 20) + 44); return [rect({ x: (W - w) / 2, y: 12, width: w, height: 42, radius: 21, fill: "#27164a", stroke: "#553f87", strokeWidth: 1.5 }), say(notice, (W - w) / 2 + 18, 20, w - 36, 20, INK, { align: "center" })]; });
+}
+
+/** All that a session says, beside its light and never under the hand. */
+function card(a) {
+  const w = Math.min(560, W - 24), x = a === lead ? cx + R * 1.5 : a.s < 0 ? a.x + 36 : a.x - 36 - w, left = Math.max(12, Math.min(W - w - 12, x)), inner = w - 44;
+  const state = (a.waits ? "waits " + age(a) + (a.state === "working" ? " and works on" : "") : SAYS[a.state]) + (a.parent ? ", started by " + a.parent.name : "");
+  const rows = [[a.name, 26, INK, 700, 2], [state, 20, a.waits ? HUE.blocked : a.quiet ? DIM : a.hue, 600, 2], [a.about, 19, DIM, 400, 4], [a.needs, 21, HUE.blocked, 500, 6], [a.message === a.needs ? "" : a.message, 21, INK, 400, 10],
+    ...a.children.slice(0, 8).map(c => [c.name + " " + SAYS[c.state] + (c.question ? ": " + c.question : ""), 18, c.state === "blocked" ? HUE.blocked : DIM, 400, 2]), [a.children.length > 8 ? "and " + (a.children.length - 8) + " more" : "", 18, DIM, 400, 1]].filter(r => r[0]);
+  let h = 18; const at = [];
+  for (const [s, size, fill, weight, lines] of rows) { const t = Math.min(textHeight(s, size, inner, weight), lines * size * 1.3); if (h + t > H - 40) break; at.push([s, h, size, fill, weight, lines]); h += t + 8; }
+  h += 12;
+  const y = Math.max(10, Math.min(H - h - 10, (a === lead ? cy : a.y) - h / 2));
+  part("card", "front", JSON.stringify([at, left, y]), () => [rect({ id: "card", x: left, y, width: w, height: h, radius: 18, fill: "#1a0f30f7", stroke: a.waits ? HUE.blocked : NEON, strokeWidth: 2, glow: 14 }), ...at.map(([s, dy, size, fill, fontWeight, maxLines]) => say(s, left + 22, y + dy, inner, size, fill, { fontWeight, maxLines }))]);
+}
+
+// ---- the hand
+
+function under(x, y) {
+  for (const b of bubbles.values()) if (Math.hypot(x - b.x, y - b.y) <= b.r) return b.a;
+  if (lead && Math.hypot(x - cx, y - cy + R * 0.4) <= R * 1.2) return lead;
+  let best = null;
+  for (const a of list) { const d = Math.abs(y - a.y); if (d <= Math.max(12, pitch / 2) && (x - a.x) * a.s > -24 && (!best || d < Math.abs(y - best.y))) best = a; }
+  return best;
+}
+let away = 0, end = 0, bad = 0;
+// The terminal does not say when the pointer leaves the pane, so what it was over is let go after a while.
+on("pointermove", e => { const a = under(e.x, e.y)?.id ?? null; clearTimeout(away); if (a) away = setTimeout(() => { over = null; show(); }, 30000); if (a !== over) { over = a; show(); } });
+on("click", e => { const a = under(e.x, e.y); if (a) go(a); else if (chosen) { chosen = null; show(); } });
+async function go(a) {
+  if (FILE && !env("PH_BIN")) return tell("This list is from a file: there is no pane to go to");
+  try { await run({ limit: 5000 }, PH, "focus", a.id); if (!FILE) ask(); } catch { tell("ph cannot go to " + a.name.slice(0, 60) + ". Is its pane still there?"); }
+}
+function put(s) { if (s !== notice) { notice = s; show(); } }
+function tell(s) { put(s); clearTimeout(end); end = setTimeout(() => put(""), 4000); }
+/** A list that is caught half way through writing is whole a moment later, so only trouble that lasts is told. */
+function trouble(s) { clearTimeout(bad); if (s) { if (s !== trouble.now) bad = setTimeout(() => { trouble.now = s; put(s); }, 1500); } else if (trouble.now) { if (notice === trouble.now) put(""); trouble.now = ""; } }
+const STEP = { ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0] };
+on("key", e => {
+  const from = known.get(chosen), queue = [...waiting, ...broken];
+  if (e.key === "q" || e.key === "Q") return quit(0);
+  if (e.key === "Enter") return from && go(from);
+  if (e.key === "Escape") { chosen = over = null; return show(); }
+  if (e.key === "Tab") {
+    if (!queue.length) return tell("Nobody waits for you");
+    const i = queue.indexOf(from); chosen = queue[i < 0 ? 0 : (i + (e.shift ? -1 : 1) + queue.length) % queue.length].id;
+  } else if (STEP[e.key]) {
+    const [dx, dy] = STEP[e.key]; let least = Infinity, to = from && from !== lead ? null : queue[0] ?? list[0];
+    if (!to) for (const b of list) { const x = (b.s - from.s) * W, y = b.y - from.y, along = dx ? x * dx : b.s === from.s ? y * dy : 0, off = dx ? Math.abs(y) : 0; if (along > 1 && along + off < least) { least = along + off; to = b; } }
+    if (to) chosen = to.id;
+  } else return;
+  over = null; show();
+});
+
+// ---- the news
+
+/** Asked every two seconds: a feed that stays open costs more as soon as sessions work, and does not tell all (README.md). */
+async function ask() {
+  clearTimeout(ask.next); const turn = ask.turn = (ask.turn ?? 0) + 1;
+  try { const s = await run({ limit: 5000 }, PH, "ls", "--json"); if (turn === ask.turn) take(s); } catch { if (turn === ask.turn) trouble("ph does not answer"); }
+  if (turn === ask.turn) ask.next = setTimeout(ask, 2000);
+}
+on("resize", measure); measure();
+if (FILE) { onFile(FILE, take); if (!heard) trouble("There is no list at " + FILE); } else ask();
+setInterval(() => { clock = now(); if (waiting.length || lead?.waits) show(); }, 60000);
