@@ -37,7 +37,7 @@ Each takes `id` (for tests), `off: true` (not usable), `style` and the options o
 | `ui.menu([items], place)` | opens at `{ x, y }` of the stage, such as an event, or under a component | `close()` |
 | `ui.dialog({ title, text, body: [parts], buttons: { Save: f, Cancel: null } })` | Enter is the first button. One whose function gives back `false` leaves it open. `width` is 560. `onClose()` comes however it is closed, also by Escape | `close()` |
 
-An item of a menu is `"-"` or `{ text, does, key, off, chosen }`. Keys of a bar work without opening it. After you have changed an object in a list, say `list.items = list.items`.
+An item of a menu is `"-"` or `{ text, does, key, off, chosen }`. Keys of a bar work without opening it. In a test `click menu-file` opens File and `click item-save-as` takes Save as: small letters, and `-` for all else. After you have changed an object in a list, say `list.items = list.items`.
 
 ## Keys and the hand
 
