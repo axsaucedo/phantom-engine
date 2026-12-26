@@ -46,12 +46,14 @@ def read(lines):
     for line in lines:
         line = line.strip()
         a, b = line.find("{"), line.rfind("}")
-        if a < 0 or '"progname"' in line:
+        if a < 0:
             continue
         try:
             entry = json.loads(line[a:b + 1], strict=False)
         except ValueError:
             raise ValueError("this is no export of ncdu, which has one entry a line")
+        if "progname" in entry:
+            continue   # the head of the export
         size, errors = entry.get("dsize", 0), int(bool(entry.get("read_error")))
         dev = entry.get("dev", stack[-1].dev if stack else 0)
         if line.startswith("["):
