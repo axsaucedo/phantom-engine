@@ -267,10 +267,12 @@ async function go(a) {
   if (FILE && !env("PH_BIN")) return tell("This list is from a file: there is no pane to go to");
   try { await run({ limit: 5000 }, PH, "focus", a.id); if (!FILE) ask(); } catch { tell("ph cannot go to " + a.name.slice(0, 60) + ". Is its pane still there?"); }
 }
-function put(s) { if (s !== notice) { notice = s; show(); } }
-function tell(s) { put(s); clearTimeout(end); end = setTimeout(() => put(""), 4000); }
+// A word passes, and what is ill stands as long as it is so.
+let passing = "", ill = "";
+function put() { const s = passing || ill; if (s !== notice) { notice = s; show(); } }
+function tell(s) { passing = s; put(); clearTimeout(end); end = setTimeout(() => { passing = ""; put(); }, 4000); }
 /** A list that is caught half way through writing is whole a moment later, so only trouble that lasts is told. */
-function trouble(s) { clearTimeout(bad); if (s) { if (s !== trouble.now) bad = setTimeout(() => { trouble.now = s; put(s); }, 1500); } else if (trouble.now) { if (notice === trouble.now) put(""); trouble.now = ""; } }
+function trouble(s) { clearTimeout(bad); if (!s) { ill = ""; put(); } else if (s !== ill) bad = setTimeout(() => { ill = s; put(); }, 1500); }
 const STEP = { ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0] };
 on("key", e => {
   const from = shown(), queue = [...(lead?.waits ? [lead] : []), ...waiting, ...broken];

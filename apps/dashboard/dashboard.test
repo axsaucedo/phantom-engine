@@ -202,6 +202,20 @@ js went === "checkout"
 move 840,1900
 key Escape
 
+# A warning stays as long as it is true, also after a word that passes.
+write live.json garbage
+wait 2500
+expect text "The list of sessions cannot be read"
+js tell("A word that passes"), true
+wait 300
+expect text "A word that passes"
+wait 4500
+expect no text "A word that passes"
+expect text "The list of sessions cannot be read"
+copy 27.json live.json
+wait 800
+expect no text "cannot be read"
+
 # Every size, and back.
 copy 40.json live.json
 wait 800
