@@ -29,14 +29,16 @@ function take(text) {
   const real = all.filter(p => p && typeof p.pane === "string" && p.pane && !seen.has(p.pane) && (p.lead || p.phantom || (p.state && p.state !== "none")) && seen.add(p.pane));
   list = real.map(p => {
     const a = known.get(p.pane) ?? { id: p.pane }, state = SAYS[p.state] ? p.state : "unknown", needs = clean(p.needs);
-    const waits = state === "blocked" || !!needs || p.kind === "needs", since = Number(p.waiting_since) || (a.waits === waits && a.state === state && a.since) || now();
+    const children = (Array.isArray(p.children) ? p.children : []).filter(c => c && typeof c === "object").map(c => ({ name: clean(c.name) || "no name", state: SAYS[c.state] ? c.state : "unknown", question: clean(c.question), since: Number(c.since) || 0 }));
+    // One of its own subagents may wait while it works on and says nothing of it.
+    const own = state === "blocked" || !!needs || p.kind === "needs", kid = own ? null : children.filter(c => c.state === "blocked").sort((a, b) => a.since - b.since)[0];
+    const waits = own || !!kid, since = kid?.since || Number(p.waiting_since) || (a.waits === waits && a.state === state && a.since) || now();
     // ph works out since when from how long ago, so the second can differ from one answer to the next.
     if (!(Math.abs(since - a.since) < 3)) a.since = since;
     const path = clean(p.project || p.folder), message = clean(p.message), about = clean(p.about);
-    Object.assign(a, { state, waits, needs, message, about, path, unseen: p.waiting_since != null, up: p.parent, lead: !!(p.lead || p.phantom),
-      name: (/^p?\d+$/.test(p.pane) && clean(p.tab_name)) || clean(p.pane) || "no name",
-      children: (Array.isArray(p.children) ? p.children : []).filter(c => c && typeof c === "object").map(c => ({ name: clean(c.name) || "no name", state: SAYS[c.state] ? c.state : "unknown", question: clean(c.question) })) });
-    a.words = (waits && needs) || message || (state === "blocked" ? ASKS[p.kind] ?? "Waits for you" : "") || (a.lead ? "" : about) || "It " + SAYS[state];
+    Object.assign(a, { state, waits, needs, message, about, path, unseen: p.waiting_since != null, up: p.parent, lead: !!(p.lead || p.phantom), children,
+      name: (/^p?\d+$/.test(p.pane) && clean(p.tab_name)) || clean(p.pane) || "no name" });
+    a.words = (kid && kid.name + ": " + (kid.question || "waits for you")) || (waits && needs) || message || (state === "blocked" ? ASKS[p.kind] ?? "Waits for you" : "") || (a.lead ? "" : about) || "It " + SAYS[state];
     a.quiet = !waits && (state === "idle" || state === "unknown" || (state === "done" && !a.unseen));
     a.hue = waits && state !== "working" ? HUE.blocked : HUE[state];
     names.set(a.name, (names.get(a.name) ?? 0) + 1); known.set(a.id, a);
