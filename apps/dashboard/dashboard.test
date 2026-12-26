@@ -137,7 +137,7 @@ expect no hints
 expect rest
 
 # A subagent that asks brings its session in, with its own question and since then, though the session works on.
-js globalThis.put = f => { take(JSON.stringify(f(one))); return true; }, globalThis.but = (id, more) => put(l => l.map(p => p.pane === id ? { ...p, ...more } : p)), true
+js globalThis.made = f => { take(JSON.stringify(f(one))); return true; }, globalThis.but = (id, more) => made(l => l.map(p => p.pane === id ? { ...p, ...more } : p)), true
 copy 27.json live.json
 wait 800
 js but("maps", { children: [{ id: "k1", name: "coast", state: "working" }, { id: "k2", name: "towns", state: "blocked", question: "May it use the old names?", since: 1798290000 }] })
@@ -164,7 +164,7 @@ key Escape
 
 # A click on the open card goes to the session of the card, and not to one that lies under it.
 js globalThis.went = "", go = a => { went = a.id; }, true
-js put(l => l)
+js made(l => l)
 wait 400
 size 60x40
 key Tab
@@ -178,6 +178,17 @@ wait 300
 js known.get(over).id === "basket"
 size 105x61
 key Escape
+
+# What fades and comes back at once is there once.
+move light-grammar
+wait 300
+move 840,1900
+wait 60
+move light-grammar
+wait 300
+expect clear
+move 840,1900
+wait 300
 
 # Every size, and back.
 copy 40.json live.json

@@ -134,11 +134,11 @@ function float() {
 // ---- the picture
 
 const layer = {}; for (const k of ["ground", "threads", "ties", "rim", "core", "inside", "front"]) layer[k] = stage.add(group({}));
-const parts = new Map();
+const parts = new Map(), going = new Map();   // what is there, and what fades
 /** One part of the picture, which is made anew only if its key says something else. It glides to its place, and fades when it goes. */
 function part(id, where, key, make, at) {
   let p = parts.get(id);
-  if (!p) { parts.set(id, p = { node: layer[where].add(group({ id, alpha: at?.from && !still ? 0 : 1 })) }); if (at) Object.assign(p.node, still || !at.from ? { x: at.x, y: at.y } : { ...at.from, scale: 0.3 }); }
+  if (!p) { going.get(id)?.remove(); parts.set(id, p = { node: layer[where].add(group({ id, alpha: at?.from && !still ? 0 : 1 })) }); if (at) Object.assign(p.node, still || !at.from ? { x: at.x, y: at.y } : { ...at.from, scale: 0.3 }); }
   p.live = true;
   if (p.key !== key) { p.key = key; for (const c of [...p.node.children]) c.remove(); for (const c of make().flat()) if (c) p.node.add(c); }
   const to = { x: at?.x ?? 0, y: at?.y ?? 0 }, goal = to.x.toFixed(1) + " " + to.y.toFixed(1);
@@ -149,7 +149,7 @@ function part(id, where, key, make, at) {
   p.node.to({ ...to, alpha: 1, scale: 1 }, still ? 1 : MS, "ease-out");
 }
 function sweep() {
-  for (const [id, p] of parts) { if (!p.live) { parts.delete(id); if (still || id === "card") p.node.remove(); else p.node.to({ alpha: 0 }, MS, "ease-out").then(() => p.node.remove()); } p.live = false; }
+  for (const [id, p] of parts) { if (!p.live) { parts.delete(id); if (still || id === "card") p.node.remove(); else { going.set(id, p.node); p.node.to({ alpha: 0 }, MS, "ease-out").then(() => { p.node.remove(); if (going.get(id) === p.node) going.delete(id); }); } } p.live = false; }
 }
 const say = (words, x, y, width, size, fill, more) => text({ x, y, width, maxLines: 1, text: words, fontSize: size, fill, ...more });
 const ring = (r, stroke, w = 2.5) => circle({ r, stroke, strokeWidth: w });
