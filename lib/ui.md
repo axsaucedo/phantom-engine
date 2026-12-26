@@ -29,7 +29,7 @@ Each takes `id` (for tests), `off: true` (not usable), `style` and the options o
 
 | | options | later |
 |---|---|---|
-| `ui.label(text, …)` | `dim`, `bold` | `value` |
+| `ui.label(text, …)` | `dim`, `bold`, `mono` for letters of one width | `value` |
 | `ui.button(text, …)`, or `ui.button(text, f)` | `does(button)`, `key: "s"` is shown on it and works, `main` for the one that matters, `chosen` for one of several | `value` `chosen` `off` |
 | `ui.field(…)` | `label`, `value`, `hint` in an empty one, `onChange(value)` at each change by the hand or the keys, `onEnter(value)`, `onLeave(value)`. Enter does not leave the field: say `onEnter: () => ui.focus(null)` for that, and `onLeave` follows | `value` `off`, `all()` marks all |
 | `ui.list(…)` | `items` (texts, or objects with `of: item => text`), `columns: ["name", { name: "days", width: 70, align: "right", of: item => text }]` makes it a table, `at`, `empty` is said when there is nothing, `onSelect(item, i)`, `onChoose(item, i)` for a double click or Enter | `items` `at` (-1 is none) `value` (the item) `off` |
@@ -49,11 +49,13 @@ An item of a menu is `"-"` or `{ text, does, key, off, chosen }`. Keys of a bar 
 
 ## The look
 
-`ui.theme` holds all of it: `main` (purple), `hot` (the cursor), `ink`, `dim`, `fill`, `line`, `ground`, `size` (24, of the letters, and all heights follow), `radius`, `gap`. Colours are written `#rrggbb`. Set it before you make the first component, or call `ui.layout()` after it. `style` takes the same names for one component:
+`ui.theme` holds all of it: `main` (purple), `hot` (the cursor), `ink`, `dim`, `fill`, `line`, `ground`, `glass` (two colours, above and below, of a panel), `size` (24, of the letters, and all heights follow), `radius`, `gap`, and `zoom` (1), which makes all of it larger as if it were held nearer. The rim of panels, menus, dialogs, the main button and the focus runs from blue over pink to purple and follows `main`; `rim: [three colours]` sets it by hand. Colours are written `#rrggbb`. Set it before you make the first component, or call `ui.layout()` after it. `style` takes the same names for one component:
 
 ```js
 ui.theme.main = "#00b0ff";
 ui.button("Remove", { style: { main: "#ff5e87" }, does: remove });
 ```
+
+`show: "rest"`, `"hover"`, `"pressed"` or `"focus"` shows a component in that state, standing still and hearing nothing, for a page such as `apps/gallery/gallery.js`. A dialog takes it too, and `ui.menu([items], { show: "hover" })` gives a menu as a part.
 
 There is no right click and no copy yet.
