@@ -38,7 +38,7 @@ function take(text) {
   const had = D && now(); D = d; readAt = performance.now(); problem = "";
   const waits = new Set(d.waits ?? []), names = (d.names ?? []).map(clean), by = new Map();
   for (const s of d.sessions) {
-    s.asks = (s.asks ?? []).map(([t, w]) => [t, clean(String(w ?? "").replace(/<\/?[\w-]*>?/g, " ")) + ([...String(w ?? "")].length < 80 ? "" : " …") || "(no words)"]);   // sessions.py cuts at 80
+    s.asks = (s.asks ?? []).map(([t, w]) => [t, clean(String(w ?? "").replace(/<\/?[a-z][\w-]*([^<>]*>|$)/gi, " ")) + ([...String(w ?? "")].length < 80 ? "" : " …") || "(no words)"]);   // sessions.py cuts at 80
     s.name = clean(s.title) || s.asks[0]?.[1] || "a session without words";
     s.folder = clean(s.project) || "no folder";
     s.running = (s.running ?? []).map(([t, n]) => [t, names[n] ?? "?"]);

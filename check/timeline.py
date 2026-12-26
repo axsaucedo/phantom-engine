@@ -46,7 +46,8 @@ try:
     ms = re.search(r"time: ([\d.]+) ms", out)
     ok(f"400 sessions with 100,000 calls: {ms and ms[1]} ms a frame", ms and float(ms[1]) < 16 and "wrong:" not in out, out)
 
-    # From a session file of Claude Code to the picture.    P = T / "home/.claude/projects/-work-shop"; P.mkdir(parents=True); now = time.time()
+    # From a session file of Claude Code to the picture.
+    P = T / "home/.claude/projects/-work-shop"; P.mkdir(parents=True); now = time.time()
     stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     line = lambda kind, t, content, **k: json.dumps({"type": kind, "timestamp": stamp(t), "cwd": "/work/shop", "message": {"role": kind, "content": content}, **k}, separators=(",", ":")) + "\n"
     (P / "one.jsonl").write_text(line("user", now - 600, "paint the shed", origin={"kind": "human"}) + line("assistant", now - 590, [{"type": "tool_use", "id": "q", "name": "AskUserQuestion", "input": {}}]))
