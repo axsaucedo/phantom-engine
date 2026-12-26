@@ -28,6 +28,12 @@ look("onFrame", "const r = stage.add(rect({})); onFrame(t => { r.x = t; });", 10
 look("onFrame of a game", "stage.fps = 60; const r = stage.add(rect({})); onFrame(t => { r.x = t; });", 25, 62)
 look("a glide", "const r = stage.add(rect({})); r.to({ x: 1000 }, 60000);", 25, 62)
 look("no more than --fps", "stage.fps = 60; const r = stage.add(rect({})); onFrame(t => { r.x = t; });", 5, 10.5, flags=("--fps", "10"))
+SHADER = "shader({ width: 200, height: 200, code: 'void mainImage(out vec4 c, in vec2 p) { c = vec4(fract(iTime)); }' })"
+MOVING = f"[rect({{ animate: {{ rotation: {{ from: 0, to: 360, duration: 2000, repeat: true }} }} }}), {SHADER}, particles({{ rate: 50 }})]"
+look("motion in a group that is not visible", f"stage.add(rect({{}}), group({{ visible: false }}, {MOVING}));", 0, 0)
+look("motion in a group with alpha 0", f"stage.add(rect({{}}), group({{ alpha: 0 }}, {MOVING}));", 0, 0)
+look("the same when it is seen", f"stage.add(rect({{}}), group({{}}, {MOVING}));", 10, 21)
+look("what fades in from nothing", "stage.add(rect({ alpha: 0, animate: { alpha: { from: 0, to: 1, duration: 60000 } } }));", 25, 62)
 look("at rest", SPIN, 0, 0, flags=("--rest", "0.5"))
 
 # Asleep and awake: the time goes on where it stood.
@@ -95,6 +101,24 @@ p.type("k")
 t = time.time()
 while not f.exists() and time.time() < t + 2: p.go(0.005)
 ok(f"a terminal that is behind gets {held:.1f} pictures a second, and a key is heard after {(time.time() - t) * 1000:.0f} ms", held <= 1.4 and f.exists() and time.time() - t < 0.15, held)
+p.type("\x03"); p.gone(); p.kill()
+
+# The keys as a terminal sends them. Expected: the sequences of xterm, and the names of a browser but for Space.
+f = folder() / "keys"
+p = Pane(script("const got = []; stage.add(rect({})); on('key', e => { got.push((e.shift ? 'shift ' : '') + e.key); writeText(args[0], got.join(',')); }); on('wheel', e => { got.push('wheel ' + e.shift); writeText(args[0], got.join(',')); });"), str(f))
+p.go(5, b"\x1b_Ga=T")
+KEYS = [("\x1b[A", "ArrowUp"), ("\x1b[B", "ArrowDown"), ("\x1b[C", "ArrowRight"), ("\x1b[D", "ArrowLeft"), ("\x1bOA", "ArrowUp"), ("\x1bOC", "ArrowRight"), ("\x1b[H", "Home"), ("\x1b[F", "End"), ("\x1b[1~", "Home"), ("\x1b[4~", "End"),
+    ("\x1b[5~", "PageUp"), ("\x1b[6~", "PageDown"), ("\x1b[3~", "Delete"), ("\x1b[1;2A", "shift ArrowUp"), ("\x1b[1;5C", "ArrowRight"), ("\x1b[3;2~", "shift Delete"), ("\t", "Tab"), ("\x1b[Z", "shift Tab"), (" ", "Space"), ("\r", "Enter"), ("\x7f", "Backspace"),
+    ("a", "a"), ("A", "shift A"), ("C", "shift C"), ("5", "5"), ("ß", "ß"), ("\x1b[<65;50;50M", "wheel false"), ("\x1b[<69;50;50M", "wheel true"), ("\x1b", "Escape")]
+for k, _ in KEYS:
+    p.type(k)
+    p.go(0.06)
+p.go(0.3)
+got = f.read_text().split(",")
+ok(f"{len(KEYS)} keys have their names", got == [n for _, n in KEYS], [(a, b) for a, (_, b) in zip(got, KEYS) if a != b] or got)
+p.type("\x1b[B\x1b[Bx")
+p.go(0.3)
+ok("also three at once", f.read_text().split(",")[len(KEYS):] == ["ArrowDown", "ArrowDown", "x"], f.read_text())
 p.type("\x03"); p.gone(); p.kill()
 
 # The size of the pane: known at the start, told when it changes, and no picture of the old scene in the new size.

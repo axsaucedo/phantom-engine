@@ -195,14 +195,11 @@ impl Play {
                     _ => {}
                 }
             }
-            Event::Wheel(dx, dy, x, y, _) => {
+            Event::Wheel(dx, dy, x, y, shift) => {
                 let (w, id) = (self.scene.world(x, y, size), id(&self.scene, x, y));
-                say(self, json!({"type": "wheel", "id": id, "x": round(w.0), "y": round(w.1), "deltaX": dx, "deltaY": -dy}));
+                say(self, json!({"type": "wheel", "id": id, "x": round(w.0), "y": round(w.1), "deltaX": dx, "deltaY": -dy, "shift": shift}));
             }
-            Event::Key(c) => {
-                let key = match c { '\r' => "Enter".into(), '\t' => "Tab".into(), '\x1b' => "Escape".into(), '\x7f' => "Backspace".into(), c => c.to_string() };
-                say(self, json!({"type": "key", "key": key}));
-            }
+            Event::Key(ref key, shift) => say(self, json!({"type": "key", "key": key, "shift": shift})),
             _ => {}
         }
         out
@@ -323,8 +320,9 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 let look = if let Some(since) = owed { ((t - since) * 0.2).clamp(0.002, 0.05) } else if play.script() || rest { 0.05 } else { 0.02 };
                 let wait = due.map_or(look, |d| (d - t).clamp(0.0, look));
                 let Some((e, _)) = p.next(Duration::from_secs_f32(wait)) else { continue };
-                match e {
-                    Event::Key('\x03') | Event::Gone => return,
+                match &e {
+                    Event::Key(k, _) if k == "\x03" => return,
+                    Event::Gone => return,
                     Event::Resize => break 'draw,
                     _ => {}
                 }

@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -18,7 +18,8 @@ pub enum Event {
     Move(u8, f32, f32),
     /// Up is positive. Sideways is the first number.
     Wheel(f32, f32, f32, f32, bool),
-    Key(char),
+    /// A letter, or a name of NAMES. And whether shift is held, as far as the terminal says so.
+    Key(String, bool),
     Resize,
     /// The terminal is gone.
     Gone,
@@ -43,6 +44,15 @@ pub struct Pane {
     open_files: HashMap<u32, PathBuf>,
     /// Whether a file on this disk says that it was read.
     tells: bool,
+}
+
+/// The keys that are no letter, named as in a browser but for Space, with how a terminal sends them: a byte, or what stands behind ESC [.
+pub const NAMES: [(&str, &str); 14] = [
+    ("Enter", "\r"), ("Tab", "\t"), ("Space", " "), ("Escape", "\x1b"), ("Backspace", "\x7f"), ("ArrowUp", "A"), ("ArrowDown", "B"), ("ArrowRight", "C"),
+    ("ArrowLeft", "D"), ("Home", "H"), ("End", "F"), ("PageUp", "5~"), ("PageDown", "6~"), ("Delete", "3~"),
+];
+fn named(s: &str) -> Option<String> {
+    NAMES.iter().find(|n| n.1 == s).map(|n| n.0.into())
 }
 
 /// The pane is being closed.
@@ -268,7 +278,7 @@ impl Pane {
         if first != 0x1b || b.len() == 1 {
             let n = std::str::from_utf8(b).ok().and_then(|s| s.chars().next());
             self.held.drain(..n.map_or(1, char::len_utf8));
-            return Some(n.map(Event::Key));
+            return Some(n.map(|c| { let c = if c == '\x08' { '\x7f' } else { c }.to_string(); Event::Key(if c.as_bytes()[0] < b'A' || c == "\x7f" { named(&c) } else { None }.unwrap_or(c.clone()), c.chars().any(char::is_uppercase)) }));
         }
         // An answer about a picture. Alt and _ begin in the same way.
         if b[1] == b'_' && b.get(2).is_none_or(|c| *c == b'G') {
@@ -276,9 +286,14 @@ impl Pane {
             self.held.drain(..end + 2);
             return Some(None);
         }
+        // Some terminals send the arrows with O, if a program before us asked for it.
+        if b[1] == b'O' && let Some(k) = b.get(2).filter(|c| b"ABCDFH".contains(c)).and_then(|c| named(&(*c as char).to_string())) {
+            self.held.drain(..3);
+            return Some(Some(Event::Key(k, false)));
+        }
         if b[1] != b'[' {
             self.held.drain(..1);
-            return Some(Some(Event::Key('\x1b')));
+            return Some(Some(Event::Key("Escape".into(), false)));
         }
         let end = 2 + b[2..].iter().position(|c| (0x40..=0x7e).contains(c))?;
         let (last, inside) = (b[end], String::from_utf8_lossy(&b[2..end]).into_owned());
@@ -297,14 +312,23 @@ impl Pane {
                 _ if b & 64 != 0 => {
                     let d = if b & 1 == 0 { 1.0 } else { -1.0 };
                     let (dx, dy) = if b & 2 == 0 { (0.0, d) } else { (d, 0.0) };
-                    Event::Wheel(dx, dy, x, y, b & 16 != 0)
+                    Event::Wheel(dx, dy, x, y, b & 4 != 0)
                 }
                 _ if b & 32 != 0 => Event::Move(button, x, y),
                 _ if last == b'M' => Event::Press(button, x, y),
                 _ => Event::Release(button, x, y),
             }));
         }
-        Some(None)
+        // ESC [ A, ESC [ 1 ; 2 A with shift, ESC [ 3 ~, ESC [ 3 ; 2 ~, and Z for tab with shift. Home and End have a second way each.
+        let shift = n.get(1).is_some_and(|m| (*m as u32).max(1).is_multiple_of(2));
+        let key = match (last, n.first().map(|n| *n as u32)) {
+            (b'Z', _) => return Some(Some(Event::Key("Tab".into(), true))),
+            (b'~', Some(1 | 7)) => named("H"),
+            (b'~', Some(4 | 8)) => named("F"),
+            (b'~', Some(k)) => named(&format!("{k}~")),
+            (c, _) => named(&(c as char).to_string()),
+        };
+        Some(key.map(|k| Event::Key(k, shift)))
     }
 }
 
@@ -315,7 +339,7 @@ impl Drop for Pane {
 }
 
 /// Marks a file as never read, just before it is sent. macOS writes down when a file was read only if that is older than its last change.
-fn send_off(path: &PathBuf) {
+fn send_off(path: &Path) {
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
     let at = |s, us| libc::timeval { tv_sec: s, tv_usec: us };
     let name = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
@@ -324,7 +348,7 @@ fn send_off(path: &PathBuf) {
     unsafe { libc::utimes(name.as_ptr(), [at(0, 0), at(now.as_secs() as _, now.subsec_micros() as _)].as_ptr()) };
 }
 
-fn was_read(path: &PathBuf) -> bool {
+fn was_read(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.atime() > 0)
 }
 

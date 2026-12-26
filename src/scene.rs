@@ -529,7 +529,12 @@ impl Scene {
     /// Whether something moves by itself, and whether something glides to an end, which is seen better.
     pub fn moves(&self, now: f32) -> (bool, bool) {
         let (mut slow, mut fast) = (false, false);
-        for n in &self.nodes {
+        let mut skip = 0;
+        for (i, n) in self.nodes.iter().enumerate() {
+            if i < skip { continue }
+            // What nobody sees asks for no pictures, unless it is on its way to be seen. Its motion goes by the clock, so it stands right when it is shown.
+            let appears = n.glides.iter().any(|g| g.0 == ALPHA && now < g.3 + g.4) || n.anims.iter().any(|a| a.k == ALPHA && now < n.since + a.delay + a.long * a.times);
+            if !n.visible || self.num(n, ALPHA, now) <= 0.0 && !appears { skip = self.ends[i]; continue }
             fast |= n.glides.iter().any(|g| now < g.3 + g.4 + 0.02);
             for a in &n.anims { if a.times.is_infinite() { slow = true } else { fast |= now < n.since + a.delay + a.long * a.times + 0.02 } }
             slow |= match n.kind() {
