@@ -1,8 +1,8 @@
 # Plan: faster scenes, `js`, and a real project
 
-**First, one question for you: which project do we build?** All else goes on without you.
+**The game (A) is being built, as a test for learnings and not as a promise.** You said on 2026-12-26: "still go forward with tower defense, just let's take the learnings and then we can assess whether implement or not". The engine is not changed for it. Your question whether we should aim at user interfaces stands in the [learnings](../learnings/game-learnings.md), and is answered there when the game is done.
 
-## 1. The project that tests it all: your choice
+## 1. The project that tests it all: A was chosen
 
 It has to be more complex than the four we have. You asked for "an actual game", "an actual program" or "a mini renderer". One of each:
 
@@ -42,7 +42,9 @@ No formal test. We look at two things and write them on half a page:
 - what the agents asked with `js`, and which faults they found by it that a picture or a click did not show,
 - what they missed, and wrote for themselves instead.
 
-**If `js` was hardly used, it goes out again.** It is 15 lines.
+**If `js` was hardly used, it goes out again.** It is 28 lines.
+
+The learnings also say what the game wanted and the engine lacks, whether a user interface would want the same, and whether the diagram editor should be the next test.
 
 ## 6. Not yet answered by you
 
