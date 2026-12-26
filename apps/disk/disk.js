@@ -310,7 +310,8 @@ function overlay(fresh) {
   } else {
     const plain = s => s.toLowerCase().normalize("NFC"), q = plain(find.q), hits = q ? all.filter(n => n.up && plain(name(n)).includes(q)) : [], rows = Math.max(1, Math.min(8, Math.floor((H - 260) / 70)));
     find.at = Math.max(0, Math.min(find.at, hits.length - 1));
-    const first = Math.max(0, Math.min(find.at - rows + 1, hits.length - rows)), shown = hits.slice(first, first + rows);
+    // Rows move only when the picked one would be out of sight, so that the pointer keeps the row it is on.
+    const first = find.top = Math.max(0, Math.min(Math.max(find.at - rows + 1, Math.min(find.at, find.top ?? 0)), hits.length - rows)), shown = hits.slice(first, first + rows);
     find.hits = hits;
     h = 76 + (shown.length ? shown.length * 70 : 0) + 48;
     const typed = tail(clean(find.q), w - 90, 1, BIG), tw = textWidth(typed.replace(/ $/, "\u{a0}"), BIG);

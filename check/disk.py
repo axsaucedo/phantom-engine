@@ -11,5 +11,14 @@ r = subprocess.run([E2D, "test", APP / "disk.js", made], input=words, cwd=ROOT, 
 bad = [l for l in r.stdout.split("\n") if l.startswith(("wrong", "FAIL", "not"))]
 n = sum(l.startswith("expect ") for l in words.split("\n"))
 ok(f"disk.test, {n} expectations", r.returncode == 0 and not bad and r.stdout.count("ok: ") == n, bad or r.stdout[-400:] + r.stderr[-300:])
+def export(*entries):
+    """An export of ncdu with these in the folder /r: a name and its size, or a list with the name of a folder and what is in it."""
+    one = lambda e: json.dumps({"name": e[0], "dsize": e[1]}) if isinstance(e, tuple) else "[" + ",\n".join([json.dumps({"name": e[0], "dsize": 0})] + [one(k) for k in e[1:]]) + "]"
+    made.write_text('[1,2,{"progname":"by hand"},\n' + one(["/r", *entries]) + "]\n")
+def holds(what, *commands):
+    t = Test(APP / "disk.js", made, cwd=ROOT); out = t.ask("wait 1500", *commands); t.end(); ok(what, not t.wrong(), t.wrong())
+M = 1 << 20
+export(*[(f"f{i}.js", (30 - i) * M) for i in range(12)])
+holds("a long list of finds stays under the pointer, and a click goes to what is pointed at", "key /", "key f", *["key ArrowDown"] * 11, "expect text \"12 of 12\"", "move 1100,200", "wait 100", "click 1100,200", "wait 400", "expect text /r/f4.js")
 ok("q ends it, and in a search it is a letter", r.stdout.count("quit: 0") == 1, r.stdout[-300:])
 end()
