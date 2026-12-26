@@ -1,5 +1,10 @@
 # Getting started with e2d and its four projects
 
+**What changed in this version, 26 December 2026.** Your questions are answered one by one in **[ANSWERS.md](ANSWERS.md)**, so you need not read this guide again to find them.
+
+- **Rewritten:** how agents check their work (part 5), what the four projects taught (part 7), and limits and questions, now about the engine (part 9).
+- **New:** what we learned (part 8), and a roadmap with the next projects (part 10). Parts 3 and 4 have short answers where you asked.
+
 **What was checked:** no fresh reader has been through this version yet. The commands of part 7 were run by a fresh agent on 2026-12-26, with the version before. Whatever has not been run says so beside it.
 
 ## 1. What it is
