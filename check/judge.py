@@ -47,6 +47,11 @@ ok("a block that a card hides is no box for the text on the card", "hints: none"
 TIP = 'stage.add(text({ x: 100, y: 100, text: "a long name in the list", fontSize: 32 })); stage.add(group({ x: 250, y: 90 }, [rect({ width: 300, height: 60, radius: 10, fill: "#211339" }), text({ x: 16, y: 10, text: "what it is", fontSize: 32 })]));'
 out, _, _ = look(TIP)
 ok("a tip that lies over half of a name is no text on a text", "hints: none" in out, out)
+GLOW = 'stage.add(text({ id: "title", x: 200, y: 200, text: "A title that glows", fontSize: 60, fontWeight: 650, fill: "#f1eaff", glow: { size: 14, color: "#a870ff", strength: 1 } })); stage.add(text({ id: "bright", x: 200, y: 400, text: "and one in its own light", fontSize: 40, fill: "#a870ff", glow: 20 }));'
+out, _, _ = look(GLOW)
+ok("the glow of a text is not its ground", "hints: none" in out, out)
+out, _, _ = look('stage.add(text({ id: "dim", x: 200, y: 200, text: "dark on dark, with a dark light", fontSize: 40, fill: "#1a0f2e", glow: { size: 14, color: "#1a0f2e", strength: 1 } })); stage.add(rect({ x: 180, y: 380, width: 800, height: 120, fill: "#f1eaff" })); stage.add(text({ id: "pale", x: 200, y: 400, text: "pale on pale, and it glows", fontSize: 40, fill: "#ffffff", glow: { size: 10, color: "#ffffff" } }));')
+ok("  and one that is hard to read is still told, also when it glows", all(any(w in l and "hard to tell" in l for l in out) for w in ("dim", "pale")), out)
 LIST = 'const list = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); for (let i = 0; i < 9; i++) list.add(text({ y: 20 + i * 50, text: "line number " + i, fontSize: 30 })); list.add(text({ y: 100, width: 500, text: "a long story ".repeat(200), fontSize: 30, fill: "#f1eaff", visible: false })); stage.add(text({ x: 100, y: 320, text: "what stands below the list", fontSize: 30 }));'
 CUT = 'stage.width = 800; stage.height = 600; stage.add(rect({ x: 100, y: 100, width: 600, height: 200, fill: "#1c1030" })); const l = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); l.add(text({ x: 10, y: 176, text: "line number", fontSize: 30 }));'
 out = subprocess.run([E2D, "test", script(CUT)], input="hints\n", capture_output=True, text=True, timeout=60).stdout
