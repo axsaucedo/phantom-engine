@@ -1,0 +1,268 @@
+# Runs in this folder on a copy of the made lists: check.sh starts it, and tries what needs ph as well.
+# onFile hears of a change within 500 ms, and a glide takes 200, so a change waits for 800.
+# Where the answers come from: the lists in agents/, and the rules of home in README.md.
+
+# There is no list yet, then there is one.
+wait 300
+expect text "There is no list of agents yet"
+key Space
+wait 400
+expect text "There is no list of agents yet"
+expect no text "No agents are open"
+expect no text "0 agents"
+expect no text "Nobody waits for you"
+key Space
+wait 400
+copy agents/12.json live.json
+wait 800
+expect text "Reads the report of the last phase"
+expect text "2 others wait for you"
+expect light-parser
+expect light-ledger
+expect no light-home
+expect no light-kite
+expect picture moves 500
+expect no hints
+
+# Space and a click go to the map and back. The orb's light is gone then, and the lights with it.
+key Space
+wait 400
+expect card-kite
+expect no ball
+expect text "12 agents"
+key Space
+wait 400
+expect ball
+expect no card-kite
+click orb
+wait 400
+expect card-kite
+expect no hints
+
+# A click on a card shows what it says, a second one goes there.
+click card-shader
+wait 400
+expect detail
+expect text "The build ended with 3 errors in shader.rs"
+expect text "Opened by planner"
+expect ring alpha 1
+click card-shader
+wait 200
+expect text "there is no pane to go to"
+key Escape
+wait 400
+expect no detail
+wait 4000
+expect no text "there is no pane to go to"
+
+# Tab goes round those that wait, the longest first. A new one is the last.
+set live.json 1.state "blocked"
+wait 800
+key Tab
+wait 300
+expect ring alpha 1
+expect text "Opened by home"
+key Tab
+wait 300
+key Tab
+wait 300
+expect wait-planner
+expect text ", just now"
+wait 125000
+expect text "2 min"
+key Escape
+wait 300
+expect no detail
+
+# A letter walks to the next card, and Enter goes to its pane.
+click card-parser
+wait 300
+key j
+wait 300
+expect text "Opened by parser"
+key Enter
+wait 100
+expect text "there is no pane to go to"
+
+key ArrowUp
+wait 300
+expect text "Opened by home"
+expect text "Arrows"
+
+# The card that he reads stays under his hand when others come, go and change their parents.
+click card-atlas
+wait 400
+set live.json 0.state "done"
+set live.json 8.parent "home"
+set live.json 11.state "none"
+expect card-atlas still 900
+expect no card-kite
+set live.json 10.state "none"
+wait 800
+expect no card-atlas
+expect no detail
+
+# Also one that he only holds, and the light of one that waits leads to it.
+copy agents/12.json live.json
+wait 800
+down card-docs
+set live.json 0.state "none"
+expect card-docs still 900
+expect no card-home
+set live.json 4.state "none"
+wait 800
+up 1400,300
+wait 200
+expect no detail
+key Escape
+wait 400
+click light-ledger
+wait 400
+expect detail
+key Escape
+wait 300
+copy agents/12.json live.json
+wait 800
+
+# Names of every kind, and lists that nobody can read, which leave what was there.
+set live.json 3.pane "مراجعة التقرير"
+set live.json 4.pane "🚀 launch 👩‍🚀"
+set live.json 5.pane "bell\u0007 and\nline"
+set live.json 6.pane "a-very-long-name-of-an-agent-that-nobody-would-type-by-hand"
+set live.json 1.parent "parser"
+set live.json 2.parent "planner"
+wait 800
+expect text "bell and line"
+expect text "🚀 launch"
+expect no hints
+wait 2000
+write live.json [{"pane": "ha
+wait 800
+expect text "The list of agents cannot be read"
+expect card-parser
+write live.json [null, 5, {"pane": 3}, {"pane": "half"}, {"pane": "whole", "state": "dancing"}]
+wait 800
+expect no text "The list of agents cannot be read"
+expect text "1 agent"
+expect card-whole
+# A state and a name that every object of JavaScript has by itself, and a title for the terminal, are words like others.
+write live.json [{"pane": "constructor", "state": "constructor", "message": "a \u001b]0;title\u0007word"}, {"pane": "toString", "state": "blocked", "kind": "valueOf"}]
+wait 800
+expect text "2 agents"
+expect text "a word"
+expect text "toString"
+expect text "Waits for you"
+
+# Below a message of three lines the last line still stands above the hints, which begin at 934 in this pane.
+copy agents/12.json live.json
+set live.json 0.message "The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first"
+key Space
+wait 800
+size 100x31
+wait 300
+expect others at 280,870 10
+# Nor does a notice cover it.
+write live.json [{"pane": "ha
+wait 800
+expect text "The list of agents cannot be read"
+expect plate y 14
+copy agents/12.json live.json
+wait 800
+size 149x50
+key Space
+wait 400
+
+# U and D are named only while there is more to read, also after another size and when the agent goes.
+set live.json 0.message "The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. "
+wait 800
+click card-home
+size 60x41
+wait 300
+expect text "read on"
+size 300x90
+wait 300
+expect no text "read on"
+size 60x41
+wait 300
+set live.json 0.state "none"
+wait 800
+expect no text "read on"
+size 149x50
+wait 300
+
+# None and eighty, in all sizes. In the map of no agents nothing moves.
+copy agents/0.json live.json
+wait 800
+expect text "No agents are open"
+expect rest
+key Tab
+wait 100
+expect text "Nobody waits for you"
+wait 4100
+copy agents/80.json live.json
+wait 800
+expect text "80 agents"
+expect no hints
+size 211x61
+wait 300
+expect no hints
+size 100x31
+wait 300
+expect no hints
+size 60x41
+wait 300
+expect no hints
+size 45x61
+wait 300
+expect no hints
+size 149x50
+wait 300
+
+# The wheel zooms at the pointer, a drag moves the ground, F fits all, and another size of pane keeps the place.
+wheel 600,600 -1
+wheel 600,600 -1
+wheel 600,600 -1
+wait 300
+drag 900,1300 700,1100
+wait 100
+size 120x50
+wait 300
+key f
+wait 300
+expect no hints
+key +
+wait 300
+key -
+wait 300
+expect card-home
+key Escape
+wait 400
+expect ball
+size 60x41
+wait 300
+expect no hints
+remove live.json
+wait 300
+expect text "home"
+
+# In a pane of 12 rows the map has all the room, and what is read covers it.
+copy agents/12.json live.json
+wait 800
+size 30x12
+wait 300
+expect no hints
+key Space
+wait 400
+expect no hints
+expect no detail
+click card-ledger
+wait 300
+expect detail
+expect text "Bash: make release"
+key Escape
+wait 300
+expect no detail
+expect card-ledger
+key Escape
+wait 400
+expect ball
