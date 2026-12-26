@@ -193,10 +193,9 @@ def step(t, name, act, seconds):
 def main():
     measure.Terminal = Ghostty
     measure.WINDOW = (149, 51)
-    for argv, stamped in (([PLAY, ROOT / "check/stamp.js"], True), ([SKIA, "pane", "waves"], False)):
-        if not pathlib.Path(argv[0]).exists():
-            print("left out, since it is not built:", argv[0])
-            continue
+    # The spike of round 1 has the fault and stays as it was. With the word "spike" it shows that this check sees it.
+    for argv, stamped in (([SKIA, "pane", "waves"], False),) if sys.argv[1:] == ["spike"] else (([PLAY, ROOT / "check/stamp.js"], True),):
+        if not pathlib.Path(argv[0]).exists(): sys.exit(f"not built: {argv[0]}")
         with measure.ph_window() as (ph, t, _):
             t.stamped = stamped
             pane = ph("new", "--", *argv)
