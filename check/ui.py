@@ -100,4 +100,11 @@ t.ask("size 20x8", "wait 200", "size 6x3", "wait 200", "size 100x31", "wait 200"
 t.ask("move 5,5", "key Escape", "wait 300"); rest = t.shot(); t.ask("move b", "wait 300"); hot = t.shot(); t.ask("down b", "wait 300"); down = t.shot(); t.ask("up b", "move 5,5", "click f", "key Tab", "wait 300"); held = t.shot()
 looks = [rest, hot, down, held]; ok("resting, under the pointer, pressed and focused look different", all((a != b).any() for i, a in enumerate(looks) for b in looks[i + 1:]))
 ok("nothing was wrong", not t.wrong(), t.wrong()); t.end()
+
+print("== what the first applications found")
+def small(code):
+    t = Test(script('load("ui.js"); const said = []; ' + code)); t.ask("size 100x31", "wait 300"); return t
+def fine(t, what): ok(what, not t.wrong(), t.wrong()); t.end()
+t = Test(script('const group = 1, rect = 2, path = 3, text = 4, polyline = 5, textWidth = 6, textHeight = 7, textLetters = 8, on = 9, performance = 10; load("ui.js"); ui.app(ui.column([ui.bar({ File: [{ text: "Quit", does() {}, chosen: true }] }), ui.field({ id: "f", value: "x" }), ui.label("Hello"), ui.list({ items: ["a"] })]));'))
+t.ask("wait 50", "click f", "key y", "wait 50"); fine(t, "names of the application do not reach the library")
 end()
