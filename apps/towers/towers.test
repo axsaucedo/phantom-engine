@@ -106,6 +106,13 @@ wait 3000
 js g.lives = 0; step(); wake(); 1
 wait 500
 expect no text "to come"
+# Five digits of coins do not touch the wave.
+size 100x31
+js begin(3); paused = false; speed = 1; sel = null; pick = "spark"; cur = { x: 3, y: 4 }; wake(); 1
+wait 400
+js g.coins = 98765; g.wave = 11; coinsSeen = 98765; wake(); 1
+wait 300
+js { const c = put.coins; if (c.x + textWidth(c.text, c.fontSize, 700) + 12 > put.wave.x) throw Error("the coins run into the wave") }
 # It is lost when nobody defends: 8 and 13 drifters are more than 20 lives.
 js begin(3); paused = false; speed = 2; sel = null; wake()
 wait 300

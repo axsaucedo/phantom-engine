@@ -88,6 +88,9 @@ function refresh(dt) {
   const t = mine(), kind = t ? t.kind : pick, k0 = kind && TOWERS[kind];
   to(put.lives, { text: g.lives + (g.lives === 1 ? " life" : " lives") }); to(put.coins, { text: Math.round(coinsSeen) + " coins" });
   to(put.wave, { text: g.wave ? `Wave ${g.wave} of ${WAVES}` : WAVES + " waves" });
+  // The wave begins where the coins end.
+  const after = Math.max(put.coins.x + textWidth(put.coins.text, 28 * k, 700) + 24 * k, mx + 340 * k);
+  to(put.wave, { x: after }); to(put.news, { x: Math.max(mx + 530 * k, after + textWidth(put.wave.text, 28 * k, 700) + 20 * k) });
   const waits = g.wait !== null && !g.over;
   to(put.news, { text: g.over ? "" : paused ? "paused, p goes on" : waits ? "next wave in " + Math.ceil(g.wait) : g.wave ? g.foes.length + g.queue.length + " to come" : "place your towers, then n", fill: paused || waits ? "#ffb020" : DIM });
   to(put["pause-word"], { text: paused ? "go on" : "pause" }); to(put["speed-word"], { text: speed === 1 ? "speed x1" : "speed x2" });
