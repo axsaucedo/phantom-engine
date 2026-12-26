@@ -132,6 +132,13 @@ wait 800
 expect no text "The list of agents cannot be read"
 expect text "1 agent"
 expect card-whole
+# A state and a name that every object of JavaScript has by itself, and a title for the terminal, are words like others.
+write live.json [{"pane": "constructor", "state": "constructor", "message": "a \u001b]0;title\u0007word"}, {"pane": "toString", "state": "blocked", "kind": "valueOf"}]
+wait 800
+expect text "2 agents"
+expect text "a word"
+expect text "toString"
+expect text "Waits for you"
 
 # None and eighty, in all sizes. In the map of no agents nothing moves.
 copy agents/0.json live.json

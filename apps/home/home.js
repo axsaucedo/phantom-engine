@@ -5,8 +5,8 @@ load("orb.glsl.js");
 const INK = "#f1eaff", DIM = "#a99bc9", MS = 200;
 const flag = args.indexOf("--data"), FILE = flag < 0 ? env("HOME_DATA") : args[flag + 1];
 const PH = env("PH_BIN") || "ph", WHO = env("HOME_AGENT") || "home";
-const SAYS = { working: "Works", blocked: "Waits for you", done: "Is done", error: "Failed", idle: "Is ready", unknown: "Has not said a word yet" };
-const ASKS = { permission: "Asks for your permission", question: "Asks you", auth: "Asks you to sign in" };
+const SAYS = { __proto__: null, working: "Works", blocked: "Waits for you", done: "Is done", error: "Failed", idle: "Is ready", unknown: "Has not said a word yet" };
+const ASKS = { __proto__: null, permission: "Asks for your permission", question: "Asks you", auth: "Asks you to sign in" };
 stage.background = { type: "radial", cx: 0.5, cy: 0.42, r: 0.75, stops: [[0, "#180c2c"], [1, "#0d0718"]] };
 
 // ---- time and motion
@@ -34,7 +34,7 @@ const goal = o => ({ ...o, ...gliders.get(o)?.to });
 
 const agents = new Map();   // pane -> what is known of it; it keeps its card, its place and its time
 let list = [], queue = [], me = null, lastRaw = null, heardAt = 0;
-const clean = (s, lines) => String(s ?? "").slice(0, 20000).replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "").replace(lines ? /[\x00-\x09\x0b-\x1f\x7f-\x9f]/g : /[\x00-\x1f\x7f-\x9f]+/g, " ").trim();
+const clean = (s, lines) => String(s ?? "").slice(0, 20000).replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "").replace(lines ? /[\x00-\x09\x0b-\x1f\x7f-\x9f]/g : /[\x00-\x1f\x7f-\x9f]+/g, " ").trim();
 
 function take(raw) {
   if (raw === lastRaw) return trouble("");
@@ -57,7 +57,7 @@ function take(raw) {
     return a;
   });
   // Two of one name say which pane they are.
-  const names = {};
+  const names = { __proto__: null };
   for (const a of list) names[a.name] = (names[a.name] ?? 0) + 1;
   for (const a of list) if (names[a.name] > 1 && a.name !== a.id) a.name += " " + clean(a.id);
   for (const a of agents.values()) if (!seen.has(a.id) && !a.gone) { a.gone = true; glide(a, { a: 0 }, () => { if (a.gone) { agents.delete(a.id); a.node?.remove(); } }); }
