@@ -1,0 +1,38 @@
+// Two simulated players, to see whether the balance is right. A test loads this file, the game never does.
+const cells = [];
+for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!taken.has(x + "," + y)) cells.push([x, y]);
+const seen = (x, y, r) => { let n = 0; for (let d = 1; d < ROAD; d += 0.25) { const p = along(d); if (Math.hypot(p.x - x, p.y - y) <= r) n++; } return n; };
+
+// Puts any tower anywhere and never improves one.
+function careless(roll) {
+  const kinds = Object.keys(TOWERS);
+  let want = kinds[Math.floor(roll() * 4)];
+  return () => {
+    if (g.coins < TOWERS[want].price) return;
+    const open = cells.filter(([x, y]) => free(x, y)), [x, y] = open[Math.floor(roll() * open.length)];
+    place(want, x, y); want = kinds[Math.floor(roll() * 4)];
+  };
+}
+// Follows a list, and puts each tower where it sees the most of the road.
+function thoughtful() {
+  const list = ["spark", "spark", "spark", "nova", "spark+1", "frost", "lance", "nova+1", "nova", "spark+1", "lance+1", "frost+0", "lance", "nova+1", "frost+1", "nova+0", "lance+1", "lance", "nova", "lance+0", "nova+1", "lance+1", "nova+0", "lance+0", "spark+1", "spark+0", "lance", "lance+1", "nova", "nova+1"];
+  return () => {
+    if (!list.length) return;
+    const [kind, up] = list[0].split("+");
+    if (up !== undefined) { const t = g.towers.find(t => t.kind === kind && !t.has.includes(+up)); if (!t || improve(t, +up)) list.shift(); return; }
+    if (g.coins < TOWERS[kind].price) return;
+    let best = null, most = -1;
+    for (const [x, y] of cells) if (free(x, y)) { const n = seen(x, y, TOWERS[kind].range); if (n > most) { most = n; best = [x, y]; } }
+    const t = place(kind, ...best); if (kind === "lance") t.aim = "strongest"; list.shift();
+  };
+}
+function playOut(seed, who) {
+  begin(seed);
+  const think = who === "careless" ? careless(chance(seed + 99)) : thoughtful(), log = [];
+  for (let i = 0; i < 60 * 1500 && !g.over; i++) {
+    if (i % 30 === 0) { think(); if (i === 300) call(); }
+    const w = g.wave; step(); g.news.length = 0;
+    if (g.wave !== w) log.push(g.lives);
+  }
+  return { who, seed, over: g.over, wave: g.wave, lives: g.lives, coins: g.coins, seconds: Math.round(g.t), towers: g.towers.length, livesAtWave: log.join(" ") };
+}
