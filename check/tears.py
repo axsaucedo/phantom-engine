@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".github/adrs/001-engine-2d/research/spikes/shared"))
 import measure
 
-PLAY = sys.argv[1] if len(sys.argv) > 1 else ROOT / "tmp/target/release/play"
+PLAY = sys.argv[1] if len(sys.argv) > 1 else ROOT / "tmp/target/release/e2d"
 SKIA = sys.argv[2] if len(sys.argv) > 2 else ROOT / "tmp/skia-target/release/skia"
 PLACE = "\U0010eeee"
 LIST = pathlib.Path.home() / "Programming/agentic/agentic-multiplexer/src/pictures.rs"
