@@ -26,11 +26,12 @@ class Monitor:
         self.hand = False           # the hand has moved the graph, so it stays
         self.middle = [0, 0]        # of the view, as a place in the graph
         self.big, self.top = False, None
+        self.at = {}
         self.start()
 
     def start(self):
         self.make = facts.Make(self.args, log=self.log)
-        self.known, self.far, self.grown = None, {}, 4
+        self.known, self.far, self.much = None, {}, False
         if self.chosen and self.chosen not in self.make.steps:
             self.chosen = None
 
@@ -70,13 +71,16 @@ class Monitor:
     def layout(self):
         w, h = self.pane
         full = h - FOOT - TOP
-        # The output takes as much as the longest so far needs, up to a third, so that the graph has the rest and nothing jumps back and forth.
+        # The output has four lines, or a third of the pane from the first step on that says more, and so the graph does not move with every line.
         most = max(2, min(16, int((full * 0.36 - 64) / LINE)))
-        if self.grown < most or self.make.code is not None:
-            self.grown = max(self.grown if self.make.code is None else 4, len(self.words(-3000)))
-        self.rows = max(1, int((full - 70) / LINE)) if self.big else min(self.grown, most)
+        self.much = self.much and self.make.code is None or len(self.words(-3000)) > 4
+        self.rows = max(1, int((full - 70) / LINE)) if self.big else most if self.much else min(4, most)
         self.panel = full if self.big else self.rows * LINE + 64
         self.view = full - self.panel - 12
+        # What stands in the middle stays there when the cards get new places, as in a pane of another size.
+        centre = lambda n: [(a + b) / 2 for a, b in zip(self.box(n)[:2], self.box(n)[2:])]
+        near = min(self.at, key=lambda n: sum((a - b) ** 2 for a, b in zip(centre(n), self.middle)), default=None)
+        was = near and centre(near)
         names = [clean(n) for n in self.make.steps]
         self.card = min(max([236, *(wide(n, 24) + 74 for n in names)]), 400, max(236, (w - 2 * SIDE - BETWEEN) / 2))
         known = len(names), sum(len(s["needs"]) for s in self.make.steps.values()), self.view // 4
@@ -84,6 +88,8 @@ class Monitor:
             self.known = known
             self.at, self.links, columns = place(self.make.steps, max(4, int((h - TOP - FOOT) * 0.6 / (HIGH + 20))))
             self.columns, self.tall = columns, max((y + HIGH / 2 for _, y in self.at.values()), default=0)
+        if near in self.at:
+            self.middle = [m + b - a for m, a, b in zip(self.middle, was, centre(near))]
         self.long = self.columns * (self.card + BETWEEN) - BETWEEN
         fit = min((w - 2 * SIDE) / max(1, self.long), (self.view - 32) / max(1, self.tall))
         self.scale = min(1.5, fit) if fit >= 0.9 else 1
@@ -202,8 +208,8 @@ class Monitor:
             out.append(text(count, SIDE + room, 24, 22, DIM, wide(count, 22) + 16, align="right"))
         name = short(clean(shlex.join(["make", *self.args])), 28, room)
         out.append(text(name, SIDE, 18, 28, INK, room, fontWeight=600, id="name"))
-        left, folder = room - wide(name, 28) - 16, "in " + clean(os.path.basename(m.cwd))
-        if left > wide(folder, 22):
+        left, folder = room - wide(name, 28) - 16, "" if "-C" in self.args else "in " + clean(os.path.basename(m.cwd))
+        if folder and left > wide(folder, 22):
             out.append(text(folder, SIDE + room - left, 23.5, 22, PALE, left))
         # One piece for each step in the order of the graph, or of each state its share when they would be too thin.
         colours = {"done": GREEN, "skipped": GREEN + "50", "error": RED, "working": BLUE, "idle": EDGE}
