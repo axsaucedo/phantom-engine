@@ -72,6 +72,8 @@
   global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", String(s), fontSize, width, fontWeight, family);
   global.quit = (code = 0) => { call("quit", code); };
   global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", String(s), fontSize, fontWeight, family);
+  // Each letter as it is seen: which part of the text it is, its place and width, and whether it is read to the left.
+  global.textLetters = (s, fontSize = 24, fontWeight = 450, family = "") => call("letters", String(s), fontSize, fontWeight, family).map(([from, to, x, width, back]) => ({ from, to, x, width, back }));
 
   const eases = { linear: t => t, "ease-in": t => t ** 3, "ease-out": t => 1 - (1 - t) ** 3, "ease-in-out": t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2,
     bounce: t => { const [x, low] = t < 1 / 2.75 ? [t, 0] : t < 2 / 2.75 ? [t - 1.5 / 2.75, .75] : t < 2.5 / 2.75 ? [t - 2.25 / 2.75, .9375] : [t - 2.625 / 2.75, .984375]; return 7.5625 * x * x + low; },

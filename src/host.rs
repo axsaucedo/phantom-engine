@@ -332,6 +332,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         // It is known then, so that it does not come back, but what a script says itself is no news.
         "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
         "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
+        "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
         "tall" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
         "exec" => { let w = list(0); if w.is_empty() { Err("exec needs the words of a command".into()) } else { let t = command(&w, Duration::from_secs(3)); if let Ok(t) = &t { heard(w.join("\0"), t); } t.map(Value::from) } }
         "run" => { let w = list(1); if w.is_empty() { Err("run needs the words of a command".into()) } else { JOBS.with(|j| j.borrow_mut().add((num(0, 0.0) as u64, w, Duration::from_millis(num(2, 60000.0).max(1.0) as u64)))); Ok(Value::Null) } }
