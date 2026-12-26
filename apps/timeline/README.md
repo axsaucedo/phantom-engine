@@ -3,7 +3,7 @@
 The sessions of Claude Code over hours and days, one lane each, grouped by project. It reads the session files under `~/.claude/projects` and never writes to them. A small summary of each file is kept in `~/Library/Caches/e2d-timeline`, so that only the first start takes long.
 
 ```sh
-tmp/judge/e2d apps/timeline/timeline.js
+tmp/target/release/e2d apps/timeline/timeline.js
 ```
 
 Behind the file: `--days N` (7 when left out), `--home DIR`, `--cache DIR`, or `--data FILE` with what `sessions.py` printed.

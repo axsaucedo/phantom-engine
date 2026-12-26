@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks apps/timeline from outside with data that we make: timeline.test on its sample, then no, broken and much data, a file that changes, the
-whole way from session files to the picture, and round hours over both changes of summer time. The program is E2D or tmp/judge/e2d of the main checkout."""
+whole way from session files to the picture, and round hours over both changes of summer time. The program is E2D or the one that make build made."""
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -10,8 +10,7 @@ bad = 0
 def ok(what, is_ok, more=""):
     global bad; bad += not is_ok
     print(("ok    " if is_ok else "FAIL  ") + what + ("" if is_ok else f"  {str(more)[:900]}"), flush=True)
-main = pathlib.Path(subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True).stdout.strip()).parent
-E2D = os.environ.get("E2D") or str(main / "tmp/judge/e2d")
+E2D = os.environ.get("E2D") or str(ROOT / "tmp/target/release/e2d")
 def test(script, *args, zone="Europe/Berlin"):
     r = subprocess.run([E2D, "test", str(APP / "timeline.js"), *map(str, args)], input=script, capture_output=True, text=True, timeout=120, env={**os.environ, "TZ": zone})
     return r.returncode, "\n".join(l for l in r.stdout.splitlines() if not l.startswith("event:")) + r.stderr

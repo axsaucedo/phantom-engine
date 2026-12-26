@@ -20,6 +20,9 @@ home: build ## the orb and the map of your agents, in this pane. make tab opens 
 tab: build ## a tab in this ph with an agent at the left and home at the right, or the one that is there
 	@E2D_BIN=$(E2D) sh $(CURDIR)/apps/home/open.sh
 
+timeline: build ## what the agents did over hours and days: make timeline A="--days 2"
+	@$(E2D) $(CURDIR)/apps/timeline/timeline.js $(A)
+
 disk: build ## where the space of a folder goes: make disk A=FOLDER, else this one
 	@$(E2D) $(CURDIR)/apps/disk/disk.js $(or $(A),$(CURDIR))
 
@@ -27,8 +30,8 @@ monitor: build ## a made build as it happens. For yours: python3 <this folder>/a
 	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/apps/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/apps/monitor/demo.mk)
 
 test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
-	@bad=0; printf '%s\n' $(or $(C),guard hit text told judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
-	for c in $(if $(C),,pace tears projects); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
+	@bad=0; printf '%s\n' $(or $(C),guard hit text told judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
+	for c in $(if $(C),,pace tears projects timeline); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
 
 lint: ## clippy, and every warning is a mistake
 	@sh $(CURDIR)/build.sh clippy -- -D warnings

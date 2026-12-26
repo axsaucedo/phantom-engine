@@ -16,7 +16,7 @@ CASES = {
     "home-map": ([PLAY, A / "home/home.js", "--data", A / "home/agents/80.json"], b" "),
     "disk": ([PLAY, A / "disk/disk.js", A / "disk/made.json"], b""),
     "monitor": ([sys.executable, A / "monitor/monitor.py", "-j3", "-f", A / "monitor/demo.mk"], b""),
-    "timeline": ([PLAY, A / "timeline/timeline.js", A / "timeline/sample.json"], b""),
+    "timeline": ([PLAY, A / "timeline/timeline.js", "--data", A / "timeline/sample.json"], b""),
 }
 
 
