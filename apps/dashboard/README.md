@@ -5,9 +5,9 @@ The sessions of ph beside the talk with the phantom: who needs you, who works an
 ## What you see
 
 - **The middle is the phantom,** and below it what it does. An empty middle means that nobody needs you.
-- **A bubble in amber** is a session that waits for you, with its question. The longer it waits, the larger it is. At most five come in, the oldest first, and a line under the phantom says how many more wait. A blue ring round it means that the session works on meanwhile.
+- **A bubble in amber** is a session that waits for you, with its question. The longer it waits, the larger it is. At most five come in, the oldest first, and a line under the phantom says how many more wait. A blue ring round it means that the session works on meanwhile. A session also comes in when one of its own subagents asks, with that question. When the phantom itself waits it is amber.
 - **A bubble in red** is one that broke and that you have not looked at yet. The waiting ones come first.
-- **The rim** has all sessions, each project an arc. A session keeps its place: where one ends a gap stays, and a new one comes at the end of its project. Blue works, a full green light is done and not looked at yet. Who rests is a small ring with only its name.
+- **The rim** has all sessions, each project an arc. A session keeps its place: where one ends a gap stays, and a new one comes at the end of its project, for which the others make room by less than one place. Blue works, a full green light is done and not looked at yet. Who rests is a small ring with only its name.
 - **Small dots** at a light are its own subagents, at most four and then a number.
 - **A faint thread** goes from a session to those that it started.
 
@@ -31,10 +31,11 @@ ph new --right PANE -- tmp/target/release/e2d apps/dashboard/dashboard.js
 
 | Key | Hand | |
 |---|---|---|
-| | the pointer over a session or a bubble | all that it says, and its family |
-| Tab, Shift Tab | | the next that waits, the oldest first |
+| | the pointer over a session or a bubble | a card with all that it says, and its family |
+| Page Down, Page Up | wheel over the card | read on in a long one |
+| Tab, Shift Tab | | the next that waits: the phantom, then the oldest first, then what broke |
 | arrows | | walk along the rim and across |
-| Enter | click | go to its pane |
+| Enter | click, also on the card | go to its pane: always the one whose card is open |
 | Escape | | let go |
 | Q, Ctrl C | | end |
 
@@ -53,7 +54,7 @@ Measured with 27 panes in a ph of our own, in percent of one core, 20 s each, on
 
 The finished dashboard at rest, 40 s: 0.29, 0.10 and 0.18, together 0.57. What the terminal needs is not in these numbers. They move by about 0.2 from run to run. The feed is cheaper only while nothing happens, and it is not documented to tell of a subagent, so it would need the list as well.
 
-A part of the picture is made anew only when what it shows is another. Nothing is drawn while nothing changes. The ages tick once a minute in one picture, and one that begins to wait glides in for 200 ms.
+A part of the picture is made anew only when what it shows is another. Nothing is drawn while nothing changes. The ages tick once a minute in one picture, and one that begins to wait glides in for 200 ms. A moving pointer draws one picture each time that it comes to another session or leaves one, at most 20 a second, and nothing over empty ground.
 
 ## How it stops
 
