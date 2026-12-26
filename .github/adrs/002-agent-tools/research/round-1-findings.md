@@ -64,7 +64,7 @@ A dot with a radius of 6 in 2352 by 1470 pixels, each moved by code in each fram
 
 - **At 60 pictures a second we move about 5,000 shapes today.** The first trial makes it about 20,000, and both together about 28,000.
 - **Trial 1, numbers in place of text:** when only x, y or the turn changed, the script gives plain numbers. 30.8 ms become 8.2.
-- **Trial 2, one step:** plain circles in a row are copies of one spot. 8.2 become 6.4.
+- **Trial 2, one step:** plain circles in a row are copies of one spot. 8.2 become 6.4. **Tested later: this one does not give the same picture.** With 600 dots 1.1% of the pixels differ. With trial 1 alone every pixel is the same.
 - **Still open:** the engine looks through all nodes in each frame, also those that stand still. That is most of what is left.
 - One path with all marks, as our page advises, needs 17 ms for 10,000 when they move. It is good only for what stands still.
 - PixiJS writes less at the end than we do: we also copy the whole picture into memory for the terminal, about 1 ms.
