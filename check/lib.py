@@ -1,5 +1,5 @@
 """What the checks share: e2d in its test mode, a terminal of our own for the pane, and the count of what failed."""
-import json, os, pathlib, pty, select, signal, struct, subprocess, sys, tempfile, termios, threading, time, fcntl
+import base64, contextlib, json, os, pathlib, pty, re, select, signal, struct, subprocess, sys, tempfile, termios, threading, time, fcntl
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 E2D = os.environ.get("E2D", str(ROOT / "tmp/target/release/e2d"))
@@ -76,14 +76,21 @@ class Test:
 
 def test(code, *commands, args=(), **more):
     """A script worked through at once: all lines that it said, and its code at the end."""
+    # Without the mark, which is a mistake itself.
     t = Test(script(code), *args, **more)
-    out = t.ask(*commands)
+    try:
+        t.p.stdin.write("".join(c + "\n" for c in commands))
+        t.p.stdin.close()
+    except BrokenPipeError:
+        pass
+    out = [l.rstrip("\n") for l in t.p.stdout]
     return out, t.end()
 
 class Pane:
     """A terminal of our own that answers the size of a cell, as ph does. Nothing is shown anywhere."""
-    def __init__(self, *args, cols=80, rows=25, cell=(14, 30), flags=()):
-        self.cell, self.got, self.times = cell, b"", []
+    def __init__(self, *args, cols=80, rows=25, cell=(14, 30), flags=(), blind=False):
+        self.blind = blind
+        self.cell, self.got, self.times, self.seen = cell, b"", [], 0
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(TMP)
@@ -108,9 +115,19 @@ class Pane:
                     return False
                 self.got += b
                 self.times += [time.time()] * b.count(b"\x1b_Ga=T")
+                self.read()
                 if b"\x1b[16t" in b:
                     self.type(f"\x1b[6;{self.cell[1]};{self.cell[0]}t")
         return True
+
+    def read(self):
+        """A terminal reads the file of each picture, and e2d waits for that."""
+        if self.blind: return
+        start = self.seen
+        for m in re.finditer(rb"\x1b_G[^;\x1b]*t=f[^;\x1b]*;([^\x1b]+)\x1b\\", self.got[start:]):
+            self.seen = start + m.end()
+            with contextlib.suppress(OSError), open(base64.b64decode(m[1]), "rb", 0) as f:
+                f.read(1)
 
     def type(self, s):
         os.write(self.fd, s.encode())
@@ -122,7 +139,6 @@ class Pane:
 
     def picture(self):
         """The last picture that was sent: its size and its file."""
-        import base64
         head, data = self.got.rsplit(b"\x1b_Ga=T", 1)[1].split(b"\x1b\\", 1)[0].split(b";", 1)
         v = dict(p.split("=") for p in head.decode().strip(",").split(","))
         return int(v["s"]), int(v["v"]), base64.b64decode(data).decode()

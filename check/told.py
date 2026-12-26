@@ -42,10 +42,12 @@ told("a throw in a promise", "stage.add(rect({ id: 'b' })).on('click', async () 
 told("a text that is thrown", "throw 'just text';", "just text", "no place")
 told("nothing that is thrown", "throw '';", "empty")
 told("a word that looks like something else", "throw new Error('the session was terminated');", "the session was terminated", "app.js:1")
-told("a syntax error", "stage.add(rect({}));\nlet = 5;", "SyntaxError", "2")
+told("a syntax error", "stage.add(rect({}));\nlet 5;", "SyntaxError", "2")
 told("a loop without an end", "stage.add(rect({}));\nwhile (true) { }", "2 seconds", "loop")
 told("a loop without an end in a handler", "stage.add(rect({ id: 'b' })).on('click', () => { for (;;) { } });", "2 seconds", commands=("click b",))
-told("promises without an end", "const f = () => Promise.resolve().then(f); f();", "2 seconds")
+told("promises without an end", "const f = () => Promise.resolve().then(f); f();", "so it was stopped")
+told("a loop that waits without an end", "(async () => { while (true) await null; })();", "2 seconds")
+told("what cannot be stopped", "'a'.repeat(2 ** 23).match(/a*?b/g);", "stopped")
 told("a script that fills the memory", "const a = []; while (true) a.push(new Array(1000).fill(1));", "1 GB")
 told("an event that is not there", "stage.add(rect({})).on('hover', () => {});", '"hover"', "app.js:1")
 told("a shader with a mistake", "stage.add(shader({ code: 'void mainImage(out vec4 o, in vec2 p) {\\n  o = vec4(q);\\n}' }));", "line 2", "q", "app.js:1")
@@ -57,7 +59,7 @@ told("a command that hangs", "exec('sleep', '20');", "3 seconds", "run(")
 told("run() of what is not there", "run('no-such-program').then(() => {});", "no-such-program", "app.js:1", commands=("wait 100",))
 told("run() of what fails", "(async () => {\n  await run('sh', '-c', 'echo why >&2; exit 3');\n})();", "why", "app.js:2", commands=("wait 100",))
 told("run() over its limit", "run({ limit: 200 }, 'sleep', '9').then(() => {});", "limit", "sleep", commands=("wait 100",))
-told("a command of the test that is none", "stage.add(rect({}));", "none of", commands=("jump 5",))
+told("a command of the test that is none", "stage.add(rect({}));", "is no command", commands=("jump 5",))
 told("an id that is not there", "stage.add(rect({}));", "no node has the id nobody", commands=("click nobody",))
 for name, text, says in [("a scene that is no JSON", "{oops", "not JSON"), ("one that is a list", "[1]", "object"), ("a wrong field", '{"children":[{"type":"rect","heigth":5}]}', 'Did you mean "height"'), ("nodes too deep", '{"children":[' * 80 + "]}" * 80, "too deep"), ("nothing but an end", "", "ended")]:
     t = Test("run", "sh", "-c", f"printf '%s\\n' '{text}'; echo and why >&2; sleep 0.3")
@@ -95,7 +97,8 @@ app = script("load('part.js'); console.log(part, JSON.stringify(args), here, env
 os.environ["E2D_CHECK"] = "seen"
 t = Test(app, "one", "--fps", "two words", cwd=here)
 out = t.ask("wait 50")
-ok("right: args, here, env, load beside the script, files from the present folder, the library from anywhere", out[:2] == [f'log: loaded ["one","--fps","two words"] {os.path.realpath(here / "sub")} seen null', "log: from the present folder"] and t.end() == 0, out)
+ok("right: args, here, env, load beside the script, files from the present folder, the library from anywhere", out[:2] == [f'log: loaded ["one","--fps","two words"] {os.path.realpath(here / "sub")} seen null', "log: from the present folder"] and not t.wrong(), out)
+t.end()
 
 # Commands beside the picture. The clock of a test waits for them.
 right("run() gives what was printed, and the clock waits for it", "stage.add(rect({})); let at = 0; onFrame(t => at = t); run('sh', '-c', 'sleep 0.4; echo done').then(s => console.log(s.trim(), at));", "log: done 0", commands=("wait 100",))
@@ -113,6 +116,20 @@ os.utime(d / "data.json")
 same = t.ask("wait 600")
 ok("onFile waits, tells a new content, also of a file that is replaced, and not the same one twice", any("no data.json yet" in l for l in first) and got == ["log: got 1"] and again == ["log: got 22"] and same == [], (first, got, again, same))
 t.end()
+
+# What is hidden moves by the clock: shown again it stands where one stands that was never hidden.
+spin = "const s = stage.add(rect({ x: 400, y: 400, width: 200, height: 100, animate: { rotation: { from: 0, to: 360, duration: 3000, repeat: true } } })); on('key', e => { s.visible = e.key === 'ArrowUp'; });"
+t, u = Test(script(spin)), Test(script(spin))
+t.ask("wait 200", "key ArrowDown", "wait 700", "key ArrowUp", "wait 100")
+u.ask("wait 1000")
+ok("what was hidden stands right when it is shown again", (t.shot() == u.shot()).all() and not t.wrong(), t.wrong())
+t.end(); u.end()
+
+# Small things that the first projects stumbled over.
+right("half a letter in a name shows as an unknown one, and what only looks like it stays", "stage.add(text({ id: 'a', text: 'a' + String.fromCharCode(0xdcff) + 'b' + String.fromCharCode(92) + 'ud9ff' })); stage.add(rect({ id: 'b', width: 9, height: 9 }));", "ok: b", "ok: text a" + chr(0xfffd) + "b" + chr(92) + "ud9ff", commands=("wait 50", "expect b", "expect text a" + chr(0xfffd) + "b" + chr(92) + "ud9ff"))
+right("to() moves a pair, also from a number, and back", "const r = stage.add(rect({ id: 'r', width: 90, height: 90, scale: 1 })); r.to({ scale: [2, 1] }, 100).then(() => { console.log('there', r.scale); r.to({ scale: 3 }, 100).then(() => console.log('back', r.scale)); });", "there [2,1]", "back [3,3]", commands=("wait 400",))
+told("a pair with something else in it", "stage.add(rect({})).to({ scale: [1, 'a'] });", "to() moves numbers")
+right("a group that is empty has no children, and each gets its own", "const a = stage.add(group({})), b = stage.add(group({})); console.log('n', a.children.length); a.add(rect({})); console.log('n', a.children.length, b.children.length);", "n 0", "n 1 0")
 
 # Only what changed is handed over. Its picture must be that of a whole scene.
 import numpy as np

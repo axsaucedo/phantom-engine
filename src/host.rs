@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -41,6 +41,8 @@ unsafe extern "C" {
 
 /// A script gets so many seconds of the processor at a time, and may take so much memory in all.
 const LONG: f64 = 2.0;
+/// How often that is looked at, in seconds.
+const LOOK: f64 = 0.05;
 const LARGE: u64 = 1 << 30;
 /// The most that a program may print in one line.
 const LINE: u64 = 64 << 20;
@@ -58,7 +60,7 @@ pub fn end_all() {
 }
 
 fn start(words: &[String], input: Stdio) -> Result<Child, String> {
-    let c = Command::new(&words[0]).args(&words[1..]).stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(|e| format!("{} does not start: {e}", words[0]))?;
+    let c = Command::new(&words[0]).args(&words[1..]).env_remove("JSC_usePollingTraps").stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(|e| format!("{} does not start: {e}", words[0]))?;
     let id = c.id() as i32;
     if !GROUPS.iter().any(|g| g.compare_exchange(0, id, Ordering::Relaxed, Ordering::Relaxed).is_ok()) { eprintln!("too many programs run at once") }
     Ok(c)
@@ -150,22 +152,56 @@ fn memory() -> u64 {
 }
 
 /// Asked now and then while a script runs: whether it has to stop.
-extern "C" fn too_much(_: Ref, _: Ref) -> bool {
-    let why = if worked() - BEGAN.get() > LONG { Some("the script ran for 2 seconds without giving a frame, so it was stopped. Is there a loop without an end?") } else if memory() > LARGE + BASE.get() { Some(FULL) } else { None };
+extern "C" fn too_much(c: Ref, _: Ref) -> bool {
+    // JavaScriptCore asks once for each limit that is set.
+    // SAFETY: the context is the one that runs, and this very call is where a new limit may be set.
+    unsafe { JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), LOOK, too_much, std::ptr::null_mut()) };
+    let why = if worked() - BEGAN.get() > LONG { Some("the script ran for 2 seconds without giving a frame, so it was stopped. Is there a loop without an end?") } else if memory() > LARGE + BASE.load(Ordering::Relaxed) { Some(FULL) } else { None };
     if why.is_some() { STOPPED.set(why) }
     why.is_some()
 }
 const FULL: &str = "the script filled 1 GB of memory, so it was stopped. Is there a list that grows without end?";
-thread_local!(static BASE: Cell<u64> = const { Cell::new(0) });
+static BASE: AtomicU64 = AtomicU64::new(0);
+/// When the script that runs now began, in milliseconds of all threads, and one more. 0 while none runs.
+static RUNS: AtomicU64 = AtomicU64::new(0);
+fn spent() -> u64 {
+    // SAFETY: fills a struct of its own.
+    unsafe {
+        let mut t: libc::timespec = std::mem::zeroed();
+        libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut t);
+        t.tv_sec as u64 * 1000 + t.tv_nsec as u64 / 1_000_000
+    }
+}
+
+/// JavaScriptCore asks nobody while it works in one of its own functions, such as a join of something huge. What it cannot stop ends the program,
+/// with the terminal given back and the reason said, before it takes the memory of the whole Mac.
+fn look_after() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| { std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(250));
+        let began = RUNS.load(Ordering::Relaxed);
+        if began == 0 { continue }
+        let why = if memory() > 2 * LARGE + BASE.load(Ordering::Relaxed) { "the script filled 2 GB of memory and could not be stopped, so e2d ended. Is a single call given too much to do?" }
+            else if spent() + 1 - began > 10_000 { "the script ran for 10 seconds and could not be stopped, so e2d ended. Is a single call given too much to do?" }
+            else if crate::pane::over() { "" } else { continue };
+        crate::pane::leave();
+        end_all();
+        if !why.is_empty() { println!("wrong: {why}") }
+        let _ = std::io::stdout().flush();
+        // SAFETY: ends the process at once. The thread of the script would never come to an end of its own.
+        unsafe { libc::_exit(1) }
+    }); });
+}
 
 impl Js {
     fn new() -> Js {
         STOPPED.set(None);
-        BASE.set(memory());
+        BASE.store(memory(), Ordering::Relaxed);
+        look_after();
         // SAFETY: a context of its own, with the native function that the prelude takes away from the global object.
         unsafe {
             let c = JSGlobalContextCreate(std::ptr::null_mut());
-            JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), 0.05, too_much, std::ptr::null_mut());
+            JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), LOOK, too_much, std::ptr::null_mut());
             let name = words("__native");
             JSObjectSetProperty(c, JSContextGetGlobalObject(c), name, JSObjectMakeFunctionWithCallback(c, name, native), 0, std::ptr::null_mut());
             JSGlobalContextSetUnhandledRejectionCallback(c, JSObjectMakeFunctionWithCallback(c, name, promise), std::ptr::null_mut());
@@ -197,7 +233,9 @@ impl Js {
     }
     fn run(&self, code: &str, name: &str) -> Result<String, String> {
         BEGAN.set(worked());
+        RUNS.store(spent() + 1, Ordering::Relaxed);
         let got = self.eval(code, name);
+        RUNS.store(0, Ordering::Relaxed);
         // One that was stopped while its promises ran gives no mistake by itself.
         if let Some(why) = STOPPED.get() { return Err(why.into()) }
         got
@@ -462,7 +500,7 @@ impl Script {
             // Half a second is soon enough for an eye, and costs nothing.
             self.look = w.clock + 0.5;
             // What grows a little in each frame is not seen while it runs.
-            if memory() > LARGE + BASE.get() { STOPPED.set(Some(FULL)); return Err(FULL.into()) }
+            if memory() > LARGE + BASE.load(Ordering::Relaxed) { STOPPED.set(Some(FULL)); return Err(FULL.into()) }
             let files: Vec<(String, Stamp, bool)> = FILES.with(|f| f.borrow().iter().map(|(n, s)| (n.clone(), s.0, s.1)).collect());
             for (name, was, wants) in files {
                 let is = stamp(&name);
@@ -480,6 +518,7 @@ impl Script {
         let s = self.js.run("__scene()", "frame.js")?;
         self.busy(w)?;
         if s.is_empty() { return Ok(None) }
+        let s = whole(s);
         let v: Value = serde_json::from_str(&s).map_err(|e| if e.to_string().contains("recursion") { deep(&s, e.column()) } else { format!("the scene is no JSON: {e}") })?;
         let Value::Object(mut o) = v else { return Err("the scene is no object".into()) };
         if let Some(all) = o.remove("all") { return Ok(Some(News::All(all))) }
@@ -521,6 +560,20 @@ impl Script {
         let _ = self.js.run("__again()", "frame.js");
         place.map_or(why.to_string(), |p| format!("{why} (made at {p})"))
     }
+}
+
+/// Half a letter, as in the name of a file that is no UTF-8, becomes the mark for a letter that nobody knows. JSON may not have it, and one odd name
+/// must not take the whole picture away.
+fn whole(s: String) -> String {
+    if !s.contains("\\ud") { return s }
+    let (mut out, mut rest) = (String::with_capacity(s.len()), s.as_str());
+    while let Some(i) = rest.find('\\') {
+        out.push_str(&rest[..i]);
+        let half = |r: &str| r.len() >= 6 && r.starts_with("\\ud") && r.as_bytes()[3] >= b'8';
+        // What JavaScript writes as such a sign is always half a letter, since it writes whole ones as they are.
+        if half(&rest[i..]) { out.push('\u{fffd}'); rest = &rest[i + 6..] } else { out.push_str(&rest[i..i + 2]); rest = &rest[i + 2..] }
+    }
+    out + rest
 }
 
 /// The node where a tree became too deep to read: the last one that is named before that place.
