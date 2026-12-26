@@ -3,13 +3,14 @@
 You write one JavaScript file. `e2d app.js` runs it in a terminal pane and starts it anew whenever you save it. Nodes are plain objects: change a field and the picture follows. What you never set reads as its default: 0 for `x`, `y` and `rotation`, 1 for `scale` and `alpha`.
 
 ```js
-const ball = stage.add(circle({ id: "ball", x: 800, y: 200, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
-const label = stage.add(text({ x: 800, y: 40, text: "0 hits", fontSize: 40, align: "center" }));
+const ball = stage.add(circle({ id: "ball", x: stage.width / 2, y: 200, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
+const label = stage.add(text({ x: stage.width / 2, y: 40, text: "0 hits", fontSize: 40, align: "center" }));
 let speed = 0, hits = 0;
 onFrame((t, dt) => {                // seconds since the start, and since the last frame
   if (pointer.down) return;
   speed += 1800 * dt; ball.y += speed * dt;
-  if (ball.y > 900) { ball.y = 900; speed *= -0.8; }
+  const floor = stage.height - 100;
+  if (ball.y > floor) { ball.y = floor; speed *= -0.8; }
 });
 ball.on("click", async () => {
   speed = -900; label.text = ++hits + " hits";
@@ -29,7 +30,7 @@ ball.on("click", async () => {
 
 ## The world outside
 
-- **The pane:** `screen.width screen.height` are its pixels and `screen.cols screen.rows` its cells of 16 by 33 pixels, right from the first line on. `on("resize", layout)` hears of every change. For something that fills the pane, set `stage.width = screen.width; stage.height = screen.height` in one function `layout()`, call it at the start and at each resize, and place everything there: one unit is then one pixel, a text of 28 is as large as the terminal's own, and there is more room and not larger letters in a larger pane. If you leave the stage at 1600 by 1000, all of it is made larger or smaller to fit, and what is left over at the sides has the background.
+- **The pane:** `stage.width stage.height` are its pixels and follow it, so one unit is one pixel: a text of 28 is as large as the terminal's own, and a larger pane has more room and not larger letters. `screen.cols screen.rows` are its cells of 16 by 33 pixels. Place everything in one function `layout()`, call it at the start and by `on("resize", layout)`, and build for panes from 60 by 41 cells to 211 by 61. **For a game with a field of a fixed size,** say `stage.width = 1600; stage.height = 1000`: then all of it is made larger or smaller to fit, and what is left over at the sides has the background.
 - **Files:** `onFile("data.json", s => { const d = JSON.parse(s); ... })` gives the text at once if the file is there, and again whenever somebody else changes it. What you write yourself with `writeText` does not come back, so draw it yourself. When it is not there you hear nothing, and also nothing when it goes away; a program may be caught half way through writing it, so keep what you had when it cannot be read. Draw something for a file that is not there yet too. A change is seen within half a second, also in a test.
 - **Commands:** `const out = await run("git", "status", "--short")` gives what it printed, and throws if it fails or takes more than 60 seconds (`run({ limit: 5000 }, ...)` for less). The picture goes on meanwhile. Call it again with `setInterval` for what changes.
 - `performance.now()` is the time of the scene, in a test too. `Date.now()` is the real one.
@@ -39,7 +40,7 @@ ball.on("click", async () => {
 
 ## Nodes
 
-The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself to the window. x goes right, y goes down, angles are degrees, times are milliseconds. Later nodes lie over earlier ones.
+The stage is as large as the pane, unless you give it a `width` and `height` of its own. x goes right, y goes down, angles are degrees, times are milliseconds. Later nodes lie over earlier ones.
 
 | type | its own fields |
 |---|---|
@@ -73,7 +74,7 @@ A shader is read before it runs, since one without an end would stop the whole s
 ```python
 import json, sys
 
-hits, y, size = 0, 200, {"width": 1600, "height": 1000}
+hits, y, size = 0, 200, {"width": 2352, "height": 1470}
 
 def show():
     print(json.dumps({"width": size["width"], "height": size["height"], "children": [
