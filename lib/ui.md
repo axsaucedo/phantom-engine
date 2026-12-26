@@ -19,7 +19,7 @@ ui.app(ui.column([name, save], { pad: 20 }));
 | `ui.panel([parts], { title })` | a column with a ground and an edge |
 | `ui.space({ onSize(w, h) })` | a place for what you draw yourself, such as a canvas. `space.add(node)`, and 0, 0 is its corner. `onSize` comes once at the start and then for each other size. It cuts off what is outside, and `space.on("click", f)` hears its empty ground too. Without anything in it, it pushes the parts beside it apart |
 
-**What can be larger is:** a list and a space take what is left both ways, a field takes the width, and buttons and labels are as large as they need. Every part takes `width` and `height` in pixels, or `grow: 1` to share what is left. A row, column or panel also takes `gap` and `pad`, and a row `align` (0 top, 0.5 middle, 1 bottom, which it is by itself).
+**What can be larger is:** a list and a space take what is left both ways, a field takes the width, and buttons and labels are as large as they need. In a column a label wraps. In a row it is one line, gives way first when there is no room, and ends with an ellipsis. Every part takes `width` and `height` in pixels, or `grow: 1` to share what is left. A row, column or panel also takes `gap` and `pad`, and a row `align` (0 top, 0.5 middle, 1 bottom, which it is by itself).
 
 `box.show([parts])` puts other parts into a row, column or panel, such as other fields for another thing that was chosen. After `part.visible = false` call `ui.layout()`.
 
