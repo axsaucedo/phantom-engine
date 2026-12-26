@@ -133,7 +133,10 @@ function go(to, pick) {
   cur = to; map = build(cur);
   picked = map.boxes.find(b => b.node === (pick ?? was)) ?? placeOf(map, pick ?? was) ?? map.boxes[0];
   if (pick && picked?.node !== pick) picked = { node: pick, s: pick.s, folder: pick.up };
-  const small = deeper ? placeOf(from, to) : placeOf(map, was);
+  // A very thin block would have to grow so much that the map round it lies beyond the 100,000 that the engine takes. The way then begins at a wider place round it.
+  const box = deeper ? placeOf(from, to) : placeOf(map, was), least = all => all * all / (90000 + all);
+  const wider = (at, size, all) => { const s = Math.max(size, least(all)); return [Math.max(0, Math.min(all - s, at + (size - s) / 2)), s]; };
+  const [x, w] = box ? wider(box.x, box.w, M.w) : [], [y, h] = box ? wider(box.y, box.h, M.h) : [], small = box && { x, y, w, h };
   empty(field);
   const [inner, outer] = deeper ? [map.g, from.g] : [from.g, map.g];
   field.add(outer); field.add(inner);
