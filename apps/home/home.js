@@ -44,19 +44,22 @@ function take(raw) {
   const first = lastRaw === null, seen = new Set();
   lastRaw = raw; heardAt = now(); trouble("");
   const real = all.filter(p => p && typeof p.pane === "string" && p.pane && typeof p.state === "string" && p.state !== "none" && !seen.has(p.pane) && seen.add(p.pane));
-  // A name that ph gave (p7) says nothing, the one of its tab does, unless several share the tab.
-  const own = p => /^p?\d+$/.test(p.pane) ? "" : clean(p.pane), tabs = {};
-  for (const p of real) if (!own(p)) tabs[p.tab_name] = (tabs[p.tab_name] ?? 0) + 1;
+  // A name that ph gave (p7) says nothing, the one of its tab does.
+  const own = p => /^p?\d+$/.test(p.pane) ? "" : clean(p.pane);
   list = real.map((p, order) => {
     const a = agents.get(p.pane) ?? { id: p.pane, x: 0, y: 0, a: 0, fresh: true };
     const state = SAYS[p.state] ? p.state : "unknown", tab = clean(p.tab_name);
     if (a.state !== state) Object.assign(a, { since: now(), early: first });
     if (p.pane === me?.id && (a.state !== state || a.message !== clean(p.message, true))) ripple = 0;
     Object.assign(a, { state, order, gone: false, tab: Number(p.tab) || 0, message: clean(p.message, true), kind: p.kind, folder: clean(p.folder), up: typeof p.parent === "string" ? p.parent : "",
-      name: (own(p) || (tab && tabs[p.tab_name] > 1 ? tab + " " + p.pane : tab) || clean(p.pane) || "no name").replace(/\s+/g, " ") });
+      name: (own(p) || tab || clean(p.pane) || "no name").replace(/\s+/g, " ") });
     agents.set(a.id, a);
     return a;
   });
+  // Two of one name say which pane they are.
+  const names = {};
+  for (const a of list) names[a.name] = (names[a.name] ?? 0) + 1;
+  for (const a of list) if (names[a.name] > 1 && a.name !== a.id) a.name += " " + clean(a.id);
   for (const a of agents.values()) if (!seen.has(a.id) && !a.gone) { a.gone = true; glide(a, { a: 0 }, () => { if (a.gone) { agents.delete(a.id); a.node?.remove(); } }); }
   for (const a of list) {
     // Who opened it may be gone, or be a shell, or by a mistake one that it opened itself.
@@ -128,9 +131,13 @@ function place(kids, { kind, all, first, deeper }) {
   return pack(kids.get(null).map(a => { const b = block(a, 0); if (b.at.length > 1) b.h += GAP; return b; }), all * 3, (K.w + GUT) / 3);
 }
 const zoomFor = p => Math.min((room.w - 2 * PAD) / p.w, (room.h - 2 * PAD) / p.h);
-// The largest cards on which all of them can still be read, in the columns that fill the room best.
+// The largest cards on which all of them can still be read, in the columns that fill the room best. This is much to try,
+// so only when there is another family tree or another room, and not at each word of an agent.
+let tried = "", got = null;
 function best(kids) {
-  let got = null;
+  const key = JSON.stringify([room.w, room.h, [...kids].map(([a, k]) => [a?.order, k.map(b => b.order)])]);
+  if (key === tried) return got;
+  tried = key; got = null;
   for (let kind = 0; kind < KINDS.length; kind++) {
     got = null;
     for (let all = 1; all <= Math.min(list.length, 24); all++) for (const first of new Set([all, all >> 1, (all / 3) | 0, 1])) for (const deeper of [1, 2, 3, 5]) {
@@ -140,7 +147,7 @@ function best(kids) {
     }
     if (!got || got.z >= 0.9) break;
   }
-  return got ?? { kind: 0, all: 1, first: 1, deeper: 1 };
+  return got ??= { kind: 0, all: 1, first: 1, deeper: 1 };
 }
 function arrange(again) {
   if (!W) return;
@@ -197,7 +204,7 @@ const called = spoken("name", DIM, { fontWeight: 600, maxLines: 1 }), says = spo
 const talk = group({}, [called, says, since, others]);
 const orbLayer = group({ id: "orbView" }, [ball, lights, press0, talk]);
 const ground = rect({ id: "ground", fill: "rgba(0,0,0,0)" }), lines = path({ d: "M0,0", stroke: "#4d3780", strokeWidth: 2 }), hot = path({ d: "M0,0", stroke: HUES.blocked, strokeWidth: 2.5 });
-const cards = group({}), ringNode = rect({ id: "ring", radius: 22, stroke: NEON, strokeWidth: 3.5, glow: { size: 26, color: "#ff5e87", strength: 0.8 }, alpha: 0 });
+const cards = group({}), ringNode = rect({ id: "ring", radius: 22, stroke: NEON, strokeWidth: 3.5, glow: { size: 26, color: "#a870ff", strength: 0.9 }, alpha: 0 });
 const world = group({ id: "world" }, [lines, hot, cards, ringNode]), nobody = spoken("nobody", DIM, { text: "No agents are open", fontSize: 30 });
 const panel = group({ id: "panel" }), mapLayer = group({ id: "mapView" }, [ground, world, nobody, panel]);
 const footer = group({ id: "footer" }), notice = spoken("trouble", INK, { fontSize: 22, maxLines: 1 }), plate = rect({ id: "plate", height: 44, radius: 22, fill: "#27164a", stroke: "#553f87", strokeWidth: 1.5 }), told = group({ visible: false }, [plate, notice]);
@@ -280,6 +287,7 @@ function drawPanel() {
   if (y + 130 > end && a) return;
   panel.add(label(wait.length ? "Waiting for you" : "Nobody waits for you", x, y, 22, DIM, { fontWeight: 600 }));
   y += 42;
+  if (!wait.length && !a && list.length) panel.add(label("Click a card to read all that it says.", x, y, 21, DIM, { width: inner }));
   const fits = Math.floor((end - y) / 88), show = wait.length > fits ? Math.max(0, Math.floor((end - y - 34) / 88)) : wait.length;
   for (const b of wait.slice(0, show)) {
     const long = age(b), aw = textWidth(long, 20) + 4;
