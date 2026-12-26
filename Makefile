@@ -14,6 +14,12 @@ run: build ## run an application in this pane: make run A=/path/of/app.js, F="--
 	@$(E2D) $(F) $(or $(A),$(SPIKES)/play/show/board.js)
 
 # Two at a time, but for those that measure time.
+home: build ## the orb and the map of your agents, in this pane. make tab opens it in a tab of its own, beside an agent
+	@$(E2D) $(CURDIR)/apps/home/home.js $(A)
+
+tab: build ## a tab in this ph with an agent at the left and home at the right, or the one that is there
+	@E2D_BIN=$(E2D) sh $(CURDIR)/apps/home/open.sh
+
 test: build ## all checks, each of which drives the real program from outside, in about five minutes: make test, or C=guard for one of them
 	@bad=0; printf '%s\n' $(or $(C),guard hit text told judge apps pictures ends memory) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
 	for c in $(if $(C),,pace tears); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
