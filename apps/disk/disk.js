@@ -1,8 +1,8 @@
 // The space of a folder as blocks inside blocks, each as large as what it holds: e2d disk.js [FOLDER or a saved export of ncdu]
 const INK = "#f1eaff", DIM = "#a99bc9", PURPLE = "#a870ff", BLUE = "#00b0ff", PINK = "#ff5e87", RED = "#ff3b4e", GROUND = "#0d0718", PANEL = "#150c26";
-// Quiet hues that keep clear of amber, green and red, and dark enough for light letters.
-const KINDS = { code: "#1f5f9e", text: "#625b8c", media: "#8f3560", archive: "#6a3bb0", data: "#2b7390", built: "#3a3f8f", other: "#43345f" };
-const LIGHT = { code: "#4aa3f0", text: "#a59dd6", media: "#e0608f", archive: "#a870ff", data: "#5cbbe0", built: "#7a80e8", other: "#8a76b0" };   // for a thin line and a small square
+// Quiet hues that keep clear of amber, green and red, and dark enough for light letters. They differ in lightness too, for who sees hues less well.
+const KINDS = { code: "#0f6eb4", text: "#69667f", media: "#64187c", archive: "#6856cd", data: "#0f4b6c", built: "#16248a", other: "#322a42" };
+const LIGHT = { code: "#4aa8ff", text: "#d3d0e0", media: "#d25be8", archive: "#8a63ff", data: "#2f86ad", built: "#3a48c8", other: "#77708a" };   // for a thin line and a small square
 const BIG = 28, BODY = 24, SMALL = 21, ROW = 40, HEAD = 32, GLIDE = 200;
 const source = args[0] ?? ".";
 
