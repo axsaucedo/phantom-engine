@@ -95,11 +95,14 @@ function sell(t) {
   tell("sold", { x: t.x, y: t.y, coins: worth(t) });
 }
 
+const snap = () => ({ level: g.level, seed: g.seed, dice: g.dice, t: g.t, coins: g.coins, lives: g.lives, wave: g.wave, wait: g.wait, killed: g.killed, towers: g.towers.map(({ kind, x, y, has, aim }) => ({ kind, x, y, has: [...has], aim })) });
 const early = () => g.wave ? Math.ceil(g.wait ?? 15) : 0;
 const cleared = () => 20 + 5 * g.wave;
 const callable = () => !g.over && !g.queue.length && g.wave < WAVES;
 function call() {
   if (!callable()) return false;
+  // Foes on the road cannot be saved, so a wave called on top of another begins where that one began.
+  if (!g.foes.length) g.start = snap();
   // Who calls before the wave is cleared gets the coins for clearing it now: an early call has to be worth it.
   if (g.wave && g.wait === null) g.coins += cleared();
   g.coins += early(); g.wait = null;
