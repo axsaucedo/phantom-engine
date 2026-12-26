@@ -472,6 +472,8 @@ impl Letters {
         let (key, turn) = (key.finish(), self.turn);
         if let Some(k) = self.kept.get_mut(&key) { k.1 = turn; return k.0.clone() }
         let made = Rc::new(self.make(text, size.clamp(0.1, 1e5), weight, width, align, tall, most, mono, key));
+        // Words that are only measured come without a frame that would tidy them away.
+        if self.kept.len() > 3000 { self.kept.clear() }
         self.kept.insert(key, (made.clone(), turn));
         made
     }

@@ -19,6 +19,8 @@ type Call = extern "C" fn(Ref, Ref, Ref, usize, *const Ref, *mut Ref) -> Ref;
 unsafe extern "C" {
     fn JSGlobalContextCreate(class: Ref) -> Ref;
     fn JSGlobalContextRelease(c: Ref);
+    /// Not in the headers either. The one that is there only asks for it, and it never comes while a test runs without a pause.
+    fn JSSynchronousGarbageCollectForDebugging(c: Ref);
     fn JSContextGetGroup(c: Ref) -> Ref;
     /// Not in Apple's headers, but in the framework's list of names since many years.
     fn JSContextGroupSetExecutionTimeLimit(group: Ref, limit: f64, f: extern "C" fn(Ref, Ref) -> bool, data: Ref);
@@ -44,7 +46,7 @@ const LONG: f64 = 2.0;
 /// How often that is looked at, in seconds.
 const LOOK: f64 = 0.05;
 const LARGE: u64 = 1 << 30;
-/// The most that a program may print in one line.
+/// The most that a program may print in one line, and a command in all.
 const LINE: u64 = 64 << 20;
 
 /// What was started is ended with this program, however that ends, so its groups are kept where a signal can find them.
@@ -336,7 +338,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
 /// Runs a command to its end and gives what it printed. After its time it is ended, with all that it has started.
 fn command(w: &[String], limit: Duration) -> Result<String, String> {
     let mut c = start(w, Stdio::null())?;
-    let read = |mut r: Box<dyn Read + Send>| std::thread::spawn(move || { let mut b = vec![]; let _ = r.read_to_end(&mut b); String::from_utf8_lossy(&b).into_owned() });
+    let read = |mut r: Box<dyn Read + Send>| std::thread::spawn(move || { let mut b = vec![]; let _ = r.by_ref().take(LINE + 1).read_to_end(&mut b); String::from_utf8_lossy(&b).into_owned() });
     let (out, err) = (read(Box::new(c.stdout.take().unwrap())), read(Box::new(c.stderr.take().unwrap())));
     let until = Instant::now() + limit;
     let mut wait = 1;
@@ -350,8 +352,10 @@ fn command(w: &[String], limit: Duration) -> Result<String, String> {
     }
     // It closed what it writes to, and may still be at its end for a moment.
     while c.try_wait().ok().flatten().is_none() && Instant::now() < until && !crate::pane::over() { std::thread::sleep(Duration::from_millis(1)) }
+    let mut said = String::new();
     match finish(&mut c) {
-        Some(s) if s.success() => Ok(out.join().unwrap_or_default()),
+        s if out.is_finished() && s.is_some() && { said = out.join().unwrap_or_default(); said.len() as u64 > LINE } => Err(format!("{} printed more than 64 MB, so it was ended", w[0])),
+        Some(s) if s.success() => Ok(said),
         s => Err(format!("{} failed ({}): {}", w[0], s.map_or("it is gone".into(), |s: std::process::ExitStatus| s.to_string()), err.join().unwrap_or_default().trim())),
     }
 }
@@ -446,6 +450,8 @@ pub struct Script {
     pub timer: Option<f32>,
     /// Pixels and cells of the pane.
     screen: [u32; 4],
+    /// With so much memory it is time to tidy.
+    full: u64,
 }
 
 impl Script {
@@ -453,7 +459,7 @@ impl Script {
         let full = std::fs::canonicalize(file).map_or(file.to_string(), |f| f.display().to_string());
         let _ = HERE.set(full.rsplit_once('/').map_or(".".into(), |f| if f.0.is_empty() { "/".into() } else { f.0.to_string() }));
         ARGS.with(|a| *a.borrow_mut() = args.to_vec());
-        Script { file: file.into(), js: Js::new(), stamp: None, began: None, seen: 0.0, broken: false, look: 0.0, fresh: false, tweens: false, frames: false, timer: None, screen: [0; 4] }
+        Script { file: file.into(), js: Js::new(), stamp: None, began: None, seen: 0.0, broken: false, look: 0.0, fresh: false, tweens: false, frames: false, timer: None, screen: [0; 4], full: 128 << 20 }
     }
 
     /// The pane has this size now. A script that runs hears of it if it is another one.
@@ -502,6 +508,13 @@ impl Script {
         if w.clock >= self.look {
             // Half a second is soon enough for an eye, and costs nothing.
             self.look = w.clock + 0.5;
+            // What a script leaves behind, such as the place where each node was made, is heavier than JavaScriptCore knows, so it is told when to tidy.
+            let base = BASE.load(Ordering::Relaxed);
+            if memory() > base + self.full {
+                // SAFETY: the context is alive, and nothing runs in it now.
+                unsafe { JSSynchronousGarbageCollectForDebugging(self.js.0) };
+                self.full = (memory().saturating_sub(base) * 3 / 2).max(128 << 20);
+            }
             // What grows a little in each frame is not seen while it runs.
             if memory() > LARGE + BASE.load(Ordering::Relaxed) { STOPPED.set(Some(FULL)); return Err(FULL.into()) }
             let files: Vec<(String, Stamp, bool)> = FILES.with(|f| f.borrow().iter().map(|(n, s)| (n.clone(), s.0, s.1)).collect());

@@ -68,7 +68,8 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
         let tall = s.nodes[t.i].v.get("fontSize").and_then(|v| v.as_f64()).unwrap_or(24.0) as f32 * places[t.i].at.grow();
         let name = format!("{} \"{}\"", t.id, short(&t.text));
         if tall < SMALL { say("too small to read in this pane", format!("{name}: its letters have {tall:.0} pixels, those of the terminal 26")) }
-        let over = [(-t.area.left, "left"), (-t.area.top, "top"), (t.area.right - w, "right"), (t.area.bottom - h, "bottom")];
+        let l = left(t);
+        let over = [(-l.left, "left"), (-l.top, "top"), (l.right - w, "right"), (l.bottom - h, "bottom")];
         if let Some((by, side)) = over.iter().max_by(|a, b| a.0.total_cmp(&b.0)).filter(|o| o.0 > 3.0) { say("runs out of the picture", format!("{name}: by {by:.0} pixels at the {side}")) }
         if let Some(c) = t.clip {
             // Above and below it is a list that scrolls. At the sides, words lose their ends.
