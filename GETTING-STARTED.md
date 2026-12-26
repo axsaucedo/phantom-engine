@@ -19,6 +19,8 @@ So there are two layers, and they are written in different languages:
 - **The engine, e2d, is written in Rust.** It is one program file of 13 MB, from about 4,700 lines of ours. You start it, and you never change it to build something.
 - **A project is most often written in JavaScript.** It is a file of 5 to 500 lines, and e2d runs it.
 
+![The parts and what flows between them](docs/pictures/parts.png)
+
 ```mermaid
 flowchart TD
     facts["What it shows<br/>ph, sessions, a folder, make"]
@@ -37,10 +39,6 @@ flowchart TD
 
 
 A sheet is one picture of a scene at several moments and in several sizes of a pane. An agent looks at it as you would look at the screen.
-
-If you see only the text of the diagram and no boxes, here it is as a picture:
-
-![The parts and what flows between them](docs/pictures/parts.png)
 
 **What we built, and what is borrowed.** Ours are the scene, the motion, the mouse, the way a picture gets into the pane, the light effects, and all of the checking. Borrowed are two things: **Skia**, the library with which Chrome draws, and the JavaScript that macOS has built in for Safari.
 
@@ -219,6 +217,8 @@ You ask in your own words, and name the page. For example:
 
 The agent never sees your screen. It works in this loop:
 
+![How an agent works](docs/pictures/loop.png)
+
 ```mermaid
 flowchart TD
     page["reads the page, once"]
@@ -281,6 +281,8 @@ The engine and the four projects have 21 checks of their own, and disk.test is o
 ## 5. How it fits together, in one click
 
 What happens when you click a card, from top to bottom. It takes about 7 ms from your hand to the new picture leaving e2d.
+
+![What happens at a click](docs/pictures/click.png)
 
 ```mermaid
 sequenceDiagram
