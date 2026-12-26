@@ -3,10 +3,10 @@
 
 It reads the session files and never writes to them. For each it keeps a summary in the cache with how far it has read, so that the next time only
 what is new is read. Of what was said it keeps the first 80 characters of what the person asked, and nothing else."""
-import argparse, concurrent.futures, hashlib, json, os, re, sys, time
+import argparse, concurrent.futures, glob, hashlib, json, os, re, sys, time
 from calendar import timegm
 
-VERSION = 3
+VERSION = 4
 # A session that was silent for longer than this, with no call running, was not at work.
 PAUSE = 300
 # Calls that wait for the person.
@@ -14,6 +14,7 @@ WAITS = {"AskUserQuestion", "ExitPlanMode"}
 STAMP = re.compile(rb'"timestamp":"(\d{4}-\d\d-\d\dT[\d:.]+)')
 CALL = re.compile(rb'"type":"tool_use","id":"([^"]+)","name":"([^"]+)"')
 RESULT = re.compile(rb'"tool_use_id":"([^"]+)"')
+TAG = re.compile(r"</?[a-z][\w-]*([^<>]*>|$)", re.I)
 
 
 def seconds(s):
@@ -37,7 +38,7 @@ def event(s, t):
 def close(s, id, t, failed):
     if id in s["open"]:
         began, name = s["open"].pop(id)
-        s["calls"].append([began, round(max(0, t - began), 1), name, int(failed)])
+        s["calls"].append([began, round(max(0, t - began), 1), name, failed])
         # It was at work all the time that the call ran, unless the call waited for the person.
         if name not in WAITS and s["seen"]:
             s["seen"][-1][1] = max(s["seen"][-1][1], began)
@@ -45,8 +46,24 @@ def close(s, id, t, failed):
                 s["seen"][-1][1] = t
 
 
+def fault(e, b):
+    """1 for a call that failed, 2 for one that said no: it was declined, forbidden or stopped, or a search ended with 1 and no word since nothing matched."""
+    if not b.get("is_error"):
+        return 0
+    said = b.get("content")
+    if isinstance(said, list):
+        said = " ".join(str(x.get("text", "")) for x in said if isinstance(x, dict))
+    return 2 if e.get("toolDenialKind") or str(said).strip() == "Exit code 1" else 1
+
+
 def small(s, e):
     kind, t = e.get("type"), e.get("timestamp")
+    if e.get("forkedFrom"):
+        return   # a session that goes on from another begins with a copy of it, which was not done twice
+    a = e.get("attachment") or {}
+    if a.get("type") == "queued_command" and (a.get("origin") or {}).get("kind") == "human":
+        # What he typed while the agent was at work stands only here.
+        kind, t, e = "user", a.get("timestamp") or t, {"message": {"content": a.get("prompt")}, "origin": a["origin"], "cwd": e.get("cwd")}
     if kind == "custom-title":
         s["title"] = str(e.get("customTitle") or "")[:80]
     if kind not in ("user", "assistant") or not isinstance(t, str):
@@ -57,22 +74,22 @@ def small(s, e):
     blocks = [b for b in blocks if isinstance(b, dict)]
     for b in blocks:
         if b.get("type") == "tool_result":
-            close(s, b.get("tool_use_id"), t, bool(b.get("is_error")))
+            close(s, b.get("tool_use_id"), t, fault(e, b))
         elif b.get("type") == "tool_use" and kind == "assistant":
             s["open"][b.get("id")] = [t, str(b.get("name"))]
     if kind == "user" and not e.get("isMeta") and not e.get("isSidechain") and not any(b.get("type") == "tool_result" for b in blocks):
         by = (e.get("origin") or {}).get("kind")
         text = " ".join(str(b.get("text", "")) for b in blocks if b.get("type") == "text")
         # Older files do not say who spoke. What a program put there begins with a tag.
-        if by == "human" or (by is None and text.strip() and not text.lstrip().startswith(("<", "This session is being continued", "Caveat:"))):
-            s["asks"].append([t, " ".join(text.split())[:80]])
+        if by == "human" or (by is None and text.strip() and not text.lstrip().startswith(("<", "[Request interrupted", "This session is being continued", "Caveat:"))):
+            s["asks"].append([t, " ".join(TAG.sub(" ", text).split())[:80]])
     event(s, t)
 
 
 def large(s, line):
     """A line with a whole file in it. Only the few words that matter are looked for, since text in it has its quotes escaped."""
     stamps = STAMP.findall(line)
-    if not stamps:
+    if not stamps or b'"forkedFrom":{' in line:
         return
     # Results can have times of their own. The line's is the first that does not go back.
     times = [seconds(x.decode()) for x in stamps]
@@ -82,7 +99,7 @@ def large(s, line):
         for id, name in CALL.findall(line):
             s["open"][id.decode()] = [t, name.decode()]
     for id in RESULT.findall(line):
-        close(s, id.decode(), t, b'"is_error":true' in line)
+        close(s, id.decode(), t, 0 if b'"is_error":true' not in line else 2 if b'"toolDenialKind":' in line else 1)
     event(s, t)
 
 
@@ -100,27 +117,47 @@ def summary(path, cache):
         size = os.path.getsize(path)
         if size < s["at"]:
             s = fresh()   # another file under the old name
-        if size > s["at"]:
+        at = s["at"]
+        if size > at:
             with open(path, "rb") as f:
                 f.seek(s["at"])
                 for line in f:
                     if not line.endswith(b"\n"):
                         break   # still being written
                     s["at"] += len(line)
-                    if b'"type":"user"' in line or b'"type":"assistant"' in line or b'"type":"custom-title"' in line[:400] or b'"customTitle"' in line[:400]:
-                        if len(line) > 60000:
+                    if b'"type":"user"' in line or b'"type":"assistant"' in line or b'"type":"custom-title"' in line[:400] or b'"customTitle"' in line[:400] or b'"queued_command"' in line:
+                        # A request can be as large, by a picture that was put into it.
+                        if len(line) > 60000 and (b'"tool_use_id":"' in line or b'"type":"assistant"' in line):
                             large(s, line)
                         else:
                             try:
                                 small(s, json.loads(line))
                             except (ValueError, TypeError, AttributeError):
                                 pass   # one line that is broken does not spoil the rest
+    except OSError:
+        return None
+    if s["at"] > at:
+        try:
             with open(kept + f".{os.getpid()}", "w") as f:
                 json.dump(s, f, separators=(",", ":"))
             os.replace(kept + f".{os.getpid()}", kept)
-    except OSError:
-        return None
+        except OSError:
+            pass   # a full disk costs time, not the sessions
     return s
+
+
+def open_now(home):
+    """The sessions that a running Claude Code has open, by its own word: id and "busy" or "idle"."""
+    said = {}
+    for f in glob.glob(os.path.join(glob.escape(home), ".claude/sessions/*.json")):
+        try:
+            with open(f) as g:
+                d = json.load(g)
+            os.kill(int(d["pid"]), 0)   # asks only whether it is there
+            said[d["sessionId"]] = d.get("status")
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return said
 
 
 def files(home, since):
@@ -158,7 +195,7 @@ def main():
     # Two at once: more would only crowd the disk and the owner's other work.
     with concurrent.futures.ProcessPoolExecutor(2) as pool:
         all = dict(zip([f for f, _ in found], pool.map(summary, [f for f, _ in found], [a.cache] * len(found), chunksize=4)))
-    names, sessions, helpers = {}, {}, {}
+    names, sessions, helpers, held = {}, {}, {}, open_now(a.home)
     for path, parent in found:
         s = all[path]
         if not s or not s["seen"]:
@@ -170,8 +207,9 @@ def main():
         running = [[t, names.setdefault(n, len(names))] for t, n in s["open"].values() if t >= since]
         last = s["seen"][-1][1]
         if last >= since:
-            sessions[path] = {"id": os.path.basename(path)[:-6], "project": s["cwd"], "title": s["title"], "work": [w for w in s["seen"] if w[1] >= since], "asks": [x for x in s["asks"] if x[0] >= since],
-                "calls": calls, "running": running if now - last < 3600 else [], "live": now - os.path.getmtime(path) < 120}
+            id = os.path.basename(path)[:-6]
+            sessions[path] = {"id": id, "project": s["cwd"], "title": s["title"], "work": [w for w in s["seen"] if w[1] >= since], "asks": sorted(x for x in s["asks"] if x[0] >= since),
+                "calls": calls, "running": running if id in held or now - last < 3600 else [], "live": held[id] == "busy" if held.get(id) else now - s["seen"][-1][1] < 120}
     for path, s in sessions.items():
         s["helpers"] = sorted(h for h in helpers.get(path, []) if h[1] >= since)
     out = sorted(sessions.values(), key=lambda s: -s["work"][-1][1])
