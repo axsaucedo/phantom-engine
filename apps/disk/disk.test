@@ -56,6 +56,18 @@ click 60,36
 wait 300
 expect text "Largest in work"
 
+# the line is round what is picked, also when the hand moves and clicks at once
+move 850,300
+wait 300
+move 200,600
+click 200,600
+wait 400
+expect text "Largest in films"
+expect ring x 3
+expect ring y 3
+key Backspace
+wait 300
+
 # Enter in and Escape out, which picks the folder that was left. A hard link counts once
 move 1300,430
 key Enter

@@ -152,7 +152,7 @@ function go(to, pick) {
 }
 
 // ---- the page
-const field = group({}), ring = rect({ radius: 6, stroke: INK, strokeWidth: 3, glow: { size: 10, color: PINK, strength: 0.5 } });
+const field = group({}), ring = rect({ id: "ring", radius: 6, stroke: INK, strokeWidth: 3, glow: { size: 10, color: PINK, strength: 0.5 } });
 const view = stage.add(group({ clip: true }, [field, ring])), ui = stage.add(group({})), info = stage.add(group({}));
 let over = null, overSpots = [];
 const empty = g => (g.children ?? []).slice().forEach(n => n.remove());
@@ -264,7 +264,8 @@ function light(anew) {
   ring.visible = !!b;
   if (b) {
     const to = { x: b.x + 3, y: b.y + 3, width: b.w + 2, height: b.h + 2 };
-    if (anew || !ring.width) { ring.set({ ...to, alpha: 0 }); ring.to({ alpha: 1 }, GLIDE, "ease-out"); } else ring.to(to, GLIDE, "ease-out");
+    // At once, which also ends a glide that is under way and would lead back to the old map.
+    if (anew || !ring.width) { ring.to(to, 0); ring.alpha = 0; ring.to({ alpha: 1 }, GLIDE, "ease-out"); } else ring.to(to, GLIDE, "ease-out");
   }
   if (!picked || !M.info) return;
   const { x, y, w, h, lines } = M.info, n = picked.node, put = (s, dy, o) => info.add(text({ x: x + 16, y: y + dy, width: w - 32, maxLines: 1, text: s, fontSize: BODY, fill: DIM, ...o }));
