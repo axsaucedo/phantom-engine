@@ -329,7 +329,7 @@ impl Draw {
         let (w, h) = (self.size.0 as f32, self.size.1 as f32);
         let k = (w / 1600.0).clamp(0.5, 1.5);
         let short: String = text.chars().take(1200).collect();
-        let l = lay(&short, 24.0 * k, 450.0, Some((w - 140.0 * k).max(50.0)), 0.0, 1.4);
+        let l = lay(&short, 24.0 * k, 450.0, Some((w - 140.0 * k).max(50.0)), 0.0, 1.4, 0);
         let all = Rect::from_xywh(40.0 * k, 40.0 * k, w - 80.0 * k, (l.area.height() + 48.0 * k).min(h - 80.0 * k).max(20.0));
         let c = self.surface.canvas();
         c.reset_matrix();
@@ -436,8 +436,8 @@ struct Letters {
 thread_local!(static LETTERS: RefCell<Letters> = RefCell::new(Letters::new()));
 
 /// Lays text out. Without a width nothing is wrapped, and the lines stand round x by align: 0 to its right, 1 to its left.
-pub fn lay(text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32) -> Rc<Laid> {
-    LETTERS.with(|l| l.borrow_mut().lay(text, size, weight, width, align, tall))
+pub fn lay(text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize) -> Rc<Laid> {
+    LETTERS.with(|l| l.borrow_mut().lay(text, size, weight, width, align, tall, most))
 }
 
 impl Letters {
@@ -462,19 +462,19 @@ impl Letters {
         if self.kept.len() > 300 { self.kept.retain(|_, k| k.1 + 100 > turn) }
     }
 
-    fn lay(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32) -> Rc<Laid> {
+    fn lay(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize) -> Rc<Laid> {
         let mut key = DefaultHasher::new();
         text.hash(&mut key);
-        for v in [size, weight, width.unwrap_or(-1.0), align, tall] { v.to_bits().hash(&mut key) }
+        for v in [size, weight, width.unwrap_or(-1.0), align, tall, most as f32] { v.to_bits().hash(&mut key) }
         let (key, turn) = (key.finish(), self.turn);
         if let Some(k) = self.kept.get_mut(&key) { k.1 = turn; return k.0.clone() }
-        let made = Rc::new(self.make(text, size.clamp(0.1, 1e5), weight, width, align, tall, key));
+        let made = Rc::new(self.make(text, size.clamp(0.1, 1e5), weight, width, align, tall, most, key));
         self.kept.insert(key, (made.clone(), turn));
         made
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn make(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, key: u64) -> Laid {
+    fn make(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, key: u64) -> Laid {
         let w = weight.clamp(100.0, 900.0) as u32;
         let family = format!("e2d {w}");
         if !self.weights.contains(&w) && let Some(f) = &self.face {
@@ -487,6 +487,7 @@ impl Letters {
         line.set_font_families(&[&family]).set_font_size(size).set_height(tall).set_height_override(true).set_strut_enabled(true).set_force_strut_height(true);
         let mut all = ParagraphStyle::new();
         all.set_strut_style(line).set_text_align(match align { 0.0 => TextAlign::Left, 1.0 => TextAlign::Right, _ => TextAlign::Center }).turn_hinting_off().set_apply_rounding_hack(false).set_replace_tab_characters(true);
+        if most > 0 { all.set_max_lines(most).set_ellipsis("…"); }
         let mut style = TextStyle::new();
         style.set_font_size(size).set_font_families(&[&family]).set_subpixel(true).set_font_style(FontStyle::new(font_style::Weight::from(w as i32), font_style::Width::NORMAL, font_style::Slant::Upright));
         let mut b = ParagraphBuilder::new(&all, self.fonts.clone());

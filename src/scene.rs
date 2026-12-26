@@ -19,7 +19,7 @@ const TYPES: [(&str, &str); 13] = [
     ("polygon", "points"),
     ("path", "d"),
     ("arc", "r radius start end"),
-    ("text", "text fontSize fontWeight align width lineHeight"),
+    ("text", "text fontSize fontWeight align width lineHeight maxLines"),
     ("image", "src width height"),
     ("shader", "width height code values"),
     ("particles", "rate burst stretch life speed direction spread gravity size sizeEnd color colorEnd width height"),
@@ -452,7 +452,7 @@ impl Scene {
             "text" => {
                 let raw = |k: &str, or: f32| n.v.get(k).and_then(Value::as_f64).map_or(or, |v| v as f32);
                 let w = f(W);
-                Shape::Text(draw::lay(n.str("text"), f(FONT), raw("fontWeight", 450.0), (!w.is_nan()).then_some(w.max(1.0)), match n.str("align") { "center" | "middle" => 0.5, "right" | "end" => 1.0, _ => 0.0 }, raw("lineHeight", 1.3)))
+                Shape::Text(draw::lay(n.str("text"), f(FONT), raw("fontWeight", 450.0), (!w.is_nan()).then_some(w.max(1.0)), match n.str("align") { "center" | "middle" => 0.5, "right" | "end" => 1.0, _ => 0.0 }, raw("lineHeight", 1.3), raw("maxLines", 0.0) as usize))
             }
             _ => Shape::Path(n.path.clone()?),
         })

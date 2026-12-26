@@ -65,6 +65,7 @@
   global.__ran = json => { const [id, ok, said] = JSON.parse(json), r = runs.get(id); runs.delete(id); if (!r) return; if (ok) r.done(said); else { r.at.message = said; r.failed(r.at); } };
   global.__file = json => { const [name, text] = JSON.parse(json); for (const f of files.get(name) ?? []) f(text); };
   global.load = f => { call("load", f); };
+  global.textHeight = (s, fontSize, width, fontWeight = 450) => call("tall", String(s), fontSize, width, fontWeight);
   global.textWidth = (s, fontSize = 24, fontWeight = 450) => call("width", String(s), fontSize, fontWeight);
 
   const eases = { linear: t => t, "ease-in": t => t ** 3, "ease-out": t => 1 - (1 - t) ** 3, "ease-in-out": t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2,

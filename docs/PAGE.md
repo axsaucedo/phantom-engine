@@ -18,11 +18,19 @@ ball.on("click", async () => {
 });
 ```
 
-- Each type is a function: `rect({...})`, `group({...}, [children])`. A node has `add`, `remove` (itself without an argument), `set({...})`, `to({...}, ms, ease)` (a promise), `toFront()`, and `on(event, f)`. A burst of particles removes itself when it is over.
-- Events: `click pointerdown pointerup wheel drag drop` on a node. The global `on("click", f)` hears them wherever they are, also on empty ground, and `key` (`e.key` is a letter or `Enter Tab Space Escape Backspace`) and `pointermove` as well. A node behind others that hear nothing is hit through them. An event has `x y` on the stage, `target`, and `on` for a drop (the interactive node under it). It goes on to the parent unless `e.stop()`. A node with `draggable: true` follows the hand by itself.
-- `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `readText(file)`, `writeText(file, text)`, `exec("ls", "-l")` (gives what it printed; the picture stands while it runs, and after 3 seconds it is ended), `load("other.js")`. Files are named from the folder where e2d was started. There is no `import`, no network and no page.
+- Each type is a function: `rect({...})`, `group({...}, [children])`. A node has `add`, `remove` (itself without an argument), `set({...})`, `to({...}, ms, ease)` (a promise; a later `to` of the same field takes over), `toFront()`, and `on(event, f)`. `onFrame` gives back a function that ends it: to move something for a while, end it when it is there, so that the picture rests. A burst of particles removes itself when it is over.
+- Events: `click pointerdown pointerup wheel drag drop` on a node. The global `on("click", f)` hears them wherever they are, also on empty ground, and `key` (`e.key` is a letter or `Enter Tab Space Escape Backspace`) and `pointermove` as well. A node behind others that hear nothing is hit through them. `drag` comes when the node has moved already, `drop` goes to the dragged node, after `pointerup`. An event has `x y` on the stage, `target`, and `on` for a drop (the interactive node under it). It goes on to the parent unless `e.stop()`. A node with `draggable: true` follows the hand by itself.
+- `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `textHeight(text, fontSize, width, fontWeight)`, `readText(file)`, `writeText(file, text)`, `load("other.js")` (looks beside your file). Files are named from the folder where e2d was started. There is no `import`, no network and no page.
 - With nothing in `onFrame` and no motion, nothing is drawn and it costs nothing.
 - **Or draw as on the canvas of a browser:** `const ctx = canvas()` has paths, gradients, `fillText`, `save`, `rotate`, `shadowBlur` and the like, in the places of the stage. Call `clearRect` at the start of each frame.
+
+## The world outside
+
+- **The pane:** `screen.width screen.height` are its pixels and `screen.cols screen.rows` its cells of 16 by 33 pixels, right from the first line on. `on("resize", layout)` hears of every change. For something that fills the pane, set `stage.width = screen.width; stage.height = screen.height` in one function `layout()`, call it at the start and at each resize, and place everything there: one unit is then one pixel, a text of 28 is as large as the terminal's own, and there is more room and not larger letters in a larger pane. If you leave the stage at 1600 by 1000, all of it is made larger or smaller to fit, and what is left over at the sides has the background.
+- **Files:** `onFile("data.json", s => { const d = JSON.parse(s); ... })` gives the text at once if the file is there, and again whenever it changes. When it is not there you hear nothing, and also nothing when it goes away; a program may be caught half way through writing it, so keep what you had when it cannot be read. Draw something for a file that is not there yet too.
+- **Commands:** `const out = await run("git", "status", "--short")` gives what it printed, and throws if it fails or takes more than 60 seconds (`run({ limit: 5000 }, ...)` for less). The picture goes on meanwhile. Call it again with `setInterval` for what changes.
+- `args` is a list of the words behind the file on the command line, `here` the folder of your file, and `env("HOME")` one variable, or null.
+- **It is quiet when nobody looks:** a minute without a hand or news stops frames and motion until the next one, and timers go on.
 
 ## Nodes
 
@@ -36,7 +44,7 @@ The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself t
 | `arc` | a part of a circle: `r`, `start`, `end` in degrees, 0 to the right and on clockwise |
 | `line`, `polyline`, `polygon` | `x1 y1 x2 y2`, or `points: [[x, y], ..]` |
 | `path` | `d`, all of SVG's path language |
-| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `align` left center right, `lineHeight`; x, y is the top left. Without a `width`, center and right are round x |
+| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `maxLines` to end the last line with "…" where more would follow (needs a `width`), `align` left center right, `lineHeight`; x, y is the top left, and the letters stand on y + 0.98 `fontSize`, so for two sizes on one line move the smaller one down by 0.98 of the difference. Without a `width`, center and right are round x |
 | `image` | `src` a PNG file, `width`, `height` |
 | `particles` | round sparks of light. `rate` a second, or `burst`: so many at once, and then no more. `stretch: 10` makes them streaks, as rain. `life` in ms, `speed` in units a second, `direction` (-90 is up), `spread`, `gravity`, `size`, `sizeEnd`, `color`, `colorEnd`, `width` `height` of the area where they begin, with x, y as its top left corner. `life`, `speed` and the sizes can be `[least, most]` |
 | `shader` | `width` `height` (the whole stage if not said), `code`, `values`. See Shaders |
@@ -51,10 +59,60 @@ Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOf
 
 `code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node, which cannot be turned or mirrored. The pointer hits it, and by the box round it, as every shape but a circle. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time without a delay.
 
+## Or a program in any language
+
+`e2d run python3 app.py` (and `e2d look run python3 app.py`, `e2d test run ...`) starts a program that prints the whole scene as **one line of JSON** whenever something has changed, and flushes. It reads events as lines of JSON from standard input. The nodes and fields are the same, with `"type"` and `"children"`.
+
+```python
+import json, sys
+
+hits, y, size = 0, 200, {"width": 1600, "height": 1000}
+
+def show():
+    print(json.dumps({"width": size["width"], "height": size["height"], "children": [
+        {"type": "text", "x": size["width"] / 2, "y": 40, "text": f"{hits} hits", "fontSize": 40, "align": "center"},
+        {"type": "circle", "id": "ball", "x": size["width"] / 2, "y": y, "r": 60, "fill": "#ff5e87", "glow": 40, "interactive": True, "transition": 300}]}), flush=True)
+
+show()
+for line in sys.stdin:
+    e = json.loads(line)
+    if e["type"] == "resize": size = e
+    elif e["type"] == "click" and e["id"] == "ball": hits, y = hits + 1, size["height"] - y
+    else: continue
+    show()
+```
+
+- Print the whole scene every time, never a change. A node with the same `id` stays the same node: its animations go on, and with `"transition": 300` its numbers glide to the new ones.
+- The first event is `{"type": "resize", "width", "height", "cols", "rows"}`, and it comes again whenever the pane changes. Then `click pointerdown pointerup wheel` with `id` (null on empty ground), `x`, `y`, and `key`. A node hears the hand if it or a group round it has `"interactive": true`. One with `"draggable": true` follows the hand by itself, and at the end you get `{"type": "drop", "id", "on", "nodeX", "nodeY"}`. It glides back unless your next scene has it there.
+- With `"fps": 30` on the stage you also get `{"type": "frame", "t": seconds, "dt": seconds}` and `pointermove`. Leave it out if `animate` and `transition` are enough: then nothing runs when nothing moves.
+- Standard output is only for scenes. What goes to standard error is shown if the program ends.
+
 ## The look
 
 Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, ink `#f1eaff`, on `#0d0718`. Amber `#ffb020`, green `#2ee6a0` and red `#ff3b4e` only mean waiting, done and failed.
 
-## Trying it without a screen
+## Seeing whether it is good
 
-`e2d test app.js` reads commands from standard input: `wait MS` lets time pass (at once, by a clock of its own), `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K`, `tree` (prints every node), `shot FILE.png`. AT is an id or a place on the stage such as `400,300`. It prints events, what you log, and everything that is `wrong`, and ends with 0 if nothing was. On the screen a mistake stands over the picture.
+**After every change: `e2d look app.js` (options such as `--in DIR` and `--out FILE.png` stand before the file), and look at the picture that it writes (`e2d-look.png`, or `--out FILE.png`).** In one image it has the first two seconds and three other sizes of panes. With it come a few lines: each mistake with its line (`wrong:`), each `hint:` at what a careful person would point at (text below 18 pixels, cut off, hard to read, on other text or out of its box, and buttons that cannot be hit), what a frame costs, and whether it rests when nothing moves. **When there are no hints, nothing is broken, which is not yet good:** agents who stopped there had titles cut to one word and letters of three sizes side by side. Large panes are small in that image, so look at one with `size 211x61` and `shot FILE.png` in a test too. It is good when nothing is wrong, you can explain each hint that is left, and the picture looks finished to you at every size.
+
+What it does under a hand and with other data, `e2d test app.js < app.test` tries, with a clock of its own, so that nothing takes long. One command a line:
+
+```
+# a click opens the card
+click card
+wait 300
+expect detail
+expect text "3 agents"
+expect card at 400,120
+set data.json agents.0.state "blocked"
+wait 1000
+expect text blocked
+size 60x41
+expect no hints
+expect rest
+```
+
+- The hand: `click AT`, `down AT`, `move AT`, `up AT`, `drag AT AT`, `wheel AT 1`, `key K`. AT is an id or a place on the stage such as `400,300`. `wait MS` lets time pass.
+- Expectations end the test with 1 if they are not so, and say what is there instead: `ID`, `no ID`, `text WORDS`, `no text WORDS`, `ID FIELD VALUE`, `ID at X,Y [WITHIN]`, `ID moves MS` (more than a pixel in the next MS, from now), `ID still MS`, `picture moves MS`, `picture still MS`, `rest`, `no hints`.
+- Data: `write FILE TEXT`, `set FILE a.0.b JSON`, `copy FROM TO`, `remove FILE`. `size 100x31` makes the pane another size, in cells; one row of it is for the line at the bottom. **These change your real files.** Try with a copy of the data: `e2d --in COPY test app.js`, or give the file as an argument.
+- Looking: `look FILE.png` in a test looks from all sides at the state that you have brought it to, such as an open view. `sheet FILE.png 0 100 200 400` (moments in one image, such as those of a motion), `zoom AT FILE.png` (one place at full size), `sizes FILE.png`, `shot FILE.png`, `changes 500` (what is another after so long), `find WORD`, `texts`, `tree`, `hints`, `time`.

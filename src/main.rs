@@ -3,6 +3,7 @@ mod draw;
 mod glsl;
 mod gpu;
 mod host;
+mod judge;
 mod pane;
 mod scene;
 mod verify;
@@ -16,11 +17,12 @@ use std::time::{Duration, Instant};
 const USE: &str = "e2d draws 2D scenes in this pane.
   e2d FILE.js [ARGS...]               a script; saved again, it starts anew
   e2d run PROGRAM [ARGS...]           a program that prints scenes and hears events
+  e2d look FILE.js [ARGS...]          looks at it once from all sides: a picture of several moments and panes, hints, and what it costs
   e2d test FILE.js [ARGS...]          the same without a screen: commands on standard input, and a clock of its own
   e2d test run PROGRAM [ARGS...]
   e2d page                            the page that says how to write one
 Before the file: --in DIR to start from another folder, --fps N for no more than N pictures a second, --half for half the width and height,
---rest N to rest after N seconds without a hand or news (60), --neon to have ph's shader light its neon colour.";
+--rest N to rest after N seconds without a hand or news (60), --out FILE.png for the picture of look, --neon to have ph's shader light its neon colour.";
 
 enum Host {
     Script(Script),
@@ -230,16 +232,20 @@ fn main() {
     let number = |f: &str, v: Option<String>, or: f32| v.map_or(or, |v| v.parse().ok().filter(|n| *n > 0.0).unwrap_or_else(|| fail(format!("{f} needs a number, and has {v}"))));
     let most = number("--fps", value("--fps"), 60.0).clamp(1.0, 60.0);
     let rests = number("--rest", value("--rest"), 60.0);
+    let out = value("--out");
     let test = args.first().is_some_and(|a| a == "test");
-    if test { args.remove(0); }
+    let look = args.first().is_some_and(|a| a == "look");
+    if test || look { args.remove(0); }
     match (args.first().map(String::as_str), theirs.is_empty()) {
-        (Some("page"), true) if !test => return print!("{}", include_str!("../docs/PAGE.md")),
+        (Some("page"), true) if !test && !look => return print!("{}", include_str!("../docs/PAGE.md")),
         (Some("--help" | "-h" | "help"), true) => return println!("{USE}"),
         (Some(a), _) => fail(format!("{a} is not known here.\n{USE}")),
         (None, true) => fail(USE.into()),
         _ => {}
     }
-    if test { return verify::run(&theirs) }
+    if test { return verify::run(&theirs, None) }
+    if let Some(f) = ["--out", "--in"].iter().find(|f| (look || test) && theirs.contains(&f.to_string())) { fail(format!("{f} stands before the file: e2d {f} WHERE look app.js")) }
+    if look { return verify::run(&theirs, Some(out.as_deref().unwrap_or("e2d-look.png"))) }
     // An argument that is wrong is said before the terminal is taken.
     let mut play = Play::new(&theirs, (16, 16));
     play.half = half;
