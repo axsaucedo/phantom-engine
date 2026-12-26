@@ -2,12 +2,13 @@
 
 make is given a shell of ours for the lines of its recipes (line.sh), which runs each as the real one would. The graph comes from make's own list of
 its rules, asked for with -n and a shell that does nothing, so nothing is run for it, not even the lines with $(MAKE) that -n does run."""
-import codecs, os, pathlib, re, shutil, signal, subprocess, tempfile, time
+import codecs, fcntl, os, pathlib, re, shutil, signal, struct, subprocess, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 NONE = "e2d-no-such-goal"
 # What SHELL is for make: our line.sh, told the target in quotes, since a name can have blanks and quotes of its own.
 LINE = r"""SHELL=%s/line ':$(subst ','\'',$@)'"""
+KEPT = 200000   # letters of what a step has said
 CODES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -104,7 +105,7 @@ class Make:
         os.symlink(HERE / "line.sh", link)
         self.main = open(self.folder / "make.out", "wb")
         self.p = subprocess.Popen([program, *self.args, LINE % self.folder], cwd=self.cwd, env=env, stdin=subprocess.DEVNULL, stdout=self.main, stderr=subprocess.STDOUT, start_new_session=True)
-        self.outs["make"] = [open(self.folder / "make.out", "rb"), None, codecs.getincrementaldecoder("utf-8")("replace"), False]
+        self.outs["make"] = [open(self.folder / "make.out", "r+b"), None, codecs.getincrementaldecoder("utf-8")("replace"), False]
         # Whoever ends us with kill -9, as e2d does at ctrl-c, leaves us no time to end make. This one hears of it, since its input ends with us.
         self.guard = subprocess.Popen(["/bin/sh", "-c", 'read x || { kill -TERM -- "-$0"; sleep 1.5; kill -KILL -- "-$0"; }; cat >/dev/null; rm -rf "$1"', str(self.p.pid), str(self.folder)],
                                       stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -174,17 +175,22 @@ class Make:
         late = ""
         for id, out in list(self.outs.items()):
             try:
-                out[0] = out[0] or open(self.folder / f"{id}.out", "rb")
+                out[0] = out[0] or open(self.folder / f"{id}.out", "r+b")
             except OSError:
                 continue
-            b = out[0].read()
+            at, size = out[0].tell(), os.fstat(out[0].fileno()).st_size
+            if not self.log and size - at > 5 * KEPT:   # nobody will see it, and a step without an end writes faster than we read
+                out[0].seek(size - 4 * KEPT)
+            b = out[0].read(size - out[0].tell()) if size > at else b""
+            if size >> 24 > at >> 24:   # what was read gives its place on the disk back: F_PUNCHHOLE
+                fcntl.fcntl(out[0], 99, struct.pack("IIqq", 0, 0, 0, size >> 12 << 12))
             if out[3]:   # a long makefile has more lines than one may have files open
                 out[0].close()
                 del self.outs[id]
             if b:
                 new = True
                 t = out[2].decode(b)
-                self.text[out[1]] = (self.text.get(out[1], "") + t)[-200000:]
+                self.text[out[1]] = (self.text.get(out[1], "") + t)[-KEPT:]
                 if id == "make" and "*** " in t:   # what it says of a failed line comes after the words of that line, which are read after this
                     cut = t.rfind("\n", 0, t.find("*** ")) + 1
                     t, late = t[:cut], t[cut:]

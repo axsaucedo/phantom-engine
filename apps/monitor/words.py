@@ -43,12 +43,13 @@ def fold(text, size, room):
     out = []
     for line in facts.plain(text).split("\n"):
         line = clean(line.expandtabs(4))
-        while len(line) * size * 1.26 > room and wide(line, size) > room:
+        while len(line) * size * 1.26 > room:
             n, left = 0, room
-            while left >= 0:
-                left -= letter(line[n]) * size / 100
+            while n < len(line) and (left := left - letter(line[n]) * size / 100) >= 0:
                 n += 1
-            n = max(1, n - 1)
+            if n == len(line):
+                break
+            n = max(1, n)
             blank = line.rfind(" ", n // 2, n)
             n = blank + 1 if blank > 0 else n
             out.append(line[:n])

@@ -87,6 +87,10 @@ try:
     d = T / "ended"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98765 & sleep 98765\n"); m = steps.Make([], d); time.sleep(1); m.look(); m.end(); time.sleep(0.3)
     ok("ended by us it leaves nothing", not subprocess.run(["/usr/bin/pgrep", "-f", "^sleep 98765"], capture_output=True, text=True).stdout and not m.folder.exists())
     ok("codes and lines written over are cleaned", steps.plain("\x1b[31mred\x1b[0m\n10%\r50%\r100%\nx\x07") == "red\n100%\nx")
+    d = T / "endless"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@yes some words\n"); m = steps.Make([], d); t = time.time(); most = 0
+    while time.time() - t < 2: m.look(); most = max(most, sum(f.stat().st_blocks * 512 for f in m.folder.glob("*.out"))); time.sleep(0.05)
+    ok("a step without an end fills neither the disk nor the memory", most < 400e6 and "some words" in m.text["all"] and len(m.text["all"]) <= 200000 and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss < 200e6, (most, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)); m.end()
+    import words; t = time.time(); lines = words.fold("x" * 200000 + "\nab cd", 22, 500); ok("a line without a blank is folded soon, and nothing is lost", time.time() - t < 1 and "".join(lines) == "x" * 200000 + "ab cd" and lines[-1] == "ab cd", time.time() - t)
     s, _ = steps.rules([], ROOT); ok("the makefile of this repository is read and nothing is run", "help" in s, s)
 finally:
     shutil.rmtree(T, ignore_errors=True)
