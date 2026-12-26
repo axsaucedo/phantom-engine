@@ -57,8 +57,8 @@ function build(px, pw, head, foot) {
     const b = button(panel, id, px, ty + u(62) + i * u(70), pw, u(62), KEYS[key]);
     cap(b, u(10), u(17), key); word(b, id + "-name", u(50), u(5), 22, { fontWeight: 700 }); word(b, id + "-says", u(50), u(32), 18, { fill: DIM }); word(b, id + "-price", pw - u(14), u(5), 22, { align: "right", fontWeight: 700 });
   });
-  [["aim", "t"], ["sell", "x"]].forEach(([id, key], i) => {
-    const b = button(panel, id, px + i * (third + pad), ty + u(202), third, u(44), KEYS[key]);
+  [["aim", "t", 0, 0.6], ["sell", "x", 0.6, 0.4]].forEach(([id, key, from, part]) => {
+    const b = button(panel, id, px + from * (pw + pad), ty + u(202), part * (pw + pad) - pad, u(44), KEYS[key]);
     cap(b, u(8), u(8), key); word(b, id + "-word", u(46), u(11), 19);
   });
   // What comes next, at the lower end.
@@ -69,6 +69,14 @@ function build(px, pw, head, foot) {
   const b = button(panel, "call", px, ny + u(126), pw, u(50), KEYS.n);
   cap(b, u(10), u(11), "n"); word(b, "call-word", u(50), u(11), 22, { fontWeight: 700 });
   word(panel, "keys", mx, H - foot + u(8), 20, { fill: DIM });
+  // The end lies over the map and is there only then.
+  const end = put.end = panel.add(group({ id: "end", x: mx, y: my, visible: false, alpha: 0 })), w = COLS * s, h = ROWS * s;
+  end.add(rect({ width: w, height: h, radius: 14 * k, fill: "#0d0718dd" }));
+  word(end, "verdict", w / 2, h / 2 - u(110), 64, { align: "center", fontWeight: 700 }); word(end, "sum", w / 2, h / 2 - u(20), 24, { align: "center" });
+  const a = button(end, "again", w / 2 - u(110), h / 2 + u(40), u(220), u(50), KEYS.r);
+  // Its place on the stage, for the hover: it is the only button inside a group that is moved.
+  a.data.x += mx; a.data.y += my;
+  cap(a, u(10), u(11), "r"); word(a, "again-word", u(52), u(10), 24, { fontWeight: 700, text: "play again" });
   put.nextWave = -1; refresh(0);
 }
 
@@ -95,7 +103,7 @@ function refresh(dt) {
     state(buttons[id], !t || (!has && g.coins < better.price), !!has, k0.color);
   });
   for (const id of ["aim", "sell"]) { to(buttons[id], { visible: !!t }); state(buttons[id], !t); }
-  if (t) { to(put["aim-word"], { text: t.aim }); to(put["sell-word"], { text: "sell " + worth(t) }); }
+  if (t) { to(put["aim-word"], { text: "aims: " + t.aim }); to(put["sell-word"], { text: "sell " + worth(t) }); }
   if (put.nextWave !== g.wave) {
     put.nextWave = g.wave;
     const plan = PLAN[g.wave] || [];
@@ -107,6 +115,12 @@ function refresh(dt) {
       if (foe) put.nextIcons.add(foe === "plain" ? circle({ y: i * 28 * k, r: 8 * k, fill: FOES[foe].color }) : polygon({ y: i * 28 * k, points: SHAPES[foe].map(([a, b]) => [a * 9 * k, b * 9 * k]), fill: FOES[foe].color }));
     }
   }
+  if (g.over && !put.end.visible) {
+    to(put.verdict, { text: g.over === "won" ? "The core holds" : "The core is lost", fill: g.over === "won" ? "#2ee6a0" : "#ff3b4e" });
+    to(put.sum, { text: g.over === "won" ? `${g.lives} of 20 lives left, ${g.killed} enemies stopped` : `in wave ${g.wave} of ${WAVES}, ${g.killed} enemies stopped` });
+    put.end.visible = true; put.end.to({ alpha: 1 }, 200, "ease-out");
+  } else if (!g.over && put.end.visible) { put.end.visible = false; put.end.alpha = 0; }
+  state(buttons.again, !g.over);
   to(put["call-word"], { text: !callable() ? g.queue.length ? "still coming" : "the last wave" : g.wave ? `send it now, +${early()}` : "send the first wave" });
   state(buttons.call, !callable(), false);
   to(put.keys, { text: g.over ? "r  play again     q  quit" : "1-4 tower   arrows move   enter place or select   u i improve   t aim   x sell   n wave   p pause   f speed   q quit" });

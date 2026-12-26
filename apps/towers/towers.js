@@ -20,8 +20,10 @@ function layout() {
 function drawCursor() {
   const x = X(at.x), y = Y(at.y), t = sel || under(), kind = t ? t.kind : pick, ok = t || (kind && free(cur.x, cur.y) && g.coins >= TOWERS[kind].price);
   const c = kind && ok ? TOWERS[kind].color : DIM;
+  ctx.save(); ctx.beginPath(); ctx.rect(mx, my, COLS * s, ROWS * s); ctx.clip();
   ctx.lineWidth = 2 * k;
   if (at.r > 0.1) disc(x, y, at.r * s, c + "14", c + "88");
+  ctx.restore(); ctx.lineWidth = 2 * k;
   ctx.strokeStyle = c; ctx.strokeRect(x - s * 0.47, y - s * 0.47, s * 0.94, s * 0.94);
   if (!t && ok) { ctx.globalAlpha = 0.5; shape(SHAPES[kind], x, y, s * 0.86, -Math.PI / 2, c); ctx.globalAlpha = 1; }
 }
@@ -36,32 +38,40 @@ function glide(dt) {
 
 let stop = null, left = 0;
 function frame(t, dt) {
-  dt = Math.min(dt, 0.1);
+  dt = Math.min(dt, 0.1); seenAt = Date.now();
   const runs = !paused && !g.over && g.wave > 0;
   if (runs) { left += dt * speed; while (left >= STEP) { step(); left -= STEP; } }
   g.news.forEach(show); g.news.length = 0;
-  if (!paused) moveFx(dt);
+  moveFx(dt);
   const glides = glide(dt);
   draw(drawCursor);
   const counts = refresh(dt);
   // Nothing is drawn while nothing moves.
-  if (!runs && !glides && !counts && (paused || (!fx.length && !shake))) { stop(); stop = null; }
+  if (!runs && !glides && !counts && !fx.length && !shake) { stop(); stop = null; }
 }
 function wake() { stage.fps = 60; if (!stop) stop = onFrame(frame); }
 
+function refuse(says) { fx.push({ what: "word", ...(sel || cur), says, t: 0, life: 1.2 }); }
+const lacks = price => refuse(price - g.coins + " coins short");
+function better(i) {
+  const t = mine();
+  if (t && !t.has.includes(i) && !improve(t, i) && !g.over) lacks(TOWERS[t.kind].better[i].price);
+}
 function choose(kind) { pick = kind; sel = null; }
 function use() {
   const t = under();
   if (t) { sel = sel === t ? null : t; return; }
   sel = null;
-  if (pick) place(pick, cur.x, cur.y);
+  if (!pick || g.over) return;
+  if (!free(cur.x, cur.y)) refuse("not here");
+  else if (!place(pick, cur.x, cur.y)) lacks(TOWERS[pick].price);
 }
 function drop(t) { if (!t) return; sell(t); sel = null; }
 const mine = () => sel || under();
 const KEYS = {
   Enter: use, Space: use, Escape: () => { if (sel) sel = null; else pick = null; },
   n: call, p: () => { paused = !paused; }, f: () => { speed = 3 - speed; }, q: () => quit(0),
-  u: () => mine() && improve(mine(), 0), i: () => mine() && improve(mine(), 1), x: () => drop(mine()),
+  u: () => better(0), i: () => better(1), x: () => drop(mine()),
   t: () => { const t = mine(); if (t) t.aim = AIMS[(AIMS.indexOf(t.aim) + 1) % 3]; },
   r: () => { if (g.over) { begin(g.seed + 1); sel = null; fx = []; } },
 };
@@ -76,5 +86,8 @@ const tileAt = e => { const x = Math.floor((e.x - mx) / s), y = Math.floor((e.y 
 on("pointermove", e => { hover(e); const c = tileAt(e); if (c && !(c.x === cur.x && c.y === cur.y)) { cur = c; wake(); } });
 on("click", e => { const c = tileAt(e); if (c) { cur = c; use(); wake(); } });
 load("panel.js");
+// e2d stops the picture after a minute without a hand. Then the game says that it waits, and does not just stand still.
+let seenAt = Date.now();
+setInterval(() => { if (stop && !paused && Date.now() - seenAt > 3000) { paused = true; refresh(0); } }, 1000);
 on("resize", layout);
 layout();

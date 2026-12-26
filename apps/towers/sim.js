@@ -1,17 +1,17 @@
 // The rules alone, without a picture: the view and the simulated players both drive this.
-const COLS = 20, ROWS = 13, WAVES = 12, STEP = 1 / 60;
-const BENDS = [[-1, 2], [5, 2], [5, 6], [1, 6], [1, 10], [9, 10], [9, 2], [14, 2], [14, 7], [12, 7], [12, 10], [17, 10], [17, 4]];
+const COLS = 20, ROWS = 14, WAVES = 12, STEP = 1 / 60;
+const BENDS = [[-1, 2], [5, 2], [5, 6], [1, 6], [1, 11], [9, 11], [9, 2], [14, 2], [14, 7], [12, 7], [12, 11], [17, 11], [17, 4]];
 
 // Distances in tiles, times in seconds. Blue and purple is yours, pink is theirs.
 const TOWERS = {
   spark: { name: "Spark", price: 50, color: "#00b0ff", range: 2.6, hurt: 7, every: 0.28, speed: 13, says: "quick, weak hits",
-    better: [{ name: "Faster", price: 60, says: "fires half as fast again", every: 0.19 }, { name: "Sharper", price: 80, says: "hits twice as hard", hurt: 14 }] },
+    better: [{ name: "Faster", price: 45, says: "fires half as fast again", every: 0.19 }, { name: "Sharper", price: 60, says: "hits twice as hard", hurt: 14 }] },
   nova: { name: "Nova", price: 90, color: "#6f7dff", range: 2.4, hurt: 20, every: 1.1, speed: 7, area: 1.1, says: "hits all in a circle",
-    better: [{ name: "Wider", price: 80, says: "a much larger circle", area: 1.7 }, { name: "Heavier", price: 110, says: "hits twice as hard", hurt: 40 }] },
+    better: [{ name: "Wider", price: 60, says: "a much larger circle", area: 1.7 }, { name: "Heavier", price: 85, says: "hits twice as hard", hurt: 40 }] },
   frost: { name: "Frost", price: 70, color: "#8fe3ff", range: 2.5, hurt: 3, every: 0.9, speed: 9, area: 0.9, slow: 0.45, says: "slows what it hits",
-    better: [{ name: "Colder", price: 70, says: "slows far more", slow: 0.65 }, { name: "Brittle", price: 100, says: "the slowed take 40% more", brittle: true }] },
-  lance: { name: "Lance", price: 130, color: "#c08aff", range: 5.5, hurt: 75, every: 2.2, says: "far and hard, but slow",
-    better: [{ name: "Piercing", price: 120, says: "hits all in its line", pierce: true }, { name: "Stronger", price: 160, says: "hits twice as hard", hurt: 150 }] },
+    better: [{ name: "Colder", price: 50, says: "slows far more", slow: 0.65 }, { name: "Brittle", price: 70, says: "the slowed take 40% more", brittle: true }] },
+  lance: { name: "Lance", price: 130, color: "#c08aff", range: 5.5, hurt: 65, every: 2.2, says: "far and hard, but slow",
+    better: [{ name: "Piercing", price: 90, says: "hits all in its line", pierce: true }, { name: "Stronger", price: 120, says: "hits twice as hard", hurt: 130 }] },
 };
 const FOES = {
   plain: { name: "drifter", many: "drifters", hp: 42, speed: 1.5, coins: 5, r: 0.24, color: "#ff5e87" },
@@ -82,7 +82,9 @@ function call() {
   g.wave++; tell("wave", { n: g.wave });
   return true;
 }
-const tough = w => 1.17 ** (w - 1);
+// Steep up to wave 8, where a player without a plan falls, and gentler from there.
+let LATE = 1.2;
+const tough = w => 1.28 ** Math.min(w - 1, 7) * LATE ** Math.max(0, w - 8);
 function spawn(kind) {
   const f = FOES[kind], hp = Math.round(f.hp * tough(g.wave));
   g.foes.push({ id: g.next++, kind, d: 0.5, side: (g.roll() - 0.5) * 0.36, hp, max: hp, slow: 0, cold: 0, brittle: false, flash: 0, x: -1, y: 2 });

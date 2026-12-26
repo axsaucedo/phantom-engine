@@ -104,7 +104,7 @@ function drawFx(f) {
   else if (f.what === "ring") { ctx.lineWidth = 4 * k * left + 1; disc(x, y, f.r * s * (1 - left ** 3), null, f.color); }
   else if (f.what === "ray") { for (const [w, c] of [[14, f.color + "55"], [5, f.color], [2, "#ffffff"]]) { ctx.lineWidth = w * k * left; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(X(f.x2), Y(f.y2)); ctx.stroke(); } }
   else if (f.what === "bounce") { ctx.lineWidth = 2 * k; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(x, y, 0.4 * s, -2.4 + f.t, -1.2 + f.t); ctx.stroke(); }
-  else if (f.what === "word") { ctx.fillStyle = INK; ctx.font = `700 ${24 * k}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(f.says, x, y - 20 * k - 40 * k * (1 - left ** 3)); }
+  else if (f.what === "word") { ctx.fillStyle = INK; ctx.font = `700 ${24 * k}px sans-serif`; ctx.textAlign = "center"; const half = textWidth(f.says, 24 * k, 700) / 2 + 8 * k; ctx.fillText(f.says, Math.max(mx + half, Math.min(mx + COLS * s - half, x)), y - 20 * k - 40 * k * (1 - left ** 3)); }
   ctx.globalAlpha = 1;
 }
 function drawCore() {
