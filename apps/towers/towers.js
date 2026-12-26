@@ -54,7 +54,7 @@ function wake() { stage.fps = 60; if (!stop) stop = onFrame(frame); }
 function refuse(says) { fx.push({ what: "word", ...(sel || cur), says, t: 0, life: 1.2 }); }
 const lacks = price => refuse(price - g.coins + " coins short");
 function better(i) {
-  const t = mine();
+  const t = sel;
   if (t && !t.has.includes(i) && !improve(t, i) && !g.over) lacks(TOWERS[t.kind].better[i].price);
 }
 function choose(kind) { pick = kind; sel = null; }
@@ -71,8 +71,8 @@ const mine = () => sel || under();
 const KEYS = {
   Enter: use, Space: use, Escape: () => { if (sel) sel = null; else pick = null; },
   n: call, p: () => { paused = !paused; }, f: () => { speed = 3 - speed; }, q: () => quit(0),
-  u: () => better(0), i: () => better(1), x: () => drop(mine()),
-  t: () => { const t = mine(); if (t) t.aim = AIMS[(AIMS.indexOf(t.aim) + 1) % 3]; },
+  u: () => better(0), i: () => better(1), x: () => drop(sel),
+  t: () => { const t = sel; if (t) t.aim = AIMS[(AIMS.indexOf(t.aim) + 1) % 3]; },
   r: () => { if (g.over) { begin(g.seed + 1); sel = null; fx = []; } },
 };
 KINDS.forEach((kind, i) => { KEYS[i + 1] = () => choose(kind); });

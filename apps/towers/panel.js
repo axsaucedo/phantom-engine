@@ -93,16 +93,16 @@ function refresh(dt) {
   to(put["pause-word"], { text: paused ? "go on" : "pause" }); to(put["speed-word"], { text: speed === 1 ? "speed x1" : "speed x2" });
   state(buttons.pause, !!g.over, paused, "#ffb020"); state(buttons.speed, !!g.over, speed === 2, "#00b0ff");
   for (const id of KINDS) state(buttons["buy-" + id], g.coins < TOWERS[id].price, pick === id && !sel, TOWERS[id].color);
-  to(put.tower, { text: t ? k0.name : kind ? "Place a " + k0.name : "No tower chosen", fill: kind ? k0.color : DIM });
+  to(put.tower, { text: t ? k0.name + (sel ? "" : ", enter to choose it") : kind ? "Place a " + k0.name : "No tower chosen", fill: kind ? k0.color : DIM });
   const now = t || k0;
   to(put.stats, { text: now ? `hits ${now.hurt}   every ${now.every} s   reach ${now.range}` : "press 1 to 4, or click one" });
   [0, 1].forEach(i => {
     const better = k0 && k0.better[i], id = "better" + i, has = t && t.has.includes(i);
     to(buttons[id], { visible: !!better }); if (!better) return;
     to(put[id + "-name"], { text: better.name }); to(put[id + "-says"], { text: better.says }); to(put[id + "-price"], { text: has ? "has it" : String(better.price) });
-    state(buttons[id], !t || (!has && g.coins < better.price), !!has, k0.color);
+    state(buttons[id], !sel || (!has && g.coins < better.price), !!has, k0.color);
   });
-  for (const id of ["aim", "sell"]) { to(buttons[id], { visible: !!t }); state(buttons[id], !t); }
+  for (const id of ["aim", "sell"]) { to(buttons[id], { visible: !!t }); state(buttons[id], !sel); }
   if (t) { to(put["aim-word"], { text: "aims: " + t.aim }); to(put["sell-word"], { text: "sell " + worth(t) }); }
   if (put.nextWave !== g.wave) {
     put.nextWave = g.wave;
