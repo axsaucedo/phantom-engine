@@ -1,6 +1,6 @@
 # Getting started with e2d and its four projects
 
-**Read this in a ph pane, with a second pane beside it for the commands.** A fresh agent that built nothing here got through all of it on 2026-12-26 at 07:08 UTC, for the second time. The first time took ten minutes. It worked in a ph of its own with a stand-in for the window. It could not try real Ghostty, a real agent in the tab (it used a small stand-in program), and how things look and feel to a person.
+**Read this in a ph pane, with a second pane beside it for the commands.** A fresh agent that built nothing here got through all of it on 2026-12-26 at 07:08 UTC, for the second time. The first time took ten minutes. It worked in a ph of its own with a stand-in for the window. It could not try real Ghostty, a real agent in the tab (it used a small stand-in program), and how things look and feel to a person. Parts 1 to 3 and the tables of home and timeline were changed after that, and another fresh agent got through them at 07:49 UTC. The last small changes that it asked for came after it.
 
 ## 1. What it is
 
@@ -13,7 +13,7 @@ This is home, with twelve made-up agents. Amber waits for you, red failed, green
 **What is written in what.** The engine is not JavaScript. It is a program in Rust, and it draws with Skia, a drawing library that Chrome uses too. JavaScript is one of two ways to write a *project* for it:
 
 - **A JavaScript file.** e2d runs the file inside itself, with the JavaScript that macOS has built in. There is no Node, no browser and nothing to install.
-- **A program in any language,** for example Python, Go or a shell script. e2d starts it, and the program prints its scene as text: one line of JSON for the whole scene, each time that something changes. Clicks and keys come back to it as lines of JSON.
+- **A program in any language,** for example Python, Go or a shell script. e2d starts it, and the program prints its scene as text: one line of JSON for the whole scene, each time that something changes (monitor also once a second, for its clock). Clicks and keys come back to it as lines of JSON.
 
 Why both? A JavaScript file sits inside the engine, so it can move things in every picture and answer the hand at once. JavaScript was chosen because agents write it well from memory, and because it is on every Mac already. The second way is for something that exists in another language, or that changes only now and then.
 
@@ -91,13 +91,13 @@ all is there
 make -C engine-2d home A="--data apps/home/agents/12.json"
 ```
 
-`12.json` is that list of twelve made-up agents: their names, what each does and which of them wait. It is made up, for trying home and for the checks. The engine did not make it, and you never need such a file. Without `A=...`, home asks your ph once a second which agents run, and shows those.
+`12.json` is that list of twelve made-up agents: their names, what each does and which of them wait. It is made up, for trying home and for the checks. The engine did not make it, and you never need such a file. Without `A=...`, home asks your ph once a second which agents run, and shows those. If none run, the orb is purple and says "No agents are open".
 
 You should see the orb. It moves, and two small amber lights go round it, one for each agent that waits for you.
 
 ![The orb](docs/pictures/home-orb.png)
 
-Press **Space**: the map from the top of this page comes. Press **Tab**: it goes to the first that waits, and the side says what it wants. Press **Space** again to go back. Enter would go to the pane of an agent, but these have none. **Ctrl-c** ends it and gives you the terminal back.
+Press **Space**: the map comes. Press **Tab**: it goes to the first that waits, `parser`, and the side says what it wants. Now it looks like the picture at the top of this page. Press **Space** again to go back. Enter would go to the pane of an agent, but these have none. **Ctrl-c** ends it and gives you the terminal back.
 
 ## 4. Features, one by one
 
@@ -168,8 +168,9 @@ Press **j**, then **Enter**, for the story of the first session:
 | In a lane | means |
 |---|---|
 | a small pink light above | you asked something |
-| purple | the agent works |
-| a light tick | one call of a tool. A red tick is a call that failed |
+| dark purple | the agent works |
+| bright purple | it calls a tool. One call is a thin tick, and calls close together make one block. Zoom in to see each |
+| red at the foot | the part of those calls that failed |
 | a thin line | nothing happened |
 | amber | it waits for you |
 

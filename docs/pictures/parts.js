@@ -11,7 +11,7 @@ const line = (points, words, x, y, color) => {
   stage.add(text({ x, y, text: words, fontSize: 21, fill: color }));
 };
 const PURPLE = "#a870ff", BLUE = "#00b0ff", PINK = "#ff5e87";
-stage.add(text({ x: 60, y: 36, text: "What is asked of whom", fontSize: 38, fontWeight: 700, fill: "#f1eaff" }));
+stage.add(text({ x: 60, y: 36, text: "The parts and what flows between them", fontSize: 38, fontWeight: 700, fill: "#f1eaff" }));
 box("data", 60, 140, 380, "What it shows", "ph, session files, a folder, make", PURPLE);
 box("app", 610, 140, 380, "A project", "home, timeline, disk, monitor", PINK);
 box("engine", 610, 420, 380, "e2d", "draws, and knows what is hit", BLUE);
@@ -21,6 +21,6 @@ line([[440, 205], [606, 205]], "facts", 498, 168, PURPLE);
 line([[740, 270], [740, 416]], "a scene of shapes", 540, 330, PINK);
 line([[860, 420], [860, 274]], "clicks, keys, sizes", 880, 330, BLUE);
 line([[740, 550], [740, 646]], "whole pictures", 578, 585, BLUE);
-line([[860, 650], [860, 554]], "the hand", 880, 585, PURPLE);
-line([[990, 485], [1156, 485]], "a sheet", 1034, 448, BLUE);
-line([[1350, 420], [1350, 205], [994, 205]], "mends the script", 1085, 168, PINK);
+line([[860, 650], [860, 554]], "mouse and keys", 880, 585, PURPLE);
+line([[990, 485], [1156, 485]], "a sheet, hints", 1034, 448, BLUE);
+line([[1350, 420], [1350, 205], [994, 205]], "mends the code", 1085, 168, PINK);
