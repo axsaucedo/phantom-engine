@@ -25,6 +25,11 @@ CASES = {
   "variables": (["NAME=a b", "all"], "all:\n\t@echo '$(NAME)' $(words $(NAME)) $(MAKECMDGOALS)\n"),
   "exports": (["all"], "export WHO = me\nall:\n\t@echo $$WHO\n"),
   "loops and many lines": (["all"], "define body\necho 1\necho 2\nendef\nall:\n\t@for i in 1 2 3; do \\\n\t  echo $$i; \\\n\tdone\n\t@$(body)\n"),
+  "what a called make says goes to a file": (["all"], "all:\n\t@$(MAKE) -s x > out.txt 2> err.txt\nx:\n\t@echo said; echo wrong >&2\n"),
+  "names with blanks and quotes": (["all"], "all: a\\ b it's c\"d\n\t@echo all\na\\ b:\n\t@echo ab\nit's c\"d:\n\t@echo '$(subst ','\\'',$@)'\n"),
+  "only touched": (["-t", "all"], "all: a\n\techo all\na:\n\techo a\n"),
+  "only told": (["-n", "all"], "all: a\n\techo all\na:\n\techo a\n"),
+  "the shell runs a file": (["all"], "V := $(shell echo echo hi > s.sh; $(SHELL) s.sh)\nall:\n\t@echo $(V)\n"),
   "nothing to do": (["all"], "all:\n"),
   "no such goal": (["nowhere"], "all:\n\t@echo x\n"),
   "broken": (["all"], "all:\n    no tab\n"),
@@ -49,15 +54,47 @@ try:
             ok("the graph and its end", {n: (s["needs"], s["state"]) for n, s in last.steps.items()} == {"all": (["a", "b"], "done"), "a": (["c"], "done"), "b": ([], "done"), "c": ([], "done")}, last.steps)
             ok("each step has its own words", last.text["a"] == "a\nto err\na again\n", last.text)
         if name == "fails": ok("the failed step is told, and what never ran", {n: s["state"] for n, s in last.steps.items()} == {"all": "skipped", "a": "error", "b": "skipped"}, last.steps)
+        if name == "only told": ok("what was only told is not up to date", not any(s["fresh"] for s in last.steps.values()), last.steps)
         if name == "forgiven": ok("a line that may fail does not", last.steps["all"]["state"] == "done", last.steps)
         if name == "in a folder": ok("a make in a folder has its own steps", any("sub" in n and "x" in n for n in last.steps), list(last.steps))
     d = T / "side by side"; d.mkdir(); (d / "Makefile").write_text("all: " + " ".join(f"t{i}" for i in range(12)) + "\n" + "".join(f"t{i}:\n\t@sleep 0.2; echo {i}; sleep 0.2\n" for i in range(12)))
     m = steps.Make(["-j6"], d); most = 0; t = time.time()
     while m.code is None and time.time() - t < 30: m.look(); most = max(most, sum(s["open"] > 0 for s in m.steps.values())); time.sleep(0.02)
     ok("with -j6 six run at once and are seen to", most == 6 and m.code == 0, (most, m.code)); m.end()
+    d = T / "fast"; d.mkdir(); (d / "Makefile").write_text("all: " + " ".join(f"t{i}" for i in range(80)) + "\n" + "".join(f"t{i}:\n\t@echo {i}\n" for i in range(80)))
+    m = steps.Make(["-j3"], d); most = 0; t = time.time()
+    while m.code is None and time.time() - t < 30: m.look(); most = max(most, sum(s["state"] == "working" for s in m.steps.values())); time.sleep(0.02)
+    ok("with -j3 never more than three are said to run", 0 < most <= 3 and m.code == 0, (most, m.code)); m.end()
+    d = T / "built"; d.mkdir(); (d / "Makefile").write_text("all: prog\nprog: a.o b.o\n\tcat a.o b.o > prog\n%.o: %.c\n\tcp $< $@\n.PHONY: all\n"); (d / "a.c").write_text("a"); (d / "b.c").write_text("b")
+    seen = lambda m: {n: s["state"] + (" fresh" if s["fresh"] else "") for n, s in m.steps.items()}
+    ok("what is built runs, and a name for others is done with them", seen(under([], d)) == {"all": "done", "prog": "done", "a.o": "done", "b.o": "done"})
+    m = under([], d); ok("built again all is up to date", seen(m) == dict.fromkeys(["all", "prog", "a.o", "b.o"], "skipped fresh"), seen(m))
+    os.utime(d / "a.c", (time.time() + 5,) * 2); (d / "prog").unlink(); (d / "Makefile").write_text((d / "Makefile").read_text().replace("\tcat", "\tsleep 1; cat"))
+    m = steps.Make([], d); time.sleep(0.8); m.look(); ok("what make passed by is known while it runs", (m.steps["b.o"]["state"], m.steps["b.o"]["fresh"], m.steps["prog"]["state"]) == ("skipped", True, "working"), seen(m)); m.end()
+    d = T / "called"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@$(MAKE) -s one\none:\n\t@echo one\n"); m = under([], d)
+    ok("a step waits for those of the make that it calls", m.steps["all"]["needs"] == ["one (2)"], m.steps)
+    os.environ["MAKELEVEL"], os.environ["MAKEFLAGS"] = "1", "s"; m = under([], d); del os.environ["MAKELEVEL"], os.environ["MAKEFLAGS"]
+    ok("started by a make it is the same", list(m.steps) == ["all", "one (2)"], list(m.steps))
+    ok("the number of -j may stand apart", (steps.goals(["-j", "4", "all"]), steps.goals(["--jobs", "4"])) == ((["all"], ["-j4"]), ([], ["--jobs=4"])))
+    d = T / "many"; d.mkdir(); (d / "Makefile").write_text("all:\n" + "\t@echo é\n" * 400); import resource; was = resource.getrlimit(resource.RLIMIT_NOFILE); resource.setrlimit(resource.RLIMIT_NOFILE, (64, was[1])); m = under([], d); resource.setrlimit(resource.RLIMIT_NOFILE, was)
+    ok("400 lines need no 400 open files", m.text.get("all") == "é\n" * 400, len(m.text.get("all", "")))
+    gone = lambda what: not subprocess.run(["/usr/bin/pgrep", "-f", what], capture_output=True, text=True).stdout
+    d = T / "goes on"; d.mkdir(); (d / "Makefile").write_text("all: a b c\na:\n\t@exit 3\nb:\n\t-@exit 4\nc:\n\t@sleep 5\n"); m = steps.Make(["-k"], d); t = time.time()
+    while time.time() - t < 1.2: m.look(); time.sleep(0.05)
+    ok("with -k a failed step is told while others run, and a forgiven one is not", {n: s["state"] for n, s in m.steps.items()} == {"all": "idle", "a": "error", "b": "done", "c": "working"}, m.steps); m.end()
+    d = T / "stubborn"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@trap '' TERM; sleep 98764 & while :; do sleep 98763; done\n"); m = steps.Make([], d); time.sleep(0.6); m.end()
+    ok("what does not hear is ended all the same", gone("^sleep 9876[34]"))
+    d = T / "killed"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98762\n")
+    p = subprocess.Popen([sys.executable, "-c", "import sys, time; sys.path.insert(0, sys.argv[1]); import steps; m = steps.Make([], sys.argv[2]); print(m.folder, flush=True); time.sleep(60)", str(ROOT / "apps/monitor"), str(d)], stdout=subprocess.PIPE, text=True)
+    folder = p.stdout.readline().strip(); time.sleep(0.6); ran = not gone("^sleep 98762"); p.kill(); p.wait(); time.sleep(2.2)
+    ok("when we are killed with -9 make ends too", ran and gone("^sleep 98762") and not os.path.exists(folder), (ran, folder))
     d = T / "ended"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98765 & sleep 98765\n"); m = steps.Make([], d); time.sleep(1); m.look(); m.end(); time.sleep(0.3)
     ok("ended by us it leaves nothing", not subprocess.run(["/usr/bin/pgrep", "-f", "^sleep 98765"], capture_output=True, text=True).stdout and not m.folder.exists())
     ok("codes and lines written over are cleaned", steps.plain("\x1b[31mred\x1b[0m\n10%\r50%\r100%\nx\x07") == "red\n100%\nx")
+    d = T / "endless"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@yes some words\n"); m = steps.Make([], d); t = time.time(); most = 0
+    while time.time() - t < 2: m.look(); most = max(most, sum(f.stat().st_blocks * 512 for f in m.folder.glob("*.out"))); time.sleep(0.05)
+    ok("a step without an end fills neither the disk nor the memory", most < 400e6 and "some words" in m.text["all"] and len(m.text["all"]) <= 200000 and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss < 200e6, (most, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)); m.end()
+    import words; t = time.time(); lines = words.fold("x" * 200000 + "\nab cd", 22, 500); ok("a line without a blank is folded soon, and nothing is lost", time.time() - t < 1 and "".join(lines) == "x" * 200000 + "ab cd" and lines[-1] == "ab cd", time.time() - t)
     s, _ = steps.rules([], ROOT); ok("the makefile of this repository is read and nothing is run", "help" in s, s)
 finally:
     shutil.rmtree(T, ignore_errors=True)
