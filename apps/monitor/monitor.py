@@ -25,7 +25,7 @@ class Monitor:
         self.chosen = None          # a step, "" for make itself, or None for whatever runs
         self.hand = False           # the hand has moved the graph, so it stays
         self.middle = [0, 0]        # of the view, as a place in the graph
-        self.big, self.top = False, None
+        self.big, self.top, self.whole = False, None, False
         self.at = {}
         self.make = None
 
@@ -97,7 +97,10 @@ class Monitor:
                     if (fit if fit >= 0.9 else 0) > best:
                         best = fit if fit >= 0.9 else 0
                         self.at, self.links, self.long, self.tall, (self.across, self.view) = at, links, long, tall, room
-                        self.scale = fit if best else self.size / 22
+                        self.own = fit if best else self.size / 22
+        # A graph that has no room at a size that can be read goes out of the view, until f asks for all of it.
+        # Below a seventh the cards are specks, and the numbers of a very long one grow too large for e2d.
+        self.scale = min(self.own, max(0.15, self.across / 22000, min((self.across - 2 * SIDE) / max(1, self.long), (self.view - 56) / max(1, self.tall)))) if self.whole else self.own
         beside = self.across < w
         # What a low graph leaves free is for the output.
         self.rows = lines(full) if self.big or beside else max(rows, lines(full - 12 - max(full * 0.3, self.tall * self.scale + 80)))
@@ -274,8 +277,8 @@ class Monitor:
 
     def keys(self):
         m = self.make
-        return [("arrows", "choose", None), *([("Esc", "follow", "Escape")] if self.hand or self.chosen is not None or self.top is not None else []), *([("r", "again", "r")] if m.code is not None else []),
-                ("q", "end", "q"), ("Enter", "graph" if self.big else "all output", "Enter"), ("m", "make's output", "m"),
+        return [("arrows", "choose", None), *([("Esc", "follow", "Escape")] if self.hand or self.chosen is not None or self.top is not None or self.whole else []), *([("r", "again", "r")] if m.code is not None else []),
+                ("q", "end", "q"), ("Enter", "graph" if self.big else "all output", "Enter"), ("m", "make's output", "m"), ("f", "all", "f"),
                 *([("Tab", "next that runs" if m.code is None else "next that failed", "Tab")] if any(s["state"] == ("working" if m.code is None else "error") for s in m.steps.values()) else [])]
 
     def footer(self):
@@ -331,9 +334,11 @@ class Monitor:
             self.hand, self.top = False, None
             self.start()
         elif key == "Escape":
-            self.chosen, self.hand, self.top, self.big = None, False, None, False
+            self.chosen, self.hand, self.top, self.big, self.whole = None, False, None, False, False
         elif key == "Enter":
             self.big = not self.big
+        elif key in ("f", "F"):
+            self.whole, self.big = True, False
         elif key == "m":
             self.choose(None if self.chosen == "" else "")
         elif key in ("PageUp", "PageDown"):
