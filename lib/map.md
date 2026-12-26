@@ -15,7 +15,7 @@ To see all of it: `make gallery`.
 
 | | options | later |
 |---|---|---|
-| `ui.session({ … })` | `name`, `state`, `says`, `age`, `children` (its helpers as small dots: states, or objects with a `state`), `size`: `"line"`, `"card"` with one line of words, or `"large"` with all of them, `onChoose(session)`, `does(session)`, `chosen` | `name` `state` `says` `age` `helpers` (the children: a node has children of its own) `size` `chosen` |
+| `ui.session({ … })` | `name`, `state`, `says`, `age`, `children` (its helpers as small dots: states, or objects with a `state`), `size`: `"line"`, `"card"` with one line of words, or `"large"` with all of them, `lines` for at most so many lines of words in a large one, `onChoose(session)`, `does(session)`, `chosen` | `name` `state` `says` `age` `helpers` (the children: a node has children of its own) `size` `lines` `chosen` |
 | `ui.link(from, to, { state })` | between sessions, boards and orbs. It follows both ends, also on a glide and in the hand | `state` |
 | `ui.orb({ state, says, waits })` | `size` is 420, with its light. `waits: 3` puts three amber lights round it | `state` `says` `waits` |
 | `ui.board({ title, items, onChoose(item) })` | items are `{ name, state, age, says, parent }`, and `parent` is the name of who started it | `title` `items` |
@@ -25,7 +25,7 @@ To see all of it: `make gallery`.
 
 All take `id`, `x`, `y`, `width`, `height`, `style` and `show` as in `ui.md`, and also stand in its rows and columns. Several at once: `basket.set({ state: "done", says: "All is well", age: undefined })`. To move one: `basket.to({ x: 400, y: 300 })`. How large one is: `basket.w` and `basket.h`, which are the new size at once.
 
-- **Links** go into the same group as their ends and before them, so that they lie below. `link.remove()` also makes the ends forget it.
+- **Links** go into the same group as their ends and before them, so that they lie below. `link.remove()` also makes the ends forget it. To an end that stands below and not to the right, a link leaves at the foot and turns in, as in a list.
 - **The hand and the keys:** with `onChoose` a click chooses a session, and those beside it in the group are not chosen any more. `does` comes with a second click or Enter, or with the first click if there is no `onChoose`. Tab goes from one to the next. In a board the arrows go from line to line. Without either function a part hears nothing.
 
 ## What moves costs

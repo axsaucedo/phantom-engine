@@ -23,7 +23,7 @@ tab: build ## a tab in this ph with an agent at the left and home at the right, 
 timeline: build ## what the agents did over hours and days: make timeline A="--days 2"
 	@$(E2D) $(CURDIR)/apps/timeline/timeline.js $(A)
 
-dashboard: build ## the sessions of this ph round the phantom, and who waits for you: make dashboard A="--data FILE" for a made list
+dashboard: build ## the sessions of this ph as a map from the phantom, and who waits for you: make dashboard A="--data FILE" for a made list
 	@$(E2D) $(CURDIR)/apps/dashboard/dashboard.js $(A)
 
 disk: build ## where the space of a folder goes: make disk A=FOLDER, else this one
