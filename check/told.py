@@ -45,7 +45,7 @@ told("a word that looks like something else", "throw new Error('the session was 
 told("a syntax error", "stage.add(rect({}));\nlet = 5;", "SyntaxError", "2")
 told("a loop without an end", "stage.add(rect({}));\nwhile (true) { }", "2 seconds", "loop")
 told("a loop without an end in a handler", "stage.add(rect({ id: 'b' })).on('click', () => { for (;;) { } });", "2 seconds", commands=("click b",))
-told("promises without an end", "const f = () => Promise.resolve().then(f); f();", "2 seconds")
+told("promises without an end", "const f = () => Promise.resolve().then(f); f();", "could not be stopped")
 told("a script that fills the memory", "const a = []; while (true) a.push(new Array(1000).fill(1));", "1 GB")
 told("an event that is not there", "stage.add(rect({})).on('hover', () => {});", '"hover"', "app.js:1")
 told("a shader with a mistake", "stage.add(shader({ code: 'void mainImage(out vec4 o, in vec2 p) {\\n  o = vec4(q);\\n}' }));", "line 2", "q", "app.js:1")

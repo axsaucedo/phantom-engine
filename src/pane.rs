@@ -6,6 +6,7 @@ use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
@@ -49,7 +50,6 @@ pub struct Pane {
     /// Files that are mapped into memory, by their name, with where and how long.
     maps: HashMap<PathBuf, (*mut u8, usize)>,
     count: usize,
-    before: libc::termios,
 }
 
 /// The pane is being closed.
@@ -60,6 +60,18 @@ pub fn over() -> bool {
 
 const ON: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[2J";
 const OFF: &str = "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?25h\x1b[0m\x1b[?1049l";
+
+/// How the terminal was before, and the folder of the pictures.
+static BEFORE: OnceLock<(libc::termios, PathBuf)> = OnceLock::new();
+/// Gives the terminal back. Also for a thread that ends the program while the main one is stuck.
+pub fn leave() {
+    let Some((before, folder)) = BEFORE.get() else { return };
+    let _ = std::io::stdout().write_all(OFF.as_bytes());
+    let _ = std::io::stdout().flush();
+    // SAFETY: gives back what open() read.
+    unsafe { libc::tcsetattr(0, libc::TCSANOW, before) };
+    let _ = std::fs::remove_dir_all(folder);
+}
 
 impl Pane {
     pub fn open() -> Pane {
@@ -107,7 +119,8 @@ impl Pane {
         let folder = tmp.join(format!("pictures-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("a folder for the pictures");
         let folder = folder.canonicalize().unwrap();
-        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, raw: String::new(), sent: 0, heard, held: vec![], ready: vec![], folder, maps: HashMap::new(), count: 0, before };
+        let _ = BEFORE.set((before, folder.clone()));
+        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, raw: String::new(), sent: 0, heard, held: vec![], ready: vec![], folder, maps: HashMap::new(), count: 0 };
         (p.cols, p.rows) = size();
         p.write(ON);
         p.write("\x1b[16t");
@@ -311,10 +324,7 @@ impl Pane {
 
 impl Drop for Pane {
     fn drop(&mut self) {
-        self.write(OFF);
-        // SAFETY: gives back what open() read.
-        unsafe { libc::tcsetattr(0, libc::TCSANOW, &self.before) };
-        let _ = std::fs::remove_dir_all(&self.folder);
+        leave();
     }
 }
 

@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -153,17 +153,48 @@ fn memory() -> u64 {
 
 /// Asked now and then while a script runs: whether it has to stop.
 extern "C" fn too_much(_: Ref, _: Ref) -> bool {
-    let why = if worked() - BEGAN.get() > LONG { Some("the script ran for 2 seconds without giving a frame, so it was stopped. Is there a loop without an end?") } else if memory() > LARGE + BASE.get() { Some(FULL) } else { None };
+    let why = if worked() - BEGAN.get() > LONG { Some("the script ran for 2 seconds without giving a frame, so it was stopped. Is there a loop without an end?") } else if memory() > LARGE + BASE.load(Ordering::Relaxed) { Some(FULL) } else { None };
     if why.is_some() { STOPPED.set(why) }
     why.is_some()
 }
 const FULL: &str = "the script filled 1 GB of memory, so it was stopped. Is there a list that grows without end?";
-thread_local!(static BASE: Cell<u64> = const { Cell::new(0) });
+static BASE: AtomicU64 = AtomicU64::new(0);
+/// When the script that runs now began, in milliseconds of all threads, and one more. 0 while none runs.
+static RUNS: AtomicU64 = AtomicU64::new(0);
+fn spent() -> u64 {
+    // SAFETY: fills a struct of its own.
+    unsafe {
+        let mut t: libc::timespec = std::mem::zeroed();
+        libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut t);
+        t.tv_sec as u64 * 1000 + t.tv_nsec as u64 / 1_000_000
+    }
+}
+
+/// JavaScriptCore asks nobody while promises run one after another, or while it sorts or joins something huge. What it cannot stop ends the program,
+/// with the terminal given back and the reason said, before it takes the memory of the whole Mac.
+fn look_after() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| { std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(250));
+        let began = RUNS.load(Ordering::Relaxed);
+        if began == 0 { continue }
+        let why = if memory() > 2 * LARGE + BASE.load(Ordering::Relaxed) { "the script filled 2 GB of memory and could not be stopped, so e2d ended. Do promises wait for each other without end?" }
+            else if spent() + 1 - began > 10_000 { "the script ran for 10 seconds and could not be stopped, so e2d ended. Do promises wait for each other without end?" }
+            else if crate::pane::over() { "" } else { continue };
+        crate::pane::leave();
+        end_all();
+        if !why.is_empty() { println!("wrong: {why}") }
+        let _ = std::io::stdout().flush();
+        // SAFETY: ends the process at once. The thread of the script would never come to an end of its own.
+        unsafe { libc::_exit(1) }
+    }); });
+}
 
 impl Js {
     fn new() -> Js {
         STOPPED.set(None);
-        BASE.set(memory());
+        BASE.store(memory(), Ordering::Relaxed);
+        look_after();
         // SAFETY: a context of its own, with the native function that the prelude takes away from the global object.
         unsafe {
             let c = JSGlobalContextCreate(std::ptr::null_mut());
@@ -199,9 +230,9 @@ impl Js {
     }
     fn run(&self, code: &str, name: &str) -> Result<String, String> {
         BEGAN.set(worked());
+        RUNS.store(spent() + 1, Ordering::Relaxed);
         let got = self.eval(code, name);
-        // SAFETY: the context is ours.
-        unsafe { JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(self.0), LOOK, too_much, std::ptr::null_mut()) };
+        RUNS.store(0, Ordering::Relaxed);
         // One that was stopped while its promises ran gives no mistake by itself.
         if let Some(why) = STOPPED.get() { return Err(why.into()) }
         got
@@ -261,9 +292,6 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
     let list = |i: usize| a.get(i).and_then(Value::as_array).into_iter().flatten().filter_map(|w| w.as_str().map(String::from)).collect::<Vec<String>>();
     let read = |f: String| std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{f}: {e}"));
     let done: Result<Value, String> = match name.as_str() {
-        // Promises run after all else, each by itself and so quickly that the limit never sees them. So for them it looks all the time.
-        // SAFETY: the context is the one that calls.
-        "promises" => { unsafe { JSContextGroupSetExecutionTimeLimit(JSContextGetGroup(c), 0.0, too_much, std::ptr::null_mut()) }; Ok(Value::Null) }
         "log" => { LOG.with(|l| l.borrow_mut().push(s(0))); Ok(Value::Null) }
         "read" => read(s(0)).map(|t| { FILES.with(|f| { let mut f = f.borrow_mut(); let was = f.get(&s(0)).is_some_and(|f| f.1); f.insert(s(0), (stamp(&s(0)), was)) }); heard(s(0), &t); t.into() }),
         "watch" => {
@@ -458,7 +486,7 @@ impl Script {
             self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {};", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
             let code = std::fs::read(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
             let code = String::from_utf8(code).map_err(|_| format!("{}: this file is not text in UTF-8", self.file))?;
-            self.js.run(&format!("__promises(); {code}"), &self.file)?;
+            self.js.run(&code, &self.file)?;
             NEWS.set(true);
         }
         if self.broken { return Ok(None) }
@@ -468,7 +496,7 @@ impl Script {
             // Half a second is soon enough for an eye, and costs nothing.
             self.look = w.clock + 0.5;
             // What grows a little in each frame is not seen while it runs.
-            if memory() > LARGE + BASE.get() { STOPPED.set(Some(FULL)); return Err(FULL.into()) }
+            if memory() > LARGE + BASE.load(Ordering::Relaxed) { STOPPED.set(Some(FULL)); return Err(FULL.into()) }
             let files: Vec<(String, Stamp, bool)> = FILES.with(|f| f.borrow().iter().map(|(n, s)| (n.clone(), s.0, s.1)).collect());
             for (name, was, wants) in files {
                 let is = stamp(&name);
@@ -478,10 +506,10 @@ impl Script {
                 let text = String::from_utf8_lossy(&text).into_owned();
                 if !heard(name.clone(), &text) { continue }
                 NEWS.set(true);
-                if wants { self.js.run(&format!("__promises(); __file({})", json!(json!([name, text]).to_string())), "file.js")?; }
+                if wants { self.js.run(&format!("__file({})", json!(json!([name, text]).to_string())), "file.js")?; }
             }
         }
-        self.js.run(&format!("__promises(); __frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
+        self.js.run(&format!("__frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
         self.seen = w.now;
         let s = self.js.run("__scene()", "frame.js")?;
         self.busy(w)?;
@@ -504,7 +532,7 @@ impl Script {
     fn ended(&mut self, id: u64, what: String, said: Result<String, String>) -> Result<(), String> {
         let (ok, said) = match said { Ok(s) => (true, s), Err(e) => (false, e) };
         heard(what, &said);
-        self.js.run(&format!("__promises(); __ran({})", json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
+        self.js.run(&format!("__ran({})", json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
     }
 
     /// Waits for the commands that run, which a test does before its clock goes on. Whether there were any.
@@ -515,7 +543,7 @@ impl Script {
 
     pub fn tell(&mut self, e: &Value) -> Result<(), String> {
         if self.broken { return Ok(()) }
-        let done = self.js.run(&format!("__promises(); __event({})", json!(e.to_string())), "event.js").map(|_| ());
+        let done = self.js.run(&format!("__event({})", json!(e.to_string())), "event.js").map(|_| ());
         if STOPPED.get().is_some() { self.stop() }
         done
     }
