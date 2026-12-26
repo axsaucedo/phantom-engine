@@ -20,10 +20,15 @@ def end():
 def folder():
     return pathlib.Path(tempfile.mkdtemp(dir=TMP))
 
-def script(code, name="app.js", at=None):
+def raw(code, name="app.js", at=None):
     f = (at or folder()) / name
     f.write_text(code)
     return str(f)
+
+# The checks count in a stage of this size, so that their places are the same in every pane. On the same line, so that a mistake keeps its place.
+STAGE = "stage.width = 1600; stage.height = 1000; "
+def script(code, name="app.js", at=None):
+    return raw((STAGE if name.endswith(".js") else "") + code, name, at)
 
 class Test:
     """e2d test, worked line by line. An unknown command is answered at once, so it marks the end of what came before."""

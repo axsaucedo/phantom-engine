@@ -437,6 +437,21 @@ struct Letters {
 thread_local!(static LETTERS: RefCell<Letters> = RefCell::new(Letters::new()));
 
 /// Lays text out. Without a width nothing is wrapped, and the lines stand round x by align: 0 to its right, 1 to its left.
+/// Where each letter of one line stands, in the order of the text: from which unit of JavaScript to which, its left edge, how wide it is, and whether it
+/// is read to the left. A letter is what a person sees as one.
+pub fn letters(text: &str, size: f32, weight: f32, mono: bool) -> Vec<(usize, usize, f32, f32, bool)> {
+    let mut p = LETTERS.with(|l| l.borrow_mut().paragraph(text, size.clamp(0.1, 1e5), weight, 0.0, 1.3, 0, mono));
+    p.layout(f32::INFINITY);
+    let (mut out, mut at, long) = (vec![], 0, text.encode_utf16().count());
+    while at < long {
+        let Some(g) = p.get_glyph_info_at_utf16_offset(at) else { break };
+        let (r, b) = (g.grapheme_cluster_text_range, g.grapheme_layout_bounds);
+        out.push((at, r.end.max(at + 1), b.left, b.width(), g.text_direction == TextDirection::RTL));
+        at = r.end.max(at + 1);
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn lay(text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
     LETTERS.with(|l| l.borrow_mut().lay(text, size, weight, width, align, tall, most, mono))
@@ -478,8 +493,9 @@ impl Letters {
         made
     }
 
+    /// The text with its fonts, before it has a width.
     #[allow(clippy::too_many_arguments)]
-    fn make(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool, key: u64) -> Laid {
+    fn paragraph(&mut self, text: &str, size: f32, weight: f32, align: f32, tall: f32, most: usize, mono: bool) -> Paragraph {
         let w = weight.clamp(100.0, 900.0) as u32;
         let family = format!("e2d {w} {mono}");
         if !self.weights.contains(&(w, mono)) && let Some(f) = &self.faces[mono as usize] {
@@ -497,7 +513,12 @@ impl Letters {
         style.set_font_size(size).set_font_families(&[&family]).set_subpixel(true).set_font_style(FontStyle::new(font_style::Weight::from(w as i32), font_style::Width::NORMAL, font_style::Slant::Upright));
         let mut b = ParagraphBuilder::new(&all, self.fonts.clone());
         b.push_style(&style).add_text(text);
-        let mut p = b.build();
+        b.build()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn make(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool, key: u64) -> Laid {
+        let mut p = self.paragraph(text, size, weight, align, tall, most, mono);
         p.layout(width.unwrap_or(f32::INFINITY));
         let long = if width.is_some() { p.longest_line() } else { p.max_intrinsic_width() };
         if width.is_none() && align > 0.0 { p.layout(long.ceil() + 1.0) }

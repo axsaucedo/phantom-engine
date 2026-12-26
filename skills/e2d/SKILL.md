@@ -21,7 +21,7 @@ Write one sentence: who looks at it, and what they must see in the first second.
 
 Run `$E2D page` and read all of it. It has every shape, event and command. A field that is not on it is refused, so do not guess.
 
-Set `stage.width = screen.width; stage.height = screen.height` at the start and on `resize`, and place everything from that. Letters then stay as large as those of the terminal.
+The stage is as large as the pane. Place everything from `stage.width` and `stage.height`, in one function that you call at the start and on `resize`.
 
 ## 3. Look at the look
 

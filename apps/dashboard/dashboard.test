@@ -1,4 +1,4 @@
-# Runs in a folder with copies of the made lists: check/dashboard.py starts it. Expected: the lists in data/, and the rules in README.md.
+# Runs in a folder with copies of the made lists: check/dashboard.py starts it. Expected: the lists in data/, and the rules in README.md, which are our own.
 # A file is heard within 500 ms and a glide takes 200, so a change waits for 800. Each js here has to say true.
 size 105x61
 
@@ -9,72 +9,90 @@ copy 27.json live.json
 wait 800
 expect no text "There is no list at live.json"
 expect text "Reads what the parser session has written"
+expect text "26 agents"
+expect text "Waiting for you"
+expect text "2 h 12 min"
 expect rest
 expect no hints
-
-# Four wait and come in, the one that broke comes in too, and nobody else. Who rests says only its name.
-expect bubble-basket
-expect bubble-lexer
-expect bubble-stations
-expect bubble-stock
-expect bubble-errors
-expect no bubble-search
-expect text "2 h 12 min"
-expect no text "Smaller pictures for the pages"
+expect session-phantom
+expect session-basket
+expect session-stations
 expect no session-shell-1
-expect no session-phantom
 
-# Who has waited longer is larger, and what broke is smaller than all.
-js ["stations", "basket", "stock", "lexer", "errors"].every((id, i, all) => !i || bubbles.get(id).r < bubbles.get(all[i - 1]).r)
+# The phantom is at the left, and each stands to the right of who started it.
+js globalThis.at = id => items.get(id).p, globalThis.node = id => items.get(id).node, at("phantom").x < at("basket").x && at("basket").x < at("checkout").x && at("checkout").x < at("prices").x
+# The families that wait longest are above, and in a family who waits longest.
+js ["forecast", "basket", "stock", "grammar", "postage"].every((id, i, all) => !i || at(all[i - 1]).y < at(id).y)
+js at("stations").y < at("wind").y && at("lexer").y < at("errors").y
+# Who waits has a card with its whole question. The states are those of the list.
+js ["basket", "stations", "stock", "lexer"].every(id => node(id).size === "large" && node(id).h === ui.session({ size: "large", width: at(id).wide, says: at(id).words }).h)
+js node("stamps").state === "idle" && node("returns").state === "done" && node("errors").state === "error" && node("stock").state === "asking" && node("basket").state === "blocked"
+# All of it is in the pane, and nothing lies over another.
+js globalThis.apart = () => { const all = [...items.values()].map(i => i.node); return all.every(a => a.x >= 0 && a.x + a.w <= W + 1 && all.every(b => a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)); }, apart() && extent <= H && scroll === 0
 
-# One more begins to wait and one has its answer: nobody at the rim moves.
-js globalThis.places = () => JSON.stringify(list.map(a => [a.id, a.x, a.y])), globalThis.before = places(), true
-set live.json 1.state "working"
-set live.json 1.waiting_since null
-set live.json 1.needs ""
+# Other words change no place. Another state changes no order.
+js globalThis.spots = () => JSON.stringify([...items.values()].map(i => [i.p.id, i.p.x, i.p.y])), globalThis.kin = () => JSON.stringify([...items.values()].map(i => [i.p.id, i.p.kids.map(k => k.id)])), globalThis.before = spots(), globalThis.was = kin(), true
+set live.json 2.message "Runs the last ten"
 wait 800
-expect no bubble-basket
-expect rest
-js before === places()
-set live.json 6.state "blocked"
-set live.json 6.waiting_since 1798299970
+expect text "Runs the last ten"
+js before === spots()
+set live.json 10.state "done"
 wait 800
-expect bubble-search
+js was === kin()
 expect rest
-js before === places()
 
-# One ends: its place stays free. A new one comes to the end of its project.
+# One begins to wait: its family goes up, in a glide that the eye can follow.
 copy 27.json live.json
 wait 800
-js globalThis.one = JSON.parse(raw), globalThis.before = new Map(list.map(a => [a.id, a.x + " " + a.y])), take(JSON.stringify(one.filter(p => p.pane !== "pictures"))), true
+js globalThis.one = JSON.parse(raw), globalThis.made = f => { take(JSON.stringify(f(one))); return true; }, globalThis.but = (id, more) => made(l => l.map(p => p.pane === id ? { ...p, ...more } : p)), globalThis.y0 = node("search").y, at("postage").y < at("search").y
+js but("search", { state: "blocked", kind: "question", message: "Which of the two?", waiting_since: 1798299970 })
+wait 100
+js node("search").y < y0 && node("search").y > at("search").y
+wait 400
+js node("search").y === at("search").y && at("search").y < at("postage").y && at("grammar").y < at("search").y && node("search").state === "blocked"
+expect text "Which of the two?"
+wait 1500
+expect rest
+
+# One ends and is gone. A new one stands to the right of who started it.
+js made(l => l.filter(p => p.pane !== "pictures"))
 wait 400
 expect no session-pictures
-js list.length === 24 && list.every(a => before.get(a.id) === a.x + " " + a.y)
-js take(JSON.stringify([...one, { ...one[1], pane: "newcomer", state: "working", needs: "", waiting_since: null }])), true
+js made(l => [...l, { ...l[2], pane: "newcomer", parent: "search", children: [] }])
 wait 400
 expect session-newcomer
-js arcs.find(r => r.name === "shop").of.at(-1) === "newcomer"
-js take(JSON.stringify(one)), true
-wait 400
+js at("newcomer").x > at("search").x && apart()
+js made(l => l)
+wait 2500
+expect rest
 
-# The hand: over a session all that it says, with its family, and gone again on empty ground.
-move light-grammar
-wait 300
-expect card
-expect clear
+# What changes has a light that runs for a moment, one at a time however much changes, and then all rests.
+js but("grammar", { message: "Another word" })
+wait 100
+expect picture moves 900
+js (() => { const b = busy; but("wind", { message: "And another" }); return b === busy && b > performance.now(); })()
+wait 1500
+expect rest
+js made(l => l)
+wait 2500
+
+# The hand: a card that it stays on says all, and on empty ground it is as before.
+js globalThis.before = spots(), true
+move session-grammar
+wait 500
 expect text "A grammar that reads nested lists"
 expect text "fuzz the lexer"
+js node("grammar").chosen && node("grammar").size === "large"
 expect rest
-move 840,1900
-wait 300
-expect no card
-expect no clear
-click bubble-lexer
+move 1500,1950
+wait 500
+expect no text "A grammar that reads nested lists"
+js !node("grammar").chosen && before === spots()
+click session-lexer
 wait 300
 expect text "there is no pane to go to"
 wait 4500
 expect no text "there is no pane to go to"
-move 840,1900
 
 # Tab goes round those that wait, the longest first, then what broke. Escape lets go.
 key Tab
@@ -86,43 +104,45 @@ expect text "The basket keeps its things"
 key Shift+Tab
 key Shift+Tab
 wait 300
-expect text "Says in plain words what is wrong in a line"
+js chosen === "errors" && node("errors").chosen
 key ArrowUp
 wait 300
-expect text "Makes the lexer twice as fast"
+js chosen === "lexer"
 key ArrowLeft
 wait 300
-expect no text "Makes the lexer twice as fast"
-expect card
+js chosen === "grammar"
+key ArrowRight
+wait 300
+js at(chosen).parent === at("grammar")
 key Escape
 wait 300
-expect no card
+js chosen === null && [...items.values()].every(i => !i.node.chosen)
 expect rest
 
 # A torn list changes nothing, and is told only if it stays so.
 write live.json [{"pane":"a
 wait 800
-expect bubble-basket
+expect session-basket
 expect no text "cannot be read"
 wait 1500
 expect text "The list of sessions cannot be read"
-expect bubble-basket
+expect session-basket
 copy 27.json live.json
 wait 800
 expect no text "cannot be read"
 
-# More than five.
+# More wait than the line above has room for: the oldest are named, and the rest is a number.
 copy many.json live.json
 wait 800
-expect text "and 6 more wait"
-js bubbles.size === 5
+js waiting.length === 11 && who.kids.length - 1 + (who.kids.at(-1).value?.[0] === "+" ? Number(who.kids.at(-1).value) - 1 : 0) === 11
 expect no hints
+wait 2000
 expect rest
 
 # None that waits, and none at all.
 copy calm.json live.json
 wait 800
-js bubbles.size === 0
+expect text "Nobody waits for you"
 expect no hints
 copy 0.json live.json
 wait 800
@@ -132,75 +152,70 @@ copy odd.json live.json
 wait 800
 expect text "The phantom is not there"
 expect text "twin p7"
-expect text "+26"
+expect text "+25"
 expect no hints
+wait 2000
 expect rest
 
-# A subagent that asks brings its session in, with its own question and since then, though the session works on.
-js globalThis.made = f => { take(JSON.stringify(f(one))); return true; }, globalThis.but = (id, more) => made(l => l.map(p => p.pane === id ? { ...p, ...more } : p)), true
-copy 27.json live.json
-wait 800
+# What the phantom did not start stands under the name of its project, said once.
+js made(l => l.map(p => ["forecast", "alerts", "maps"].includes(p.pane) ? { ...p, parent: p.pane === "maps" ? "gone" : "" } : p))
+wait 400
+expect text "weather"
+expect text "atlas"
+# Room that is left goes to cards with a line of words, before anybody who works is a slim line.
+js extent <= H && ["grammar", "checkout", "forecast", "maps"].every(id => node(id).size === "card")
+js at("forecast").x === 0 && at("alerts").x === 0 && at("maps").x === 0 && at("phantom").y < at("forecast").y && cards.children.filter(c => c.children.some(t => t.text === "weather")).length === 1 && apart()
+
+# A subagent that asks makes its session wait, with its own question and since then, though the session works on.
+js made(l => l)
+wait 400
 js but("maps", { children: [{ id: "k1", name: "coast", state: "working" }, { id: "k2", name: "towns", state: "blocked", question: "May it use the old names?", since: 1798290000 }] })
 wait 400
-expect bubble-maps
-js waiting[0].id === "maps" && waiting[0].words === "towns: May it use the old names?" && minutes(waiting[0]) === 166
+js waiting[0].id === "maps" && waiting[0].words === "towns: May it use the old names?" && minutes(waiting[0]) === 166 && node("maps").state === "asking"
+expect text "towns: May it use the old names?"
 key Tab
 wait 300
-js known.get(chosen).id === "maps"
+js chosen === "maps"
 key Escape
 
 # The phantom that waits is the first that Tab goes to.
 js but("phantom", { state: "blocked", kind: "question", needs: "Shall I push to main?", waiting_since: 1798296400 })
 wait 400
+expect text "Shall I push to main?"
 key Tab
 wait 300
-expect card
-expect sheet stroke "#ffb020"
-js known.get(chosen) === lead
+js known.get(chosen) === lead && node("phantom").state === "blocked"
 key Tab
 wait 300
-js known.get(chosen).id === "stations"
+js chosen === "stations"
 key Escape
 
-# A click on the open card goes to the session of the card, and not to one that lies under it.
+# A click on the open card goes to its session, and not to one that lies under it.
 js globalThis.went = "", go = a => { went = a.id; }, true
 js made(l => l)
 wait 400
 size 60x40
 key Tab
 key Tab
-wait 300
-click sheet
+wait 400
+click session-basket
 wait 100
 js chosen === "basket" && went === "basket"
-move sheet
-wait 300
-js known.get(over).id === "basket"
 size 105x61
 key Escape
 
-# What fades and comes back at once is there once.
-move light-grammar
-wait 300
-move 840,1900
-wait 60
-move light-grammar
-wait 300
-expect clear
-move 840,1900
-wait 300
-
-# Enter goes to the session whose card is open, also when the pointer opened it after a key chose another.
+# Enter goes to the session that is open, also when the pointer opened it after a key chose another.
 key Tab
-move 840,1900
-move light-checkout
-wait 300
+move 1500,1950
+move session-checkout
+wait 500
 expect text "The last page before somebody pays"
 key Enter
 wait 100
 js went === "checkout"
-move 840,1900
+move 1500,1950
 key Escape
+wait 500
 
 # A warning stays as long as it is true, also after a word that passes.
 write live.json garbage
@@ -216,72 +231,188 @@ copy 27.json live.json
 wait 800
 expect no text "cannot be read"
 
-# A long question is whole in the card: it grows, and past the height of the pane the wheel and the page keys move it.
-js globalThis.words = n => Array.from({ length: n }, (_, i) => "word" + i).join(" ") + " SHALL I DELETE IT ALL?", globalThis.whole = () => parts.get("card").node.children.flatMap(function f(c) { return [c, ...(c.children ?? []).flatMap(f)]; }).filter(c => c.type === "text").every(c => !c.maxLines || textHeight(c.text, c.fontSize, c.width, c.fontWeight) <= c.maxLines * c.fontSize * 1.31), true
-js but("basket", { needs: words(90), message: words(90) })
+# A long question is whole in the open card, and past the height of the pane the wheel and the page keys move it.
+js globalThis.words = n => Array.from({ length: n }, (_, i) => "word" + i).join(" ") + " SHALL I DELETE IT ALL?", but("basket", { needs: words(400), message: "And more of it" })
 wait 400
-move light-basket
-wait 300
+js node("basket").lines === 3 && extent <= H
+move session-basket
+wait 500
 expect text "SHALL I DELETE IT ALL?"
-js whole() && !sheet.most
-js but("basket", { needs: words(400), message: "And more of it" })
-wait 400
-js whole() && sheet.most > 0 && sheet.y >= 0 && sheet.y + sheet.h <= H
-wheel sheet 1
-wait 100
-js read > 0 && read < sheet.most
+js node("basket").h > H && extent > H && scroll === 0
+wheel session-basket 1
+wait 300
+js scroll > 0 && scroll < extent - H
 key PageDown
 key PageDown
 key PageDown
 key PageDown
-wait 100
-js read === sheet.most
+key PageDown
+wait 300
+js scroll === extent - H
 key PageUp
-wait 100
-js read < sheet.most
-move 1200,40
 wait 300
-expect no card
+js scroll < extent - H
+move 1500,40
+wait 500
+js scroll === 0 && extent <= H
 
-# A bubble always has its name, also where it is small.
-js globalThis.named = () => bubbles.size > 0 && [...bubbles.values()].every(b => parts.get("bubble-" + b.a.id).node.children.some(c => c.text === b.a.name)), true
-size 60x40
-wait 300
-js named()
-size 40x20
-wait 300
-js named()
-size 105x61
-wait 300
-
-# One more session among 24: its neighbours make room, and nobody lands somewhere else.
-js globalThis.many = n => Array.from({ length: n }, (_, i) => ({ ...one[2], pane: "s" + i, parent: "", project: "/work/p" + i % 2, children: [] })), globalThis.moved = f => { const b = new Map(list.map(a => [a.id, a])), was = new Map(list.map(a => [a.id, [a.x, a.y]])); f(); return Math.max(...list.filter(a => was.has(a.id)).map(a => Math.hypot(a.x - was.get(a.id)[0], a.y - was.get(a.id)[1]))); }, true
-js made(l => [l[0], ...many(24)])
-wait 400
-js globalThis.far = moved(() => made(l => [l[0], ...many(24), { ...many(1)[0], pane: "new" }])), far < pitch
-js moved(() => made(l => [l[0], ...many(24), ...many(6).map((p, i) => ({ ...p, pane: "new" + i }))])) < 2 * pitch
-js moved(() => made(l => [l[0], ...many(8)])) >= 0 && moved(() => made(l => [l[0], ...many(9)])) < pitch
-js made(l => l)
-wait 400
-
-# Every size, and back.
+# 40 fit without the wheel at both sizes of the owner: who rests is a line or folded, and who waits keeps the question.
 copy 40.json live.json
 wait 800
+js extent <= H && apart() && level > 0 && node("stations").size === "large" && node("stations").lines >= 2
+expect text "Sign in to the test shop"
+size 84x49
+wait 300
+js extent <= H && apart() && node("stations").size === "large"
+expect text "rest"
+expect no hints
+expect rest
+
+# Every size, and back. A family deeper than the pane is wide goes on below, inside the pane.
 size 40x20
 wait 300
+js cols === 2 && at("prices").x > at("checkout").x && at("prices").y > at("checkout").y && [...items.values()].every(i => i.node.x + i.node.w <= W + 1)
 expect no hints
 expect rest
 size 60x40
 wait 300
 expect text "Sign in to the test shop"
-expect no hints
-size 80x50
-wait 300
+js [...items.values()].every(i => i.node.x + i.node.w <= W + 1)
 expect no hints
 size 211x64
 wait 300
+js extent <= H && apart()
 expect no hints
 size 105x61
 wait 300
 expect no hints
+expect rest
+
+# 80 are more than the pane holds: the wheel moves them, and Tab brings who waits into it.
+copy 80.json live.json
+wait 800
+js extent > H && apart() && at("phantom").y < H
+wheel session-phantom 3
+wait 300
+js scroll > 0
+key Tab
+wait 400
+js chosen === "stations" && scroll <= at("stations").y
+expect no hints
+expect rest
+
+# 1, 3 and 12.
+js made(l => l.slice(0, 1))
+wait 400
+expect text "1 agent"
+expect text "Nobody waits for you"
+copy 3.json live.json
+wait 800
+js items.size === 3 && apart()
+copy 12.json live.json
+wait 800
+js apart() && extent <= H && level === 0
+expect no hints
+wait 2000
+expect rest
+
+# A long name ends with dots above the map. Where two would look the same, they are cut in the middle, so that the end is seen.
+copy 27.json live.json
+wait 800
+js made(l => l.map(p => ["stations", "basket"].includes(p.pane) ? { ...p, pane: "migrate-billing-service-" + p.pane } : p.pane === "stock" ? { ...p, pane: "a-name-that-is-much-longer-than-the-line-has-room" } : p))
+wait 400
+js (n => n[0] !== n[1] && n[0].length <= 24 && n[0].includes("...") && n[0].endsWith("stations") && n[1].endsWith("basket") && n[2] === "a-name-that-is-much-l...")(who.kids.slice(1, 4).map(c => c.kids[0].value))
+
+# The oldest that waits is always named with its age, with a shorter name where the pane is narrow.
+js made(l => l.map(p => p.pane === "stations" ? { ...p, pane: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW-first" } : p))
+size 60x40
+wait 400
+js who.kids.length >= 3 && who.kids[1].kids[0].value.startsWith("WWW") && who.kids[1].kids[0].value.endsWith("...") && who.kids[1].kids[1].value.startsWith("2 h") && who.kids.reduce((s, c) => s + c.wide() + 28, -28) <= stage.width - 2 * EDGE
+size 40x20
+wait 400
+js who.kids[1].kids[0].value.startsWith("W") && who.kids[1].kids[1].value.startsWith("2 h") && who.kids.reduce((s, c) => s + c.wide() + 28, -28) <= stage.width - 2 * EDGE
+size 105x61
+wait 400
+
+# Tab with nobody waiting moves nothing, and says nothing a second time.
+copy calm.json live.json
+wait 800
+expect text "Nobody waits for you"
+js globalThis.spaceY = space.y, true
+key Tab
+wait 300
+js space.y === spaceY && !notice.visible && chosen === null
+expect rest
+
+# Two projects with the same folder name are told apart by the folder above.
+copy 27.json live.json
+wait 800
+js made(l => l.map(p => p.pane === "forecast" ? { ...p, parent: "", project: "/work/acme/web" } : p.pane === "maps" ? { ...p, parent: "", project: "/work/globex/web" } : p.pane === "archive" ? { ...p, parent: "" } : p))
+wait 400
+expect text "acme/web"
+expect text "globex/web"
+expect text "letters"
+expect no text "work/letters"
+js made(l => l)
+wait 400
+
+# An open card goes with its session when the order changes, and stays in the picture.
+copy 27.json live.json
+wait 800
+js but("maps", { about: words(120) })
+wait 400
+move session-maps
+wait 500
+js node("maps").chosen && node("maps").y < at("maps").y
+js but("maps", { about: words(120), state: "blocked", kind: "question", message: "Now?", waiting_since: 1798200000 })
+wait 500
+js node("maps").chosen && at("maps").y < 200 && node("maps").y >= scroll && node("maps").y === at("maps").y
+move 1500,40
+wait 500
+js made(l => l)
+wait 400
+
+# Who rests folds only as far as the pane needs it. The line of the rest opens by a click and by Enter and shows them, and Escape folds them again.
+js globalThis.calmed = n => [one[0], { ...one[2], pane: "lead-a", children: [] }, ...Array.from({ length: n }, (_, i) => ({ ...one[9], pane: "r" + i, parent: "lead-a", children: [] }))], take(JSON.stringify(calmed(45))), true
+wait 400
+js globalThis.seen = () => [...items.keys()].filter(k => /^r\d+$/.test(k)).length, seen() > 15 && seen() < 45 && items.has("rest-lead-a") && extent <= H && extent > H * 0.8 && apart()
+expect text "rest"
+move session-rest-lead-a
+wait 500
+expect text "r44"
+click session-rest-lead-a
+wait 500
+js seen() === 45 && !items.has("rest-lead-a") && extent > H
+key Escape
+wait 400
+js seen() < 45 && items.has("rest-lead-a")
+js chosen = "rest-lead-a", show(), true
+key Enter
+wait 400
+js seen() === 45
+key Escape
+move 1500,40
+wait 500
+js take(JSON.stringify(calmed(12))), true
+wait 400
+js seen() === 12 && !items.has("rest-lead-a") && extent <= H
+
+# The phantom that waits stands first above the map, also before one that has waited longer: it is the one he talks to.
+copy 27.json live.json
+wait 800
+js but("phantom", { state: "blocked", kind: "question", needs: "Shall I push to main?", waiting_since: 1798299990 })
+wait 400
+js who.kids[1].kids[0].value === "phantom" && who.kids[2].kids[0].value === "stations"
+js made(l => l)
+wait 400
+
+# The name of a project can be read in a narrow pane too.
+js made(l => l.map(p => p.pane === "forecast" ? { ...p, parent: "" } : p))
+size 60x40
+wait 400
+expect text "weather"
+expect no hints
+size 105x61
+js made(l => l)
+wait 400
 expect rest

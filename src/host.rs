@@ -82,6 +82,8 @@ fn finish(c: &mut Child) -> Option<std::process::ExitStatus> {
 }
 
 static HERE: OnceLock<String> = OnceLock::new();
+/// The script itself, with its whole name.
+static OWN: OnceLock<String> = OnceLock::new();
 /// The folder of the script, or that where a program was started.
 pub fn here() -> &'static str {
     HERE.get_or_init(|| std::env::current_dir().map_or(".".into(), |d| d.display().to_string()))
@@ -326,12 +328,16 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         // As a script of its own and not by eval, which would keep its names to itself.
         "load" => {
             let file = if s(0).starts_with('/') { s(0) } else { format!("{}/{}", here(), s(0)) };
-            let code = if s(0) == "widgets.js" && !std::path::Path::new(&file).exists() { Ok(include_str!("../lib/widgets.js").to_string()) } else { read(file) };
+            let library = match s(0).as_str() { "widgets.js" => include_str!("../lib/widgets.js"), "ui.js" => include_str!("../lib/ui.js"), "map.js" => include_str!("../lib/map.js"), _ => "" };
+            // A script that has the name of a part of the library means that part and not itself.
+            let there = std::fs::canonicalize(&file).is_ok_and(|f| f.to_str() != OWN.get().map(String::as_str));
+            let code = if there || library.is_empty() { read(file) } else { Ok(library.to_string()) };
             code.and_then(|code| std::mem::ManuallyDrop::new(Js(c)).eval(&code, &s(0)).map(|_| Value::Null))
         }
         // It is known then, so that it does not come back, but what a script says itself is no news.
         "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
         "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
+        "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
         "tall" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
         "exec" => { let w = list(0); if w.is_empty() { Err("exec needs the words of a command".into()) } else { let t = command(&w, Duration::from_secs(3)); if let Ok(t) = &t { heard(w.join("\0"), t); } t.map(Value::from) } }
         "run" => { let w = list(1); if w.is_empty() { Err("run needs the words of a command".into()) } else { JOBS.with(|j| j.borrow_mut().add((num(0, 0.0) as u64, w, Duration::from_millis(num(2, 60000.0).max(1.0) as u64)))); Ok(Value::Null) } }
@@ -472,6 +478,7 @@ pub struct Script {
 impl Script {
     pub fn new(file: &str, args: &[String]) -> Script {
         let full = std::fs::canonicalize(file).map_or(file.to_string(), |f| f.display().to_string());
+        let _ = OWN.set(full.clone());
         let _ = HERE.set(full.rsplit_once('/').map_or(".".into(), |f| if f.0.is_empty() { "/".into() } else { f.0.to_string() }));
         ARGS.with(|a| *a.borrow_mut() = args.to_vec());
         Script { file: file.into(), js: Js::new(), stamp: None, began: None, seen: 0.0, broken: false, look: 0.0, fresh: false, tweens: false, frames: false, timer: None, screen: [0; 4], full: 128 << 20 }
@@ -511,7 +518,7 @@ impl Script {
             (self.stamp, self.js, self.began, self.seen, self.broken, self.fresh) = (now_stamp, Js::new(), Some((w.now, w.clock)), w.now, false, true);
             self.js.run(include_str!("prelude.js"), "prelude.js")?;
             let [width, height, cols, rows] = self.screen;
-            self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {};", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
+            self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {}; stage.width = screen.width; stage.height = screen.height;", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
             let code = std::fs::read(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
             let code = String::from_utf8(code).map_err(|_| format!("{}: this file is not text in UTF-8", self.file))?;
             self.js.run(&code, &self.file)?;

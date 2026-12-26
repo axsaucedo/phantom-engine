@@ -84,6 +84,8 @@ def right(what, code, *words, commands=("wait 50",), args=(), **more):
     out, end = test(code, *commands, args=args, **more)
     ok(f"right: {what}", end == 0 and all(any(x in l for l in out) for x in words), out[:5])
 
+SPOT = "stage.add(shader({ code: `void mainImage(out vec4 c, in vec2 p) { c = vec4(p / iResolution.xy, %s, 1.0); }` }));"
+ok("right: a shader that knows no time lets the picture rest, and one that does goes on", [test(SPOT % k, "wait 100", "expect rest")[1] for k in ("0.5", "sin(iTime)")] == [0, 1])
 right("console.log with a line break stays apart from what the engine says", "console.log('a\\nwrong: b\\x1b[2J');", "log: a", "log: wrong: b[2J")
 right("dash with one number, as in SVG", "stage.add(line({ dash: [5] }));")
 right("a name of CSS", "stage.add(rect({ fill: 'rebeccapurple' }));")

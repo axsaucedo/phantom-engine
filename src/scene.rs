@@ -160,6 +160,9 @@ pub struct Scene {
     /// The first node after all that is in it.
     pub ends: Vec<usize>,
     pub size: (f32, f32),
+    /// The pane in pixels, and whether the scene has no size of its own and so follows it.
+    pane: (f32, f32),
+    follows: bool,
     /// Pictures a second that the application asks for, or 0.
     pub fps: f32,
     pub soft: bool,
@@ -198,13 +201,13 @@ fn short(v: &Value) -> String {
 
 impl Scene {
     pub fn new() -> Scene {
-        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), fps: 0.0, soft: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new() }
+        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, soft: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new() }
     }
 
     /// Takes a new scene. One with a mistake is not taken, and what is wrong is said.
     pub fn take(&mut self, v: &Value, now: f32, draw: &mut Draw) -> Result<(), String> {
         let root = v.as_object().ok_or("a scene is an object with \"children\"")?;
-        let (size, was) = (root_size(root), self.size);
+        let (size, was) = (self.root_size(root), self.size);
         self.size = size;
         let got = self.tree(v, now, draw);
         if got.is_err() { self.size = was }
@@ -225,10 +228,23 @@ impl Scene {
         Ok(())
     }
 
+    /// As large as it says, else as large as the pane.
+    fn root_size(&self, o: &Map<String, Value>) -> (f32, f32) {
+        let n = |k: &str, or: f32| o.get(k).and_then(Value::as_f64).unwrap_or(or.into()).clamp(1.0, MOST) as f32;
+        (n("width", self.pane.0), n("height", self.pane.1))
+    }
+
+    /// The pane has this size now, in pixels.
+    pub fn paned(&mut self, w: f32, h: f32) {
+        self.pane = (w, h);
+        if self.follows { self.size = self.pane }
+    }
+
     fn of_root(&mut self, o: &Map<String, Value>) -> Result<(), String> {
         let ground = o.get("background").map_or_else(|| draw::ink(&"#0d0718".into()), draw::ink).map_err(|e| format!("\"background\" of the stage: {e}"))?;
         self.background = ground;
-        self.size = root_size(o);
+        self.size = self.root_size(o);
+        self.follows = !o.contains_key("width") && !o.contains_key("height");
         self.fps = o.get("fps").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 60.0) as f32;
         self.soft = o.get("soft").and_then(Value::as_bool).unwrap_or(false);
         Ok(())
@@ -552,7 +568,8 @@ impl Scene {
             fast |= n.glides.iter().any(|g| now < g.3 + g.4 + 0.02);
             for a in &n.anims { if a.times.is_infinite() { slow = true } else { fast |= now < n.since + a.delay + a.long * a.times + 0.02 } }
             slow |= match n.kind() {
-                "shader" => true,
+                // One that knows no time and no hand stands still.
+                "shader" => n.v.get("code").and_then(Value::as_str).is_some_and(|c| ["iTime", "iFrame", "iMouse"].iter().any(|w| c.contains(w))),
                 "particles" if n.v.contains_key("burst") => now < n.since + 0.1 + match n.v.get("life") { Some(Value::Array(a)) => a.iter().filter_map(Value::as_f64).fold(0.0, f64::max), Some(v) => v.as_f64().unwrap_or(2000.0), None => 2000.0 } as f32 / 1000.0,
                 "particles" => true,
                 _ => false,
@@ -618,11 +635,6 @@ impl Scene {
     pub fn deep(&self, i: usize) -> usize {
         self.round(i).count() - 1
     }
-}
-
-fn root_size(o: &Map<String, Value>) -> (f32, f32) {
-    let n = |k: &str, or: f64| o.get(k).and_then(Value::as_f64).unwrap_or(or).clamp(1.0, MOST) as f32;
-    (n("width", 1600.0), n("height", 1000.0))
 }
 
 /// Both ways that are in use: pairs, and all numbers in one list.

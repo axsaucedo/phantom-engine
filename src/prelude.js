@@ -46,7 +46,7 @@
   global.stage = stage;
   global.pointer = { x: 0, y: 0, down: false };
   global.onFrame = f => { if (typeof f !== "function") fail("onFrame needs a function"); frames.add(f); return () => frames.delete(f); };
-  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key resize'); (heard[event] ??= []).push(f); };
+  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key", "paste", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key paste resize'); (heard[event] ??= []).push(f); };
   const timer = (f, ms, a, every) => { if (typeof f !== "function") fail("a timer needs a function"); timers.set(++count, { f: () => f(...a), at: clock + (+ms || 0) / 1000, every }); return count; };
   global.setTimeout = (f, ms = 0, ...a) => timer(f, ms, a);
   global.setInterval = (f, ms, ...a) => timer(f, ms, a, Math.max(+ms || 0, 1) / 1000);
@@ -63,7 +63,8 @@
   global.run = (...words) => { const how = words[0] !== null && typeof words[0] === "object" && !Array.isArray(words[0]) ? words.shift() : {}, id = ++count; call("run", id, words.flat().map(String), how.limit ?? 60000); return new Promise((done, failed) => runs.set(id, { done, failed, at: new Error() })); };
   global.onFile = (name, f) => { if (typeof f !== "function") fail("onFile needs the name of a file and a function"); if (!files.has(name)) files.set(name, []); files.get(name).push(f); const text = call("watch", name); if (text !== null) f(text); };
   // The pane has another size: pixels and cells.
-  global.__screen = (width, height, cols, rows) => { Object.assign(screen, { width, height, cols, rows }); for (const f of heard.resize ?? []) f({ type: "resize", ...screen }); };
+  // The stage is as large as the pane, and goes on being so until the script gives it a size of its own.
+  global.__screen = (width, height, cols, rows) => { const follows = stage.width === screen.width && stage.height === screen.height; Object.assign(screen, { width, height, cols, rows }); if (follows) { stage.width = width; stage.height = height; } for (const f of heard.resize ?? []) f({ type: "resize", ...screen }); };
   global.env = name => call("env", String(name));
   // What a command that was started has said, and a file that is another one now.
   global.__ran = json => { const [id, ok, said] = JSON.parse(json), r = runs.get(id); runs.delete(id); if (!r) return; if (ok) r.done(said); else { r.at.message = said; r.failed(r.at); } };
@@ -72,6 +73,8 @@
   global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", String(s), fontSize, width, fontWeight, family);
   global.quit = (code = 0) => { call("quit", code); };
   global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", String(s), fontSize, fontWeight, family);
+  // Each letter as it is seen: which part of the text it is, its place and width, and whether it is read to the left.
+  global.textLetters = (s, fontSize = 24, fontWeight = 450, family = "") => call("letters", String(s), fontSize, fontWeight, family).map(([from, to, x, width, back]) => ({ from, to, x, width, back }));
 
   const eases = { linear: t => t, "ease-in": t => t ** 3, "ease-out": t => 1 - (1 - t) ** 3, "ease-in-out": t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2,
     bounce: t => { const [x, low] = t < 1 / 2.75 ? [t, 0] : t < 2 / 2.75 ? [t - 1.5 / 2.75, .75] : t < 2.5 / 2.75 ? [t - 2.25 / 2.75, .9375] : [t - 2.625 / 2.75, .984375]; return 7.5625 * x * x + low; },
@@ -120,6 +123,8 @@
   const tell = (n, e) => { for (let at = n; at; at = at.parent) { for (const f of at.handlers[e.type] ?? []) f(e, at); if (e.stopped) return; } };
   global.__event = json => {
     const e = JSON.parse(json);
+    // Who does not ask for paste gets it as keys, as from a terminal that knows nothing of it.
+    if (e.type === "paste" && !heard.paste) { for (const c of e.text) global.__event(JSON.stringify({ type: "key", key: { "\n": "Enter", "\t": "Tab", " ": "Space" }[c] ?? c, shift: /\p{Lu}/u.test(c) })); return; }
     if ("x" in e) { pointer.x = e.x; pointer.y = e.y; }
     if (e.type === "pointerdown") pointer.down = true;
     if (e.type === "pointerup") pointer.down = false;
