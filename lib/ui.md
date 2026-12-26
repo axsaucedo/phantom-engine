@@ -35,14 +35,14 @@ Each takes `id` (for tests), `off: true` (not usable), `style` and the options o
 | `ui.list(…)` | `items` (texts, or objects with `of: item => text`), `columns: ["name", { name: "days", width: 70, align: "right", of: item => text }]` makes it a table, `at`, `empty` is said when there is nothing, `onSelect(item, i)`, `onChoose(item, i)` for a double click or Enter | `items` `at` (-1 is none) `value` (the item) `off` |
 | `ui.bar({ File: [items], Edit: () => [items] })` | a function is asked again each time | |
 | `ui.menu([items], place)` | opens at `{ x, y }` of the stage, such as an event, or under a component | `close()` |
-| `ui.dialog({ title, text, body: [parts], buttons: { Save: f, Cancel: null } })` | Enter is the first button. One whose function gives back `false` leaves it open. `width` is 560 | `close()` |
+| `ui.dialog({ title, text, body: [parts], buttons: { Save: f, Cancel: null } })` | Enter is the first button. One whose function gives back `false` leaves it open. `width` is 560. `onClose()` comes however it is closed, also by Escape | `close()` |
 
 An item of a menu is `"-"` or `{ text, does, key, off, chosen }`. Keys of a bar work without opening it. After you have changed an object in a list, say `list.items = list.items`.
 
 ## Keys and the hand
 
 - **One component has the keys.** A click gives them to a field or a list, Tab and Shift+Tab go on to any component, `ui.focus(part)` gives them by hand and `ui.focus(null)` takes them. Escape closes the dialog or menu on top, or else leaves the field.
-- **Your own keys** go here and not into `on("key")`, which also hears what is typed into a field: `ui.keys({ Delete: remove, ArrowLeft: e => move(-1), "Shift+ArrowLeft": e => move(-10), "Ctrl+Z": undo, paste: e => put(e.text) })`. They come only when no component wants them and no dialog or menu is open.
+- **Your own keys** go here and not into `on("key")`, which also hears what is typed into a field: `ui.keys({ Delete: remove, ArrowLeft: e => move(-1), "Shift+ArrowLeft": e => move(-10), "Ctrl+Z": undo, paste: e => put(e.text) })`. They come only when no component wants them and no dialog or menu is open. Where you do listen to `on("key")` or `on("click")`, `ui.open` says whether a dialog or menu is open, and still does for the key that closes it.
 - A field has a cursor, Shift with arrows or the hand to mark, ctrl-a, ctrl-z, ctrl-y and paste. ctrl-c ends the application.
 - `ui.inside(node, e)` gives `{ x, y }` of an event as seen from a node, also in a group that is moved or scaled.
 - **To write in place** put a field into a space or a group in it: `space.add(f); f.x = 80; f.y = 20; f.place(200, 46); ui.focus(f)`, and take it away in `onLeave`: `f.remove()`.

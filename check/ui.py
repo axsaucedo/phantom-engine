@@ -107,4 +107,7 @@ def small(code):
 def fine(t, what): ok(what, not t.wrong(), t.wrong()); t.end()
 t = Test(script('const group = 1, rect = 2, path = 3, text = 4, polyline = 5, textWidth = 6, textHeight = 7, textLetters = 8, on = 9, performance = 10; load("ui.js"); ui.app(ui.column([ui.bar({ File: [{ text: "Quit", does() {}, chosen: true }] }), ui.field({ id: "f", value: "x" }), ui.label("Hello"), ui.list({ items: ["a"] })]));'))
 t.ask("wait 50", "click f", "key y", "wait 50"); fine(t, "names of the application do not reach the library")
+t = small("on('key', e => said.push(e.key + ' ' + ui.open)); ui.app(ui.column([ui.label('Hello')]));")
+js(t, "void ui.dialog({ title: 'Really?', buttons: { Yes: null }, onClose: () => said.push('closed') })"); t.ask("key Escape", "key x"); js(t, "void ui.dialog({ title: 'Really?', buttons: { Yes: null }, onClose: () => said.push('closed') })"); t.ask("key Enter", "wait 300", "key y")
+ok("a dialog says that it closed, and ui.open holds until its last key is over", js(t, "said") == ["closed", "Escape true", "x false", "closed", "Enter true", "y false"], js(t, "said")); fine(t, "  without a mistake")
 end()
