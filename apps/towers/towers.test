@@ -281,6 +281,13 @@ wait 300
 js if (g.towers.map(t => t.kind).join() !== "spark") throw Error("taken: " + g.towers.map(t => t.kind))
 # A time that is no number is not taken.
 js globalThis.again = () => { kept = sound({}); readKept(); opened = false; begin(9); go("start"); }; writeText(SAVE, JSON.stringify({ game: { level: 0, seed: 1, dice: 1, t: "5", coins: 10, lives: 3, wave: 4, killed: 0, towers: [] } })); again(); if (kept.game) throw Error("a time as text is taken")
+# A result without a date has an empty place there.
+size 100x31
+js kept = sound({ scores: [{ name: "Ada", level: 0, wave: 3, lives: 0 }] }); go("table"); 1
+wait 300
+expect text "Ada"
+expect no text "undefined"
+js kept = sound({}); store(); 1
 # Who watches is not stopped: when the frames stay away, a timer takes their place.
 js play(0); call(); 1
 wait 300

@@ -12,7 +12,7 @@ function sound(d) {
     && whole(o.coins, 0, 1e9) && whole(o.dice, 0, 2 ** 32) && whole(o.seed, 0, 2 ** 53) && whole(o.killed, 0, 1e6) && Number.isFinite(o.t) && o.t >= 0;
   return {
     best: LEVELS.map((_, i) => { const b = Array.isArray(d.best) && d.best[i]; return b && result(b) ? { wave: b.wave, lives: b.lives, won: !!b.won } : null; }),
-    scores: list(d.scores).filter(r => result(r) && typeof r.name === "string" && whole(r.level, 0, LEVELS.length - 1)).map(r => ({ name: plainWords(r.name).slice(0, 200), level: r.level, wave: r.wave, lives: r.lives, won: !!r.won, date: plainWords(r.date).slice(0, 10) })).sort(ranks).slice(0, 100),
+    scores: list(d.scores).filter(r => result(r) && typeof r.name === "string" && whole(r.level, 0, LEVELS.length - 1)).map(r => ({ name: plainWords(r.name).slice(0, 200), level: r.level, wave: r.wave, lives: r.lives, won: !!r.won, date: typeof r.date === "string" ? plainWords(r.date).slice(0, 10) : "" })).sort(ranks).slice(0, 100),
     name: typeof d.name === "string" ? plainWords(d.name).slice(0, 200) : "",
     game: fits ? { ...o, towers: list(o.towers) } : null,
   };
