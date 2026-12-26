@@ -33,6 +33,11 @@ try:
     f = data("live.json", [dict(id="x", project="/a/one", title="first one", work=[[NOW - 9000, NOW - 5000]])]); more = data("more.json", [dict(id="n", project="/a/two", title="second one", work=[[NOW - 300, NOW - 100]]), dict(id="x", project="/a/one", title="first one", work=[[NOW - 9000, NOW - 5000]])])
     holds("the data changes", f'expect text "first one"\ncopy {T}/torn.json {f}\nwait 800\nexpect text "first one"\nexpect text "is no list"\ncopy {more} {f}\nwait 800\nexpect text "second one"\nexpect no text "is no list"\n', "--data", f)
 
+    a, b = (dict(id=i, project="/a/" + i, title=i + " lane", work=[[NOW - 900, NOW - 100]]) for i in ("one", "two")); new = dict(a, id="new", project="/a/new", title="new lane")
+    f = data("order.json", [a, b]); more = data("more.json", [new, b, a])
+    _, out = test(f"copy {more} {f}\nwait 800\ntexts\n", "--data", f)
+    ok("lanes stay where they are and what is new comes to the top", re.findall(r'"(\w+) lane"', out) == ["new", "one", "two"], out)
+
     big = []
     for i in range(400):
         t = NOW - 9000 - i * 1450
@@ -41,8 +46,7 @@ try:
     ms = re.search(r"time: ([\d.]+) ms", out)
     ok(f"400 sessions with 100,000 calls: {ms and ms[1]} ms a frame", ms and float(ms[1]) < 16 and "wrong:" not in out, out)
 
-    # From a session file of Claude Code to the picture. run() takes real time, which the clock of a test does not wait for.
-    P = T / "home/.claude/projects/-work-shop"; P.mkdir(parents=True); now = time.time()
+    # From a session file of Claude Code to the picture.    P = T / "home/.claude/projects/-work-shop"; P.mkdir(parents=True); now = time.time()
     stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     line = lambda kind, t, content, **k: json.dumps({"type": kind, "timestamp": stamp(t), "cwd": "/work/shop", "message": {"role": kind, "content": content}, **k}, separators=(",", ":")) + "\n"
     (P / "one.jsonl").write_text(line("user", now - 600, "paint the shed", origin={"kind": "human"}) + line("assistant", now - 590, [{"type": "tool_use", "id": "q", "name": "AskUserQuestion", "input": {}}]))

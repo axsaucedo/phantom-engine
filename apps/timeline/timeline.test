@@ -19,12 +19,68 @@ move 2098,213
 expect text "Quiet"
 move 200,297
 expect text "worked 3 h, "
+# now goes on, and is followed
+move 2200,255
+expect text "to 14:00"
+wait 120000
+expect text "to 14:01"
+expect rest
 # the wheel zooms in at the pointer, down to a minute, and the scale has seconds then
 move 2083,255
 wheel 2083,255 -1
 wait 250
 expect text "Bash failed"
 expect rest
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wheel 2083,255 -1
+wait 250
+expect text "Bash failed"
+expect text "11:33:40"
+expect no hints
+# a drag moves it, and a pane of another size keeps the place
+drag 1500,700 1300,700
+expect text "11:33:50"
+size 100x31
+expect text "11:33:50"
+size 147x45
 # all of it, with the evening before the last
 key 0
 wait 250
@@ -35,10 +91,10 @@ click 1500,213
 wait 250
 expect text "At work now"
 expect text "Calls by tool"
-expect text "4 h 25 min"
+expect text "4 h 27 min"
 expect text "The button is too small"
 expect no hints
-# a goes through the requests
+# a goes through the requests, and those that are close together too
 key a
 key a
 wait 250

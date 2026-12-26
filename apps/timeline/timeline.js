@@ -32,10 +32,12 @@ const first = (list, t) => { let a = 0, b = list.length; while (a < b) { const m
 
 function take(text) {
   let d; try { d = JSON.parse(text); if (!Array.isArray(d.sessions)) throw 0; } catch { problem = "What was read is no list of sessions."; return rebuild(); }
+  d.sessions = d.sessions.filter(s => s?.work?.length);
+  // Lanes that he looks at stay where they are: only what is new comes to the top.
+  if (D) { const at = new Map(D.sessions.map((s, i) => [s.id, i])); d.sessions.sort((a, b) => (at.get(a.id) ?? -1) - (at.get(b.id) ?? -1)); }
   const had = D && now(); D = d; readAt = performance.now(); problem = "";
   const waits = new Set(d.waits ?? []), names = (d.names ?? []).map(clean), by = new Map();
   for (const s of d.sessions) {
-    if (!s?.work?.length) continue;
     s.asks = (s.asks ?? []).map(([t, w]) => [t, clean(String(w ?? "").replace(/<\/?[\w-]*>?/g, " ")) + ([...String(w ?? "")].length < 80 ? "" : " …") || "(no words)"]);   // sessions.py cuts at 80
     s.name = clean(s.title) || s.asks[0]?.[1] || "a session without words";
     s.folder = clean(s.project) || "no folder";
@@ -69,7 +71,7 @@ const worked = s => s.work.reduce((n, w) => n + w[1] - w[0], 0) + Math.max(0, un
 
 async function read() {
   const more = args.flatMap((x, i) => ["--days", "--home", "--cache"].includes(x) && args[i + 1] ? [x, args[i + 1]] : []);
-  try { take(await run("python3", here + "/sessions.py", ...more)); } catch (e) { problem = "sessions.py failed: " + clean(e?.message ?? e).slice(0, 200); rebuild(); }
+  try { take(await run({ limit: 600000 }, "python3", here + "/sessions.py", ...more)); } catch (e) { problem = "sessions.py failed: " + clean(e?.message ?? e).slice(0, 200); rebuild(); }
   setTimeout(read, D?.sessions.some(s => s.state) ? 15000 : 60000);
 }
 
@@ -267,7 +269,8 @@ function draw() {
   }
   for (const n of away.children.slice(i)) n.visible = false;
   for (const k in layer) layer[k].d = d[k] || "M0 0";
-  const x = X(now()); Object.assign(nowLine, { x: x - 1, height: bottom - top, visible: x >= left && x <= right() }); Object.assign(nowDot, { x, y: top - 1, visible: nowLine.visible });
+  // A place further out than 100,000 is a mistake to the engine, and at a minute a pane now is further out than that.
+  const x = X(now()), on = x >= left && x <= right(); nowLine.visible = nowDot.visible = on; if (on) { Object.assign(nowLine, { x: x - 1, height: bottom - top }); Object.assign(nowDot, { x, y: top - 1 }); }
   wash.visible = !!chosen; if (chosen) Object.assign(wash, { x: 8, y: chosen.y - view.y + 1, width: right() - 16, height: chosen.h - 2 });
   story.x = W - view.p * side; story.visible = view.p > 0; if (page) page.y = -view.s;
   const ask = probe?.ask && goal.p ? askAt[chosen.s.A.indexOf(probe.t)] : null;
@@ -285,7 +288,7 @@ function tally(calls) {
 const span = (a, b) => long(b - a) + ", " + (dayOf(a) + " " + clock(a, b - a < 120)) + " to " + (dayOf(a) === dayOf(b) ? "" : dayOf(b) + " ") + clock(b, b - a < 120);
 function what(s, x, high) {
   ready(s); const px = pace(), t = view.a + (x - left) * px, near = 4 * px;
-  const ask = s.asks.find(a => Math.abs(a[0] - t) <= (high ? 7 : 3) * px); if (ask) return [ask[1], "asked " + dayOf(ask[0]) + " " + clock(ask[0], true)];
+  const off = a => Math.abs(a[0] - t), ask = s.asks.reduce((a, b) => a && off(a) <= off(b) ? a : b, null); if (ask && off(ask) <= (high ? 7 : 3) * px) return [ask[1], "asked " + dayOf(ask[0]) + " " + clock(ask[0], true)];
   if (s.waiting <= t && t <= now()) return ["Waits for you", span(s.waiting, now())];
   const w = s.waited.find(w => w[0] - near <= t && t <= w[1] + near); if (w) return ["Waited for you", span(...w)];
   // A call that is wide enough to be seen as a bar goes before the marks on it, and a failed one before the others.
