@@ -92,7 +92,7 @@ for line in sys.stdin:
 - Print the whole scene every time, never a change. A node with the same `id` stays the same node: its animations go on, and with `"transition": 300` its numbers glide to the new ones.
 - The first event is `{"type": "resize", "width", "height", "cols", "rows"}`, and it comes again whenever the pane changes. Then `click pointerdown pointerup wheel` with `id` (null on empty ground), `x`, `y`, and `key`. A node hears the hand if it or a group round it has `"interactive": true`. One with `"draggable": true` follows the hand by itself, and at the end you get `{"type": "drop", "id", "on", "nodeX", "nodeY"}`. It glides back unless your next scene has it there.
 - With `"fps": 30` on the stage you also get `{"type": "frame", "t": seconds, "dt": seconds}` and `pointermove`. Leave it out if `animate` and `transition` are enough: then nothing runs when nothing moves.
-- `{"quit": 0}` as a line ends e2d with that code. Your last scene stands if you end without it. At ctrl-c you get SIGTERM, and have half a second before you and all that you started are killed.
+- `{"quit": 0}` as a line ends e2d with that code. Your last scene stands if you end without it. At ctrl-c you get SIGTERM, and have half a second before you and all that you started are killed. A `quit` that you print then is not heard.
 - Standard output is only for scenes. What goes to standard error is shown if the program ends.
 
 ## The look
