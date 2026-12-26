@@ -152,6 +152,24 @@ size 149x50
 key Space
 wait 400
 
+# U and D are named only while there is more to read, also after another size and when the agent goes.
+set live.json 0.message "The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. The build ended with three errors in the shader of the orb, and each of them names a line that was changed by the last merge of the evening, so please say whether the merge goes back or the shader is mended first. "
+wait 800
+click card-home
+size 60x41
+wait 300
+expect text "read on"
+size 300x90
+wait 300
+expect no text "read on"
+size 60x41
+wait 300
+set live.json 0.state "none"
+wait 800
+expect no text "read on"
+size 149x50
+wait 300
+
 # None and eighty, in all sizes. In the map of no agents nothing moves.
 copy agents/0.json live.json
 wait 800

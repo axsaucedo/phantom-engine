@@ -270,6 +270,7 @@ function drawPanel() {
   const key = JSON.stringify([side, chosen, readFrom, counts, a && [a.name, a.state, a.message, age(a), a.parent?.name], wait.map(b => [b.id, b.name, what(b), age(b)])]);
   if (key === panelKey) return;
   panelKey = key;
+  const more = !!readMax;
   clear(panel);
   const inner = side.w - 2 * PAD, x = PAD, end = side.h - 20;
   panel.x = side.x; panel.y = side.y;
@@ -283,7 +284,8 @@ function drawPanel() {
   const apart = Math.min(26, (inner - (at - x) - counts.reduce((s, c) => s + 30 + textWidth(String(c[1]), 23), 0)) / counts.length);
   for (const [s, n] of counts) { const g = panel.add(sign(s, 11)); g.x = at; g.y = y + (wide ? 4 : 8); panel.add(label(String(n), at + 30, y + (wide ? 0 : 3), 23, INK)); at += 30 + textWidth(String(n), 23) + apart; }
   y += wide ? 60 : 54;
-  if (a) y = drawDetail(a, x, y, inner, wide && wait.length ? end - 72 - 88 * Math.min(3, wait.length) : end) + 30;
+  if (a) y = drawDetail(a, x, y, inner, wide && wait.length ? end - 72 - 88 * Math.min(3, wait.length) : end) + 30; else readMax = 0;
+  if (more !== !!readMax) drawFooter();
   if (y + 130 > end && a) return;
   panel.add(label(wait.length ? "Waiting for you" : "Nobody waits for you", x, y, 22, DIM, { fontWeight: 600 }));
   y += 42;
