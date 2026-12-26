@@ -12,6 +12,8 @@ if ! has home; then
   # Who closed only the agent gets a new one beside what is still there.
   has home-view && beside="--right home-view"
   if [ -n "$HOME_COMMAND" ]; then "$ph" new -n home $beside -- sh -c "$HOME_COMMAND"; else "$ph" new -n home $beside; fi >/dev/null || exit 1
+  # It came at the right of home, and the agent stands at the left.
+  [ -z "$beside" ] || "$ph" swap-pane home --back >/dev/null
 fi
 has home-view || "$ph" new -n home-view --right home -- "$e2d" "$here/home.js" >/dev/null || exit 1
 "$ph" focus home >/dev/null
