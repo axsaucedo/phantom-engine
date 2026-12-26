@@ -1,6 +1,6 @@
 // What is round a game: the choice of a level, the table of names, and a question.
 const home = stage.add(group({ id: "home" }));
-let view = "start", lane = 0, asking = null, mark = -1, ended = null, scroll = 0, rows = null;
+let view = "start", lane = 0, asking = null, mark = -1, ended = null, scroll = 0, rows = null, seek = false, shown = 0;
 const begun = () => g.wave > 0 || g.towers.length > 0;
 const underWay = () => opened && !g.over && begun() ? snap() : kept.game;
 const openLevel = i => i === 0 || !!(kept.best[i - 1] && kept.best[i - 1].won);
@@ -9,7 +9,7 @@ const HOMEKEYS = {
   table: { ArrowUp: () => scrollBy(-1), ArrowDown: () => scrollBy(1), PageUp: () => scrollBy(-rows.seen), PageDown: () => scrollBy(rows.seen), Home: () => scrollBy(-1000), End: () => scrollBy(1000), m: () => go("start"), Escape: () => go("start"),
     r: () => ended && play(ended.level), n: () => ended && ended.level < 2 && openLevel(ended.level + 1) && play(ended.level + 1), q: () => quit(0) },
 };
-function go(to) { view = to; hot = null; asking = null; layout(); if (to !== "game") { home.alpha = 0; home.to({ alpha: 1 }, 200, "ease-out"); } }
+function go(to) { view = to; hot = null; asking = null; seek = to === "table"; layout(); if (to !== "game") { home.alpha = 0; home.to({ alpha: 1 }, 200, "ease-out"); } }
 function stepLane(n) { lane = Math.max(0, Math.min(2, lane + n)); layout(); }
 function want(i) {
   lane = i;
@@ -93,7 +93,10 @@ function buildTable(w, h) {
   if (!all.length) say(box, W / 2, seen * rh / 2 - u(14), 22, "Nobody stands here yet", { fill: DIM, align: "center" });
   rows = { inner, bar, seen, rh, most: Math.max(0, all.length - seen) };
   box.on("wheel", e => scrollBy(e.deltaY * 3));
-  if (mark >= 0 && (mark < scroll || mark >= scroll + seen)) scroll = mark - Math.floor(seen / 2);
+  // One's own line is brought into sight when the table opens, and stays there in a new size of the pane unless it was scrolled away.
+  const inSight = (from, n) => mark >= from && mark < from + n;
+  if (mark >= 0 && (seek || inSight(scroll, shown)) && !inSight(scroll, seen)) scroll = mark - Math.floor(seen / 2);
+  seek = false; shown = seen;
   scrollBy(0, true);
   const by = top + seen * rh + pad, third = Math.min(u(230), (W - 2 * pad) / 3);
   wordButton(home, "levels", x0, by, third, "m", "levels", () => go("start"));

@@ -288,6 +288,22 @@ wait 300
 expect text "Ada"
 expect no text "undefined"
 js kept = sound({}); store(); 1
+# Another size of the pane leaves the table where it was scrolled to.
+size 100x31
+js kept.scores = sound({ scores: Array.from({ length: 100 }, (_, i) => ({ name: "Player " + i, level: 0, wave: 5, lives: 0, won: false, date: "2026-12-26" })) }).scores; mark = 60; go("table"); 1
+wait 300
+key Home
+key ArrowDown
+wait 300
+size 100x34
+wait 300
+js if (scroll !== 1) throw Error("the table jumped to " + scroll)
+# A line of one's own that was in sight stays in sight in a smaller pane.
+js mark = 20; scroll = 1; go("table"); 1
+size 100x31
+wait 300
+js if (mark < scroll || mark >= scroll + rows.seen) throw Error("the own line is out of sight")
+js kept.scores = []; 1
 # Who watches is not stopped: when the frames stay away, a timer takes their place.
 js play(0); call(); 1
 wait 300
