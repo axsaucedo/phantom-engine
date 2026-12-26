@@ -1,6 +1,6 @@
 # Getting started with e2d and its four projects
 
-**What was checked:** no fresh reader has been through this version yet. The commands of parts 6 and 7 were run by a fresh agent on 2026-12-26, with the version before. Whatever has not been run says so beside it.
+**What was checked:** no fresh reader has been through this version yet. The commands of part 7 were run by a fresh agent on 2026-12-26, with the version before. Whatever has not been run says so beside it.
 
 ## 1. What it is
 
@@ -48,7 +48,7 @@ These are the decisions that shape everything else.
 
 2. **Skia draws, on the graphics card.** The option that lost was to write all of the drawing ourselves. That would be a program of 2 MB with nothing from others in it, and it ran. But a panel of moving waves took 93% of a processor core, and with Skia it takes 8%. The price is a larger program, 110 to 260 MB of memory, and that we cannot mend a fault inside Skia.
 
-3. **Rust for the engine.** C and Zig were a little faster in one test. But they bring no library that Rust cannot use too, and all that we had was in Rust. It ties the engine to Macs, since it speaks to Apple's graphics directly.
+3. **Rust for the engine.** C and Zig were a little faster in one test. But they bring no library that Rust cannot use too, and all that we had was in Rust. It ties the engine to Macs, since it speaks to Apple's graphics directly. **Mac only is a design choice,** which you confirmed on 2026-12-26, and not something left undone.
 
 4. **JavaScript for the projects, and not a language of our own.** Godot, a well-known game engine, has a language of its own, which is pleasant for people who use it for years. Here the authors are agents. They have read more JavaScript for pictures than anything else, so they write it from memory. And every Mac has it built in, so there is nothing to install.
 
@@ -58,7 +58,7 @@ These are the decisions that shape everything else.
 
 7. **A whole picture each time, and none when nothing moves.** e2d paints the full pane as one picture and hands it to the terminal, up to 60 times a second under your hand, 20 times for what moves by itself, and never when nothing changes. The option that lost sends only the part that changed. It is cheaper for small things, but ph sometimes showed new parts beside old ones. A related fault gave you the lines across the picture in the first trials: the terminal was still reading a picture while the next was written over it. That is mended.
 
-8. **Checking is a part of the engine and not an extra.** An agent has no eyes on your screen. So the engine itself can run a scene without a screen, click in it, and say what is wrong. The options that lost were screenshots of a real window, which are slow and take your focus, and asking you each time. Part 4 shows how it works.
+8. **Checking is a part of the engine and not an extra.** An agent has no eyes on your screen. So the engine itself can run a scene without a screen, click in it, and say what is wrong. The options that lost were screenshots of a real window, which are slow and take your focus, and asking you each time. Part 5 shows how it works, and where it is still thin.
 
 ## 3. The interface
 
@@ -67,6 +67,10 @@ These are the decisions that shape everything else.
 ```sh
 tmp/target/release/e2d page
 ```
+
+**Is this Node?** No. macOS has the JavaScript of Safari built in, as a library named JavaScriptCore, and e2d carries your file into it. So there is no `import`, no npm package and no web page. A file may read and write files, start programs and load other files beside it. It has no network of its own. You decided that this needs no fence for now.
+
+**Does the speed of JavaScript hold the engine back?** For most scenes, no. JavaScript only says what is where. The drawing, the glides, the light and the search for what you clicked are done in Rust and on the graphics card. In a small scene the script took 0.1 of 1.2 milliseconds a picture. Timeline with 100,000 calls takes 6.7 milliseconds for all of it, and 60 pictures a second leave 16. It will hold us back when a script itself works out thousands of things for every picture, such as a game with thousands of moving parts. We have not measured where that begins, and it is first on the list in part 10.
 
 The program itself has five commands:
 
@@ -98,14 +102,15 @@ ball.on("click", async () => {
 });
 ```
 
-- **`const ball = ...`** puts a circle on the `stage`, which is what the pane shows. The stage is 1600 wide and 1000 high in any pane. `draggable: true` is all that it takes to follow your hand. `ball` is now a living thing: change `ball.y`, and it stands elsewhere.
+- **`const ball = ...`** puts a circle on the `stage`, which is what the pane shows. Yes, `stage` is a global that the engine puts there before your file runs, like `document` in a browser. So are `circle`, `onFrame` and the others. The stage is 1600 wide and 1000 high in any pane. `draggable: true` is all that it takes to follow your hand. `ball` is now a living thing: change `ball.y`, and it stands elsewhere.
+  It is a circle only because a ball is round. There are also `rect`, `ellipse`, `arc`, `line`, `polyline`, `polygon`, `path` for any outline as in SVG, `text`, `image`, `particles` and `shader`, and `group` to hold several. Many engines cut all of these into triangles and show the corners when you zoom. Skia draws the true curve at every size, so a circle stays a circle.
 - **`const label = ...`** puts the words "0 hits" at the top, in the middle.
 - **`let speed = 0, hits = 0`** are two plain numbers of our own.
 - **`onFrame(...)`** is called for each picture. `dt` is the time since the last one, in seconds.
 - **`if (pointer.down) return`** lets the ball rest in your hand while you hold it.
 - **`speed += 1800 * dt; ball.y += speed * dt`** is gravity: it gets faster, and moves by its speed.
 - **`if (ball.y > 900)`** is the floor: the ball turns round and loses a fifth of its speed.
-- **`ball.on("click", ...)`** says what a click does. The next line throws it upwards and writes the new count.
+- **`ball.on("click", ...)`** says what a click does. This is the events framework, and it is small: `click`, `pointerdown`, `pointerup`, `wheel`, `drag` and `drop` on any shape, and `key`, `resize` and `pointermove` for the whole. A click goes to the shape, then to the group round it, as on a web page. The next line throws it upwards and writes the new count.
 - **`await ball.to({ scale: 1.4 }, 100)`** makes it larger, in 100 milliseconds, and waits for that. The last line brings it back in 500, with a bounce.
 
 There is no window to open, no drawing, and nothing about terminals.
@@ -135,6 +140,12 @@ for line in sys.stdin:
 - **`for line in sys.stdin`** waits for what comes back. When you click or change the size of the pane, e2d sends one line that says so.
 - **The `if` lines** remember the size of the pane, count a click on the ball, and leave out everything else. Then `show` prints the scene again, all of it. The program never says what changed: e2d sees that by itself, and `"transition": 300` lets the ball glide to its new place.
 
+**Why does Python not have the same `stage`?** You are right that the two doors are not equal. Through the second one there is no `stage`, no `ball.on("click")` and no `onFrame`. A program gets lines of text and has to sort them itself, and it cannot ask how wide a word will be. We built it as the smallest thing that works for every language, in about 60 lines.
+
+A small Python library could give the same words: `stage.add(circle(...))`, `ball.on("click", ...)`, `ball.to(...)`. Under it the same JSON would travel. It is not very complex, perhaps 200 to 300 lines, which is a guess. The real price is that every new word of the engine must be added twice, taught twice and checked twice. And it stays slower for motion in each picture, since every step goes from one program to another and back.
+
+**I recommend it for Python only,** with exactly the same names, and plain JSON for all other languages. An agent then learns one set of words. It is question 1 in part 9.
+
 **Which of the four projects uses which door:**
 
 | Project | Written as | Where its facts come from |
@@ -161,9 +172,9 @@ const out = await run("python3", here + "/scan.py", source);
 root = JSON.parse(out).tree;
 ```
 
-`run` starts any program and gives back what it printed. `here` is the folder of the script. home does the same with `ph ls --json`, once a second.
+**Why does JavaScript start Python here?** The script inside e2d draws, and it has no word to walk through a folder. Any program can do that part. We took Python since it is on this Mac, and it could be Go or a shell line. `run` starts any program and gives back what it printed. `here` is the folder of the script. home does the same with `ph ls --json`, once a second.
 
-**Step 2: draw them.** For each folder and file, a function adds a rectangle and a name to the stage, with `rect` and `text`, as in the small example. When you go into a folder, it draws that one.
+**Step 2: draw them.** For each folder and file, a function adds a rectangle and a name to the stage, with `rect` and `text`, as in the small example. When you go into a folder, it draws that one. **What draws them:** disk.js only adds them to the stage. After that e2d sees that the stage has changed, and Skia paints it. No line of disk.js draws.
 
 **Step 3: say what the hand does.** This is from disk.js, also shortened:
 
@@ -175,7 +186,7 @@ on("key", ({ key }) => {
 });
 ```
 
-`scan`, `enter` and `out` are functions of disk itself. The engine only says which key it was.
+`scan`, `enter` and `out` are **not** words of the engine. They are functions that stand further up in disk.js: `scan` is step 1, `enter` goes into the block that is chosen, and `out` goes up one folder. From the engine come only `on`, and which key it was.
 
 **Step 4: watch it while you write.** Start it in one pane, and change the file in another. Each time you save, it starts anew by itself:
 
@@ -185,7 +196,17 @@ make -C engine-2d disk A=apps/disk/made.json
 
 ![Blocks as large as what they hold](docs/pictures/disk.png)
 
-**Step 5: write down what must be true.** A test is a list of plain commands. This is the beginning of disk.test, for a made-up folder whose sizes we chose by hand, so that the right answers are known:
+**How it reaches the world outside.** There are three ways, and all four projects live on them:
+
+- **From JavaScript, start a program:** `run("ph", "ls", "--json")`. This is how home knows your agents.
+- **From JavaScript, watch a file:** `onFile("data.json", ...)` is called when somebody else changes it. So an agent can steer a scene by writing a file.
+- **From outside, be the program:** monitor runs make itself, and prints scenes about it.
+
+For anything on a network you take one of these, for example `run("curl", ...)`.
+
+**Step 5: look at it.** This is where `e2d look` comes in, before any test. It makes a picture for the agent and lists what is wrong. Part 5 shows it.
+
+**Step 6: write down what must be true.** A test is a list of plain commands. This is the beginning of disk.test, for a made-up folder whose sizes we chose by hand, so that the right answers are known:
 
 ```
 expect text "1000 MiB"
@@ -209,35 +230,39 @@ ok    disk.test, 71 expectations
 0 failed
 ```
 
-### How an agent does the same
+## 5. How an agent checks its work
 
-You ask in your own words, and name the page. For example:
+You asked whether this is really it. **It is a good base, and it is not yet a good framework.** Here is what is there, what is thin, and what I would build.
 
-> Run `tmp/target/release/e2d page` and read it. Then build a scene that shows the weather of a week from the file week.json. After each change run `e2d look` and look at the picture. Write a test for what a click does.
-
-The agent never sees your screen. It works in this loop:
-
-![How an agent works](docs/pictures/loop.png)
+![The loop of an agent](docs/pictures/loop.png)
 
 ```mermaid
 flowchart TD
-    page["reads the page, once"]
-    write["writes or mends the file"]
-    look["e2d look<br/>mistakes, hints and a picture"]
-    test["e2d test<br/>clicks, and compares"]
+    write["the agent writes or mends the file"]
+    look["e2d look"]
+    eyes["a picture: moments and sizes"]
+    data["text: mistakes with their line, hints, cost"]
+    test["e2d test: clicks, types, asks"]
+    facts["text: each shape and value, what changed, ok or wrong"]
     breaker["another agent tries to break it"]
-    you["you look at it, and feel it"]
-    page --> write
+    you["you look and feel"]
+    checks["21 checks of the engine itself"]
     write --> look
-    look -->|something is wrong| write
-    look -->|nothing is wrong, and it looks good| test
-    test -->|not as expected| write
-    test -->|all as expected| breaker
+    look --> eyes
+    look --> data
+    eyes --> test
+    data --> test
+    test --> facts
+    facts -->|something is wrong| write
+    facts -->|all is as expected| breaker
     breaker -->|found a fault| write
     breaker -->|found nothing| you
+    checks -.->|say that look and test can be trusted| test
 ```
 
-**It looks.** `e2d look` takes under a second. This is what it said of a small scene with one ball:
+### What the agent gets back
+
+**Is `look` a picture, or can a program read it? Both.** It writes one picture for the eyes of the agent, and prints lines that it can read:
 
 ```
 scene: 3 nodes on a stage of 1600 by 1000, in a pane of 2352 by 1470 pixels
@@ -246,39 +271,55 @@ hints: none
 motion: at rest, which costs nothing
 ```
 
-With it comes one picture: the scene at three moments above, and in three other sizes of a pane below. The agent looks at that picture.
-
 ![What an agent looks at](docs/pictures/hello-look.png)
 
-**It tries the hand.** `e2d test` runs a list like the one of disk above. The seconds in it are not real ones, so a test of ten seconds takes a fraction of one.
+**`test` is also the debugger.** An agent can stop at any moment and ask. `tree` prints every shape with its values, and `find` says where one is:
 
-### What stops a wrong result
+```
+group stage at 0.0,0.0 background="#0d0718" height=1000 width=1600
+  text n2 at 800.0,90.0 align="center" fill="#f1eaff" fontSize=56 text="Drag me, or click"
+  circle ball at 800.0,500.0 draggable=true fill="#a870ff" glow=60 interactive=true r=90
+circle ball from 710,410 to 890,590 on the stage
+```
 
-Three kinds of mistakes, each with what e2d really answered when I made it on purpose today, in small scenes that are not in the repository.
+There are also `texts` for all words, `changes 500` for what is another half a second later, `time` for the cost, and `console.log` in the script. I ran `tree`, `find`, `changes` and `time` today.
 
-**A misspelled word** is told with its line, and with what was possible. Nothing fails in silence:
+**A mistake is told with its place.** I made this one on purpose:
 
 ```
 wrong: Error: a node has no event "clik". It has: click pointerdown pointerup wheel drag drop. Keys come to on("key", f) (wrong.js:13:11)
 ```
 
-**Something that runs but looks bad** comes as a hint: letters too small, words cut off or on top of each other, a button too small to hit.
+### Where the tests sit
 
-```
-hint: too small to read in this pane: n9 "Build a scene": its letters have 18 pixels, those of the terminal 26
-```
+There are two kinds, and the last version of this guide mixed them up.
 
-**Something that looks right but does the wrong thing** is found by the test. Here a click no longer ticked a row in a list:
+- **Tests of a project,** such as disk.test above. The agent that builds the project writes them.
+- **The 21 checks of the engine and the projects.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
 
-```
-wrong: expected text Done: Build a scene, but there is: "Today" "Done: Read the guide" "Build a scene" "Let an agent build one"
-```
+### What is strong, and what is thin
 
-**What it cannot stop:** a test finds only what somebody thought of. So for each of the four projects a second agent, which had not built it, tried to break it. Those found 7, 9, 12 and 13 faults in projects that had passed all of their own checks. And no machine says whether it is beautiful or feels right. That stays with you.
+**Strong:** it needs no screen, takes less than a second, runs on a clock of its own, and names each mistake. That is why agents look after every change. Two fresh agents built a working application from the page alone, and the four projects followed.
 
-The engine and the four projects have 21 checks of their own, and disk.test is one of them. All together take about ten minutes.
+**Thin, and you saw it:**
 
-## 5. How it fits together, in one click
+- **The tests are hardcoded.** They say "click at 850,300" and "expect 60.0% of work". Move a block, and the test breaks though nothing is wrong.
+- **They are a flat list.** There is no loop, no variable, and no way to work out what should be there.
+- **They find only what the author thought of.** Other agents then found 7, 9, 12 and 13 faults in projects whose own tests all passed. This is the strongest proof that the tests alone are not enough.
+- **Hints cry wolf at times.** Builders reported false ones for lists that scroll and for windows that lie over other things. I have not tried again which of them are left.
+- **Never measured:** whether an agent makes fewer mistakes with this than with plain screenshots. We believe it, and have no number.
+
+### What a better framework would be
+
+1. **Tests in the same JavaScript as the scene,** with the same words. So a test can loop over all blocks, and work out what must be true.
+2. **Rules in place of fixed answers.** For disk: "the blocks inside a folder add up to the folder", at every size and after every click. The engine then tries hundreds of random clicks, keys and sizes by itself, and reports the shortest way to break a rule. This does by machine a part of what the breakers did by hand.
+3. **One call that gives everything as data:** `look` with the whole tree in it, so that an agent need not read a picture to learn that two boxes overlap.
+4. **Compare with the last good one:** what differs from the picture and the tree that somebody approved.
+5. **Record and replay:** you click until it goes wrong, and the agent gets exactly that as a test.
+
+**I would build 1 and 2 first.** Then I would measure it: plant faults in a project, and count how many a fresh agent finds with and without. It is question 2 in part 9.
+
+## 6. How it fits together, in one click
 
 What happens when you click a card, from top to bottom. It takes about 7 ms from your hand to the new picture leaving e2d.
 
@@ -302,271 +343,172 @@ sequenceDiagram
     Note over engine: nothing moves any more, so no more pictures and no cost
 ```
 
-## 6. See the first project
+## 7. The four projects: what each taught
 
-This starts home, the project that shows your agents, but with made-up agents, so that there is something to see at once. It takes about a second.
+They were built to test the engine from four sides. Each builder was a fresh agent that had only the page, and wrote down where the engine failed. Ctrl-c ends each.
+
+### Home: is it good enough to be always on?
+
+**Tests:** a shader, live facts once a second, and long hours in a tab.
+
+**Taught:** motion is what costs, and not in our program but in the window: 6% of a processor core at rest, 35% with the orb moving. So what moves by itself goes at 20 pictures a second, and all stops after a minute.
+
+**Found:** arrow keys did not arrive at all, which is mended. A hidden shape could keep the picture awake. And no program is told that nobody is looking at its tab, so it goes on for nobody.
+
+![The orb](docs/pictures/home-orb.png)
 
 ```sh
 make -C engine-2d home A="--data apps/home/agents/12.json"
 ```
 
-`12.json` is a list of twelve made-up agents: their names, what each does, and which of them wait. You never need such a file. Without `A=...`, home asks your ph once a second which agents run, and shows those. If none run, the orb is purple and says "No agents are open".
+`12.json` is a list of twelve made-up agents. Without `A=...` it shows yours. Space opens the map.
 
-You should see the orb. It moves, and two small amber lights go round it, one for each agent that waits for you.
+### Timeline: how much can it draw?
 
-![The orb](docs/pictures/home-orb.png)
+**Tests:** very wide scenes, long text, and 100,000 marks at once.
 
-Press **Space**: the map comes. Press **Tab**: it goes to the first that waits, `parser`, and the side says what it wants. Now it looks like the picture at the top of this page. Press **Space** again to go back. Enter would go to the pane of an agent, but these have none. **Ctrl-c** ends it and gives you the terminal back.
+**Taught:** 100,000 separate shapes are too many, but one `path` with all marks of a colour is cheap: 6.7 milliseconds a picture. The author has to know that, and the page says it now.
 
-## 7. The four projects, one by one
+**Found:** no number may be over 100,000, which one meets when zooming far in. What scrolls needs a cover above and below, since cutting off does not cut the glow.
 
-Ctrl-c ends each of them. `h j k l` or the arrows move, and Escape lets go or goes back.
-
-### Home: your own agents in a tab
-
-It opens a tab with a shell or an agent at the left and home at the right. If the tab is there already, it goes to it.
-
-```sh
-make -C engine-2d tab
-```
-
-You should see the orb of the agent at the left. Until an agent runs there, it is a plain shell and the orb is idle. **Your keys go to the left pane first. Click the orb once: that opens the map, and from then on Space, Tab and the others reach home.** The pane is narrow, so the list of who waits stands below the map and not beside it. Ctrl-c ends home once you have clicked it, and the same command brings it back. **Take care:** without the click, Ctrl-c goes to the left pane and can end the agent there.
-
-To start with an agent, put its command in front, when the tab is not open yet. This starts the program `claude` itself, and not a shell function of yours with that name. Nobody has tried it with the real one:
-
-```sh
-HOME_COMMAND=claude make -C engine-2d tab
-```
-
-The orb is one agent and the map is all of them:
-
-| The orb | means |
-|---|---|
-| breathes, purple | the agent is idle |
-| swirls, blue | it works |
-| pulses, amber | it waits for you |
-| calm, green | it is done |
-| shivers, red | it failed |
-| small lights round it | one for each other agent that waits |
-
-| On the map | means |
-|---|---|
-| a card | an agent, below the one that opened it |
-| an amber link | leads to one that waits |
-| the side | who waits, with the longest wait at the top |
-
-| Key | Hand | |
-|---|---|---|
-| Space | click the orb | the map, and back |
-| Tab | click in the list at the side | the next that waits for you |
-| arrows, or h j k l | click a card | choose an agent, and read all that it says |
-| Enter | click it again | **go to its pane** |
-| + - | wheel | zoom |
-| | drag | move the ground |
-| F | | see all of them |
-| Escape | click the ground | let go. Escape once more goes back to the orb |
-
-Verified: run by a fresh agent on 2026-12-26, with twelve made-up agents and every key, and `make tab` with two stand-in agents, where Enter went to the right pane. Nobody has seen it with real agents that work, wait and fail.
-
-### Timeline: what your agents did
-
-One lane for each session of Claude Code, grouped by project, for the last 7 days. It reads the session files and never writes to them. The first start takes about ten seconds, and later ones about one, since it keeps a small summary of each file in `~/Library/Caches/e2d-timeline`.
-
-```sh
-make -C engine-2d timeline
-```
-
-To see it with made-up sessions first:
+![A session and its story](docs/pictures/timeline-story.png)
 
 ```sh
 make -C engine-2d timeline A="--data apps/timeline/sample.json"
 ```
 
-Press **j**, then **Enter**, for the story of the first session:
+### Disk: smooth zoom, and ugly names
 
-![A session and its story](docs/pictures/timeline-story.png)
+**Tests:** many nested blocks, gliding into one, and every odd file name there is.
 
-| In a lane | means |
-|---|---|
-| a small pink light above | you asked something |
-| dark purple | the agent works |
-| bright purple | it calls a tool. One call is a thin tick, and calls close together make one block. Zoom in to see each |
-| red at the foot | the part of those calls that failed |
-| a thin line | nothing happened |
-| amber | it waits for you |
+**Taught:** real data breaks what made-up data does not. A file name with a broken letter made the whole picture fail.
 
-| Key | Hand | |
-|---|---|---|
-| + - | wheel | zoom, from all days to a minute |
-| h l | drag | earlier and later |
-| j k | | choose a lane |
-| page down, page up | wheel over the names | move the list, when there are more lanes than fit |
-| a | | from one thing that you asked to the next |
-| Enter | click | the story of a session, and Escape closes it |
-| / | click the field | find a project or words of what you asked |
-| n p | point at it | from mark to mark, with what it was |
-| 0, Space | | all of it, and back to now |
+**Found:** a glide could not change width and height by different amounts, which is mended. There is **no clipboard:** a scene can show a path, but you cannot copy it. And text in a picture cannot be selected.
 
-Verified: run by a fresh agent on 2026-12-26, every key with the made-up sessions, and the start with the real ones.
-
-### Disk: where the space goes
-
-Blocks inside blocks, each as large as what it holds. The colour is the kind of file. It only reads, and it cannot delete.
-
-```sh
-make -C engine-2d disk A=engine-2d
-```
-
-Put any folder after `A=`. A made-up one, the same as in the picture:
+![Blocks as large as what they hold](docs/pictures/disk.png)
 
 ```sh
 make -C engine-2d disk A=apps/disk/made.json
 ```
 
-![Blocks as large as what they hold](docs/pictures/disk.png)
+### Monitor: is the second door real?
 
-| Key | Hand | |
-|---|---|---|
-| arrows, or h j k l | point at a block | its path, size and share |
-| Enter | click | go in |
-| Escape | click a name at the top | go out |
-| / | click "find" | find by a part of the name |
-| c | click "path" | show the path as a shell takes it. It is not copied |
-| r | click "scan again" | scan again, and stay where you are |
+**Tests:** a Python program that prints scenes, a graph that changes fast, and output that never ends.
 
-Verified: run by a fresh agent on 2026-12-26, all of the table on the made-up folder. On this repository it only started it and looked. An earlier agent reported that 2,555 folders have the same size as in `du`, to the byte.
+**Taught:** the second door was the weakest part of the engine. Nearly all that was wrong there came out here.
 
-### Monitor: a run of make as it happens
+**Found:** e2d did not end when the program ended, and killed it without a warning. Both are mended. Still open: a program cannot ask how wide a word is, so monitor carries its own table of letter widths. And a test of a program runs in real time, so it is slower and less exact.
 
-Each step is a card that lights up when it runs. Below stands what it says. Your makefile stays as it is. `monitor.py` ends with the same code as make (`make monitor` always ends with 0, since it is only for looking).
-
-A made-up build that fails on purpose, 13 seconds:
+![A build that failed](docs/pictures/monitor-failed.png)
 
 ```sh
 make -C engine-2d monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"
 ```
 
-While it runs:
+## 8. What we learned
 
-![A build that runs](docs/pictures/monitor.png)
+- **One page is enough for an agent.** With words that it knows from the web, it writes a working scene without an example of ours. None of the first four had trouble with the language.
+- **The terminal is the dear part, not our drawing.** Ghostty's cost follows the number of dots a second, and what is in the picture hardly matters. So fewer and smaller pictures help, and faster drawing does not.
+- **Send whole pictures.** Sending parts saved 44% for a small moving sign, but ph now and then showed parts of two moments together.
+- **Who builds does not see what a breaker sees.** Every project passed its own checks, and a fresh agent still found many faults. The worst were about truth and time, such as "nobody waits for you" when home could not know.
+- **A check can be wrong too.** Our stand-in for the terminal once reported a fault that was its own.
+- **The engine must protect the Mac.** A shader with an endless loop can freeze the screen. So the engine refuses a loop whose end it cannot see, and stops a script after 2 seconds.
 
-And at the end. The red one is chosen for you, with the line that says why:
+## 9. Limits, what you decided, and what is open
 
-![A build that failed](docs/pictures/monitor-failed.png)
+### Limits of the engine
 
-For a real makefile, start it in the folder of that makefile with what you would give to make, or name the folder with `-C`. This one is ours and takes about two seconds:
+- **How many moving things it can take is not measured.** Things that stand still are cheap. We have not tried thousands that all move.
+- **It does not know when you let go of a key.** It hears that a key was pressed, and that is all. For a game in which you hold an arrow to run, that is a real gap.
+- **No clipboard, no selecting of text, and no text field.** A project that wants you to type must build the field itself, as disk and timeline did for finding.
+- **No sound, no physics, no 3D.** This is by choice.
+- **Memory:** 110 to 260 MB for each scene that is open. It matters if you keep ten open.
+- **Two windows on the same ph:** if one is slow, a picture could still break into lines there. Nobody has seen it.
+- **A script can do all that you can do.** You said that this is fine for now. It matters on the day when you run a scene from a stranger.
 
-```sh
-python3 apps/monitor/monitor.py -C engine-2d test C=disk
-```
+From the projects, one line: timeline shows a week's total of tool calls that is 48 too high in about 33,000. This is a small counting mistake in our display. It does not mean that your agents make too many calls, and there is nothing to optimise.
 
-You should see two green cards, `build` and `test`, and `0 failed` below. **Take care:** this one runs the real thing.
+### Where it runs
 
-| Key | Hand | |
-|---|---|---|
-| arrows, or h j k l | click a card | choose a step and read what it said |
-| Tab | | the next that runs, or that failed |
-| Escape | click on "follow" | let go of the step, and follow what runs |
-| Enter | click the words | the whole pane for the words, and back |
-| m | | what make itself said |
-| r | | run it again, when it is over |
-| q | | end, with all that make has started |
-
-Verified: run by a fresh agent on 2026-12-26, all of the table with the made-up build. The real one it ran, looked at and ended. After `q` in the middle of a run nothing of make was left.
-
-## 8. Small choices, and what waits for you
-
-You said yes to two keys on 2026-12-26: `q` ends timeline and disk too, and `F` shows all everywhere. **They are not in yet.** They are built, and their checks pass, on a branch of their own named guide-3. Until then `q` ends only monitor, and `F` works only in home.
-
-These are small, and each can be turned back:
-
-| The question | What was chosen | How to change it |
-|---|---|---|
-| How smooth does the orb move? | 20 pictures a second. 60 is smoother and works your Mac harder | `HOME_FPS=60` in front of the command of home |
-| When does a scene go to rest? | After one minute without a hand or news. It stops moving, and wakes at the next key | `--rest 600` before the file makes it ten minutes. I have not run it with 600, only with 5 |
-| How often does timeline look for news? | Every 15 seconds, and once a minute when nobody has touched it for five | a number in `apps/timeline/timeline.js` |
-| What runs at the left of the tab? | A plain shell | `HOME_COMMAND`, see home above |
-| What colour are films and pictures in disk? | Magenta, since red means "failed" everywhere | the list of kinds in `apps/disk/disk.js` |
-
-**Five questions wait for you.**
-
-1. **Shall the wheel make the graph of monitor larger and smaller?** Today, turning the wheel over that graph slides it along. Over the map of home and over timeline, it zooms.
-   - Yes: the wheel does the same in all three, and in monitor you slide by dragging.
-   - No: all stays as it is.
-   - I say yes. It matters little: most graphs fit the pane.
-2. **Shall the orb stay sharp?** While it moves, the window of Ghostty uses about a third of one of your Mac's processor cores (35%). It could be painted with half as many dots each way and stretched.
-   - Yes: fine threads stay fine, at that cost.
-   - No: it looks a little softer, and the cost falls to a fifth of a core (19%).
-   - I say yes, since it stops after a minute anyway. This shows the soft one, to compare with part 6:
-
-   ```sh
-   make -C engine-2d run A="apps/home/home.js --data apps/home/agents/12.json" F=--half
-   ```
-
-3. **May I pass one wish on to the session that builds ph?** ph shows each new picture as soon as it comes, also when the rest of the same moment is still on its way. That is why we always send the whole pane (decision 7).
-   - Yes: they get one paragraph that asks ph to wait until a moment is complete. If they build it, small things that move cost nearly half as much (44% less in our trial).
-   - No: nothing changes, and nothing is broken.
-   - I say yes. It stays between your own projects.
-4. **Shall I make it work in tmux?** The answer is in part 9.
-   - Yes: about half an hour of an agent's work, and one line that you add to your tmux settings.
-   - No: it stays with ph.
-   - I say no, unless you still work in tmux.
-5. **Shall I try iTerm2?** Also in part 9.
-   - Yes: I open one iTerm2 window of its own, run home in it, and tell you what I saw.
-   - No: it stays untested there.
-   - I say yes, since you have it, and it may simply work.
-
-## 9. Where it runs, and what it cannot do
-
-### Other terminals
-
-e2d needs three things from a terminal: that it shows pictures which stand in a file, that it lets special letters mark the place of the picture, and that it says where the mouse is to the pixel and not only to the letter. The first two come from kitty, another terminal, and have spread.
+e2d needs three things from a terminal: that it shows pictures which stand in a file, that it lets special letters mark their place, and that it tells the mouse to the pixel.
 
 | Where | Does it work? |
 |---|---|
-| ph in Ghostty | Yes. This is what it is made for, and where all was tried |
-| Ghostty alone, without ph | It should, since Ghostty has all three. Nobody has tried it |
-| iTerm2 | Perhaps. It has learned both kinds of pictures: the notes of its version 3.7.10 speak of them, and mend how they are drawn. You have 3.7.9. We found no word of its makers on the mouse. If it lacks that, clicks land up to one letter beside the place. Nobody has tried it |
-| tmux, in any terminal | **No.** We tried it on 2026-12-26, with the version you have, 3.4: tmux throws every picture away, and the pane shows nothing useful. It does not know the mouse to the pixel either |
-| Terminal.app of macOS | No, as far as we know it shows no pictures of this kind |
+| ph in Ghostty | Yes. All was tried there |
+| Ghostty without ph | It should. Nobody has tried it |
+| iTerm2 | Perhaps. It has learned such pictures, and your version is 3.7.9. You said yes to a try, and it is still to be done |
+| tmux | Not today: version 3.4 throws the pictures away. The trial that you asked for comes next, and its result will stand here |
 
-**What tmux would take:** tmux lets a program hand pictures through it unread, if `allow-passthrough` is on in your settings. e2d would have to wrap each picture for that, send it again when you come back to a window, and live with a mouse that knows only the letter. So dragging would jump from letter to letter. That is about half an hour of an agent's work with its checks, and a guess, since nobody has built it.
+### What you decided on 2026-12-26
 
-**What iTerm2 would take:** only a look. Open a window of iTerm2, without ph and tmux, and paste this. It is home with the made-up agents, and nobody has run it in iTerm2:
+- **Mac only** is a design choice.
+- **Scripts are not restricted** for now.
+- **All small choices stay,** the orb stays sharp, and the wheel shall zoom in monitor too, which is not built yet.
+- **`q` ends timeline and disk, and `F` shows all everywhere.** Both are built and go in right after this guide.
+- **To do, once the decisions are final:** the repository shall build from a fresh copy. Today the libraries that it needs lie in a folder that is not in git.
+- **The wish for ph goes to the session that builds it.** You wanted to understand it better:
 
-```sh
-tmp/target/release/e2d apps/home/home.js --data apps/home/agents/12.json
-```
+> Think of a page that is changed in four places at once. We send ph four small pictures, and then a mark that says "that was all". ph waits for the mark before it shows new **letters**. But it shows each **picture** as soon as it comes. So for a moment you can see two new pieces beside two old ones. To avoid that we always send one large picture of the whole pane, also when only a small sign in it turns. The wish is that ph waits for the mark with pictures too. Then we can send only the piece that changed, and a small thing that moves costs 44% less. Nothing is broken without it.
 
-If you see the orb, and a click on it opens the map, it works. If the window stays empty, it does not. Ctrl-c ends it.
+### Questions about the engine
 
-### Limits, and whether they matter
+1. **Shall Python get the same words as JavaScript?**
+   - Yes: agents write `stage.add(circle(...))` in both. Each new word then costs us double the work.
+   - No: Python goes on printing JSON, and all that moves smoothly is written in JavaScript.
+   - I say yes, for Python only, and after question 2.
+2. **Shall I build the better verification framework of part 5?**
+   - Yes: tests in JavaScript, rules with random clicks, and a measurement of what agents find with it. I would do this before any new feature.
+   - No: the flat lists stay, and we go on relying on a second agent.
+   - I say yes. It matters most, since agents are the ones who build.
+3. **Shall the engine learn when a key is let go, and how to copy text?**
+   - Yes: games and real tools become possible. Both hang on what ph and Ghostty pass on, so it begins with a trial.
+   - No: it stays an engine for things to look at and click.
+   - I say yes, together with the next projects below.
+4. **Shall it run in other terminals than ph in Ghostty?**
+   - Yes: tmux and iTerm2 are kept working from now on, and every change is tried there too.
+   - No: we try them once, write down the result, and stay with ph.
+   - I say no, until the trials show how much is lost there.
 
-- **It runs on this kind of Mac only,** with an Apple chip. It matters if you want to give it to somebody with Linux.
-- **A project can do all that you can do.** It may read and write files and start programs, like any script. So do not run a scene from a stranger.
-- **A fresh copy of the repository does not build by itself.** The libraries that you allowed us to fetch lie in a folder that is not in git. It matters only on another Mac, or if you delete `tmp`. `make setup` then says what is missing.
-- **Timeline: the total of tool calls is a little too high,** by 48 in 33,582 for one week. The bars look the same. It matters only if you quote the number. We think that some calls are written down twice, and have not proven it.
-- **Timeline: an agent that waits for a permission looks as if it works.** Its lane stays purple and does not turn amber, since the session files do not note it. It matters if you look there for who needs you. Home does show it, so look there.
-- **Home: how long an agent waits is not known at the start.** For all that was so before you opened home, it says "since before 09:12", with the time at which you opened it. From then on it is exact. It matters little if home stays open.
-- **Home: with 80 agents in a very small pane, the cards have no names.** There is no room. A larger pane or zooming in shows them.
-- **Monitor: some steps can be missing.** If a step of your makefile starts another make and sends its words through a second program, as in `$(MAKE) all | tee log`, you see that step as one card and not what is inside. The build itself runs as always.
-- **Monitor: a rare setting is ignored.** A makefile can name another shell for one single step. Monitor then runs that step with the usual shell, and it could fail where plain make does not. It matters only if you use a `SHELL` line for a single target.
-- **Disk: in small blocks a number can stand alone.** Many small files share one block that says "199 smaller". Where that has no room, it says only "199". The sizes are right.
-- **Two windows on the same ph:** if one of them is slow, a picture could still break into lines there. Nobody has seen it. With one window it does not happen.
+## 10. What could come next
 
-### What nobody has verified
+### Which projects should test the engine
 
-- **You looked, and said that the look and the feel seem fine.** No machine can say more.
-- **Home with real agents** that work, wait and fail at the same time. It was tried with made-up ones, and with two stand-ins.
-- **The tab with `HOME_COMMAND=claude`.** It was tried with a small program in place of claude.
+**What happened with what you named.** In your notes on the first decisions you named the disk usage tool "as well as others". You also thought about a Markdown renderer, a browser, and interactive parts inside ordinary terminal output.
 
-## 10. Where to read more
+| You named | What happened |
+|---|---|
+| The disk usage tool | Built, as disk |
+| The always-on tab | Built, as home |
+| "Others" | We proposed timeline and monitor, you said yes to the plan, and both are built |
+| A Markdown renderer | Not built. You called the engine overkill for it |
+| A browser | Not built. You said that it is probably too much, since it needs far more, such as networking |
+| Interactive parts inside terminal output | Not begun. You put it second or third. ph would have to keep a picture with its lines as they scroll |
+
+All four that we built are things to look at. None is a game, and in none do you write. So three kinds of strain are still untested, and these would bring them:
+
+1. **A real game.** Many things that move at once, hits between them, held keys, and 60 pictures a second for minutes. It finds the limit of JavaScript and the missing key release. An agent wrote a small brick game during the research, and it ran at 55 pictures a second, but it was never made solid. **This strains the engine most, so I would do it first.**
+2. **A real program in which you write,** such as a board of notes or a small editor. It needs a text field, a cursor, selecting, copying and scrolling. It finds all that is missing for tools.
+3. **A mini renderer:** a 3D object that turns, worked out in the script and drawn as paths, and the same as a shader. It compares the two ways, and finds what thousands of changing outlines cost.
+
+### The roadmap, in the order I would take
+
+| | What | Why |
+|---|---|---|
+| 1 | Measure how many moving things it takes | Answers your question about the speed of JavaScript with a number |
+| 2 | The verification framework: tests in JavaScript, rules, random clicks | All later work is checked with it |
+| 3 | The game, with keys that are let go | Strains motion and speed |
+| 4 | The same words for Python | One interface for agents |
+| 5 | The writing program, with a text field and the clipboard | Strains text and input |
+| 6 | Only the changed part of a picture, once ph can wait | Up to 44% cheaper |
+| 7 | A repository that builds from a fresh copy | Needed before anybody else uses it |
+| 8 | Interactive parts inside terminal output | Needs work in ph first |
+
+## 11. Where to read more
 
 - [docs/PAGE.md](docs/PAGE.md): the page, all that a scene can do.
 - [apps/home](apps/home/README.md), [apps/timeline](apps/timeline/README.md), [apps/disk](apps/disk/README.md), [apps/monitor](apps/monitor/README.md): each project with all of its keys.
-- [The three decision records](.github/adrs/001-engine-2d/adrs): the engine, what an agent writes, and the first version, with [all options that were weighed](.github/adrs/001-engine-2d/adrs/options-considered.md).
-- [The research](.github/adrs/001-engine-2d/research): what was tried and measured, behind each number here.
+- [The three decision records](.github/adrs/001-engine-2d/adrs), with [all options that were weighed](.github/adrs/001-engine-2d/adrs/options-considered.md).
+- [The research](.github/adrs/001-engine-2d/research): what was tried and measured.
 - [What we learned about checking](.github/adrs/001-engine-2d/learnings/verification-learnings.md) and [about speed](.github/adrs/001-engine-2d/learnings/speed-learnings.md).
-- [DECISIONS.md](DECISIONS.md): every small choice made without you, and how to undo it.
+- [DECISIONS.md](DECISIONS.md): every small choice, and how to undo it.
 - [PH-FEEDBACK.md](PH-FEEDBACK.md): what would help in ph.
-- [src](src) is the engine, [apps](apps) the projects, [check](check) the checks.
