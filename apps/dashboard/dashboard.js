@@ -62,6 +62,9 @@ function take(text) {
   // What the phantom did not start stands below it, the roots of one project under its name.
   const groups = new Map();
   for (const a of list) if (!a.parent) { if (!groups.has(a.path)) groups.set(a.path, { id: "project-" + a.path, group: a.path.split("/").filter(Boolean).pop() ?? "elsewhere", all: [], n: a.n }); groups.get(a.path).all.push(a); }
+  // Two projects of the same folder name say the folder above as well.
+  const twins = [...groups.values()].filter((g, i, all) => all.some(o => o !== g && o.group === g.group));
+  for (const g of twins) g.group = g.id.split("/").filter(Boolean).slice(-2).join("/");
   top = [...(lead ? [lead] : []), ...[...groups.values()]].map(weigh).sort((a, b) => (b === lead) - (a === lead) || order(a, b));
   // Of all that changed, one has the light: who waits before what broke before the rest.
   const rank = a => a.waits ? 0 : a.is === "error" ? 1 : 2;
@@ -130,7 +133,7 @@ function show() {
       const node = cards.add(p.group ? ui.label(p.group, { style: { ink: "#b18cf0", size: 22 * k }, width: p.wide }) : ui.session({ id: "session-" + p.id, width: p.wide, ...want })), from = !p.group && items.get(p.parent?.id);
       items.set(p.id, i = { p, node, key: p.key, link: from && !p.parent.group ? under.add(ui.link(from.node, node, { state: p.is })) : null });
       if (!still) { node.alpha = 0; node.to({ alpha: 1 }, 200); }
-    } else if (want) { i.node.set(want); if (i.link) i.link.state = p.is; }
+    } else if (want) { i.node.set(want); if (i.link) i.link.state = p.is; } else i.node.value = p.group;
     if (want && i.node.chosen !== open) { i.node.chosen = open; if (open) cards.add(i.node); }
     // The one that is open says all, and lies over its neighbours where the pane has room for it.
     // It is moved up into the pane once, when it opens, and then stays there, or the wheel would never reach its end.

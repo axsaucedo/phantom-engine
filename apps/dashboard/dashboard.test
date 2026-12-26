@@ -343,3 +343,15 @@ key Tab
 wait 300
 js space.y === spaceY && !notice.visible && chosen === null
 expect rest
+
+# Two projects with the same folder name are told apart by the folder above.
+copy 27.json live.json
+wait 800
+js made(l => l.map(p => p.pane === "forecast" ? { ...p, parent: "", project: "/work/acme/web" } : p.pane === "maps" ? { ...p, parent: "", project: "/work/globex/web" } : p.pane === "archive" ? { ...p, parent: "" } : p))
+wait 400
+expect text "acme/web"
+expect text "globex/web"
+expect text "letters"
+expect no text "work/letters"
+js made(l => l)
+wait 400
