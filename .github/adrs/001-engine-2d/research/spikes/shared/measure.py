@@ -4,7 +4,7 @@ Starts a ph daemon of its own (own socket and HOME in ./tmp) and the real `ph at
 16 by 33 pixels, as large as the owner's. It drags the mouse RATE times a second and looks for `@x,y@`, which each spike prints with the frame that
 shows that mouse. So the time is from the bytes of the mouse entering ph to the frame leaving ph. What Ghostty adds is not in it.
 """
-import contextlib, ctypes, fcntl, os, pathlib, pty, re, shutil, statistics, struct, subprocess, sys, termios, threading, time
+import base64, contextlib, ctypes, fcntl, os, pathlib, pty, re, shutil, statistics, struct, subprocess, sys, termios, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[6]
 TMP = ROOT / f"tmp/ph-{os.getpid()}"  # short, since a socket's path can have 104 characters
@@ -24,7 +24,7 @@ def written(pid):
 
 class Terminal:
     def __init__(self, argv, env):
-        self.text, self.at, self.bytes, self.all = b"", {}, 0, []
+        self.text, self.at, self.bytes, self.all, self.took = b"", {}, 0, [], 0
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             time.sleep(0.3)
@@ -48,6 +48,12 @@ class Terminal:
             if not probed and b"\x1b[c" in self.text:
                 probed = True
                 os.write(self.fd, b"\x1bP>|ghostty 1.4.0\x1b\\\x1b[?0u\x1b[6;%d;%dt\x1b[?62c" % (CELL[1], CELL[0]))
+            # A terminal reads the file of each picture, and a program that sends them waits for that.
+            for m in re.finditer(rb"\x1b_G[^;\x1b]*t=f[^;\x1b]*;([^\x1b]+)\x1b\\", self.text):
+                if m[1] != self.took:
+                    self.took = m[1]
+                    with contextlib.suppress(OSError), open(base64.b64decode(m[1]), "rb", 0) as f:
+                        f.read(1)
             for m in re.finditer(rb"@([\d.]+),([\d.]+)@", self.text):
                 self.at.setdefault((int(float(m[1])), int(float(m[2]))), now)
 

@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""The memory stays where it is over 20,000 frames of shapes, words, shaders and nodes that are all other ones in each frame. Expected: our own rule. What is
+kept from frame to frame has a limit, so after the first thousands nothing may grow any more."""
+from lib import *
+
+CODE = """
+const g = stage.add(group({}));
+let n = 0;
+onFrame(t => {
+  n++;
+  while (g.children && g.children.length > 12) g.children[0].remove();
+  g.add(rect({ x: n * 37 % 1500, y: n * 53 % 900, width: 20 + n % 90, height: 30 + n % 70, radius: n % 9, fill: '#a870ff', glow: n % 7 ? 0 : 10 + n % 30 }));
+  g.add(path({ d: 'M' + n % 1500 + ' 0 C 100 ' + n % 900 + ' 700 300 ' + n * 7 % 1600 + ' 900', stroke: 'hsl(' + n % 360 + ', 90%, 60%)', strokeWidth: 3 }));
+  g.add(text({ x: n * 11 % 1200, y: n * 13 % 900, text: 'frame ' + n, fontSize: 20 + n % 300 / 7 }));
+  if (n % 50 === 0) g.add(shader({ x: 100, y: 100, width: 200 + n % 100, height: 200, code: 'void mainImage(out vec4 c, in vec2 p) { c = vec4(p / iResolution.xy, ' + n / 50 % 90 + '.0 / 90.0, 0.5); }' }));
+});
+"""
+def memory(pid):
+    """What Activity Monitor calls memory, in MB: also what the graphics card has for it."""
+    import ctypes
+    b = (ctypes.c_uint64 * 40)()
+    assert ctypes.CDLL("libproc.dylib").proc_pid_rusage(pid, 2, b) == 0
+    return b[9] / 1e6
+
+t = Test(script(CODE), limit=280)
+seen = []
+for i in range(20):
+    for _ in range(17): t.ask("time")
+    seen.append(memory(t.p.pid))
+print("      MB after each thousand frames:", " ".join(f"{m:.0f}" for m in seen))
+first, last = max(seen[4:10]), max(seen[14:])
+ok(f"20,400 frames: {first:.0f} MB, then {last:.0f}", last < first * 1.05 + 5 and not t.wrong(), t.wrong()[:3])
+ok("and never more than 500 MB", max(seen) < 500, max(seen))
+t.end()
+end()

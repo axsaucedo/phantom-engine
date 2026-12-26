@@ -166,7 +166,9 @@ impl Gpu {
         // SAFETY: a pass has 8 of these.
         let color = unsafe { pass.colorAttachments().objectAtIndexedSubscript(0) };
         color.setTexture(Some(to));
-        color.setLoadAction(if y == 0 { MTLLoadAction::DontCare } else { MTLLoadAction::Load });
+        // Where a shader says discard, nothing is there.
+        color.setClearColor(MTLClearColor { red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0 });
+        color.setLoadAction(if y == 0 { MTLLoadAction::Clear } else { MTLLoadAction::Load });
         color.setStoreAction(MTLStoreAction::Store);
         let mut numbers = vec![p.full.0, p.full.1, p.mouse.0, p.mouse.1, p.time, p.from.0, p.from.1];
         numbers.extend(p.under);

@@ -66,7 +66,11 @@ q.type("\x03"); q.gone(); q.kill()
 for what, stop in [("its input ends", None), ("SIGTERM", signal.SIGTERM), ("SIGINT", signal.SIGINT)]:
     f = folder() / "pid"
     t = Test("run", "python3", script(PROGRAM, "app.py"), str(f))
-    t.ask("wait 100")
+    # Without the mark of ask(), which is a mistake itself.
+    t.p.stdin.write("wait 100\n")
+    t.p.stdin.flush()
+    wait = time.time() + 5
+    while not (f.exists() and f.read_text().strip()) and time.time() < wait: time.sleep(0.05)
     folk = kids(f)
     if stop: os.kill(t.p.pid, stop)
     code = t.end()

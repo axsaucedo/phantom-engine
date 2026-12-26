@@ -10,21 +10,25 @@
   // Named here too, so that a wrong one is told where it is written.
   const EASES = ["linear", "ease-in", "ease-out", "ease-in-out", "bounce", "elastic"];
   const methods = {
-    add(...kids) { for (const k of kids.flat()) { for (let a = this; a; a = a.parent) if (a === k) throw new Error("a node cannot be added to itself or to what is in it"); if (k === null || typeof k !== "object" || typeof k.type !== "string") fail("add() takes nodes, and this is " + (JSON.stringify(k) ?? String(k)) + ". A node comes from a function such as rect({ width: 10, height: 10 })"); if (k.parent) k.parent.remove(k); hidden(k, "parent", this); (this.children ??= []).push(k); } return kids.length === 1 ? kids[0] : kids; },
+    add(...kids) { for (const k of kids.flat()) { for (let a = this; a; a = a.parent) if (a === k) throw new Error("a node cannot be added to itself or to what is in it"); if (k === null || typeof k !== "object" || typeof k.type !== "string") fail("add() takes nodes, and this is " + (JSON.stringify(k) ?? String(k)) + ". A node comes from a function such as rect({ width: 10, height: 10 })"); if (k.parent) k.parent.remove(k); hidden(k, "parent", this); if (!Object.hasOwn(this, "children")) this.children = []; this.children.push(k); } return kids.length === 1 ? kids[0] : kids; },
     remove(...kids) { if (!kids.length) { this.parent?.remove(this); return this; } this.children = (this.children ?? []).filter(c => !kids.includes(c)); for (const k of kids) k.parent = null; return this; },
     on(event, f) { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop"].includes(event)) fail('a node has no event "' + event + '". It has: click pointerdown pointerup wheel drag drop. Keys come to on("key", f)'); (this.handlers[event] ??= []).push(f); this.interactive = true; return this; },
     set(props) { return Object.assign(this, props); },
     // Moves numbers there in time, and says when it is done.
     to(props, ms = 200, ease = "ease-out") {
       if (!EASES.includes(ease)) fail('there is no ease "' + ease + '". There are: ' + EASES.join(" "));
-      for (const k in props) if (typeof props[k] !== "number" || !Number.isFinite(props[k])) fail("to() moves numbers, and " + k + " is " + (JSON.stringify(props[k]) ?? String(props[k])));
-      for (const k in props) if (this[k] !== undefined && typeof this[k] !== "number") fail("to() moves numbers, and the " + k + " of this node is " + JSON.stringify(this[k]));
-      return new Promise(done => { for (const t of tweens) if (t.node === this) for (const k in props) delete t.to[k]; const from = {}; for (const k in props) from[k] = this[k] ?? (k === "scale" || k === "alpha" ? 1 : 0); tweens.add({ node: this, from, to: { ...props }, start: now, ms, ease, done }); });
+      const goes = v => Number.isFinite(v) || Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+      for (const k in props) if (!goes(props[k])) fail("to() moves numbers, and " + k + " is " + (JSON.stringify(props[k]) ?? String(props[k])));
+      for (const k in props) if (this[k] !== undefined && !goes(this[k])) fail("to() moves numbers, and the " + k + " of this node is " + JSON.stringify(this[k]));
+      return new Promise(done => { for (const t of tweens) if (t.node === this) for (const k in props) delete t.to[k]; const from = {}; for (const k in props) from[k] = this[k] ?? (k === "scale" || k === "alpha" ? 1 : 0);
+        // One number and a pair: the number stands for both.
+        const to = { ...props }; for (const k in to) if (Array.isArray(to[k]) !== Array.isArray(from[k])) { from[k] = [from[k]].flat(); to[k] = [to[k]].flat(); for (const v of [from, to]) if (v[k].length === 1) v[k].push(v[k][0]); }
+        tweens.add({ node: this, from, to, start: now, ms, ease, done }); });
     },
     toFront() { const p = this.parent; if (p) { p.children = p.children.filter(c => c !== this); p.children.push(this); } return this; },
   };
   // Not listed when the fields of a node are gone through.
-  const base = {}; for (const [k, v] of Object.entries({ ...methods, x: 0, y: 0, rotation: 0, scale: 1, alpha: 1, visible: true })) hidden(base, k, v);
+  const base = {}; for (const [k, v] of Object.entries({ ...methods, x: 0, y: 0, rotation: 0, scale: 1, alpha: 1, visible: true, children: Object.freeze([]) })) hidden(base, k, v);
   const node = (type, props = {}, kids = []) => {
     if (props === null || typeof props !== "object" || Array.isArray(props)) throw new Error(type + "() takes an object, such as " + type + "({ x: 10, y: 20 })");
     // What is not set can be read all the same, and only what is set goes into the scene.
@@ -86,7 +90,7 @@
     const paint = (s, b) => { if (typeof s === "string") return s; const w = b[2] - b[0] || 1, h = b[3] - b[1] || 1, x = v => (v - b[0]) / w, y = v => (v - b[1]) / h, [q, r] = [at2(s.a[0], s.a[1]), at2(s.b[0], s.b[1])];
       return s.r === undefined ? { type: "linear", x1: x(q[0]), y1: y(q[1]), x2: x(r[0]), y2: y(r[1]), stops: s.stops } : { type: "radial", cx: x(r[0]), cy: y(r[1]), r: s.r * zoom() / Math.max(w, h), stops: s.stops }; };
     const extent = s => { const n = (s.match(/-?\d+(\.\d+)?/g) ?? [0, 0]).map(Number); let b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i + 1 < n.length; i += 2) { b[0] = Math.min(b[0], n[i]); b[1] = Math.min(b[1], n[i + 1]); b[2] = Math.max(b[2], n[i]); b[3] = Math.max(b[3], n[i + 1]); } return b; };
-    const put = (type, props) => { const n = { type, alpha: c.globalAlpha, ...props }; if (c.globalCompositeOperation !== "source-over") n.blend = c.globalCompositeOperation; if (c.shadowBlur > 0) n.glow = { size: c.shadowBlur, color: c.shadowColor }; (box.children ??= []).push(n); };
+    const put = (type, props) => { const n = { type, alpha: c.globalAlpha, ...props }; if (c.globalCompositeOperation !== "source-over") n.blend = c.globalCompositeOperation; if (c.shadowBlur > 0) n.glow = { size: c.shadowBlur, color: c.shadowColor }; if (!Object.hasOwn(box, "children")) box.children = []; box.children.push(n); };
     const line = () => ({ strokeWidth: c.lineWidth * zoom(), lineCap: c.lineCap, ...(dash.length ? { dash: dash.map(v => v * zoom()), dashOffset: c.lineDashOffset * zoom() } : {}) });
     const text = (s, x, y, how) => { const size = +(/([\d.]+)px/.exec(c.font)?.[1] ?? 10), bold = /bold|[6-9]00/.test(c.font) ? 700 : 450, w = c.textAlign === "center" ? .5 : c.textAlign === "right" || c.textAlign === "end" ? 1 : 0;
       const up = { top: 0, hanging: 0, middle: .65, bottom: 1.25 }[c.textBaseline] ?? .98, q = at2(x, y);
@@ -128,7 +132,7 @@
     now = t; clock = real;
     for (const [id, x] of [...timers]) if (clock >= x.at) { if (x.every) x.at = Math.max(x.at + x.every, clock); else timers.delete(id); x.f(); }
     if (rest) return;
-    for (const w of [...tweens]) { const u = Math.min(1, (t - w.start) * 1000 / Math.max(w.ms, 1)), k = eases[w.ease](u); for (const p in w.to) w.node[p] = w.from[p] + (w.to[p] - w.from[p]) * k; if (u >= 1) { tweens.delete(w); w.done(w.node); } }
+    for (const w of [...tweens]) { const u = Math.min(1, (t - w.start) * 1000 / Math.max(w.ms, 1)), k = eases[w.ease](u); for (const p in w.to) { const a = w.from[p], b = w.to[p]; w.node[p] = Array.isArray(b) ? b.map((v, i) => a[i] + (v - a[i]) * k) : a + (b - a) * k; } if (u >= 1) { tweens.delete(w); w.done(w.node); } }
     for (const f of [...frames]) f(t, dt);
   };
   // What each node was when it was last told, in the order of the tree. Only what changed is told, or all if nodes came, went or moved elsewhere.
