@@ -15,14 +15,15 @@ function size(n) { let u = 0; while (n >= 1023.95 && u < 5) { n /= 1024; u++; } 
 const count = n => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 const files = n => count(n) + (n === 1 ? " file" : " files");
 const share = (n, of) => { const p = of ? 100 * n / of : 0; return (p > 0 && p < 0.1 ? "under 0.1" : p < 99.95 ? p.toFixed(1) : "100") + "%"; };
-// What would break a line, turn the text round or is half a character is written out, so no name can pass for another.
+// What would break a line, turn the text round or is half a character is written out, so no name can pass for another. What joins letters or emoji stays.
 const HIDDEN = /[\x00-\x1f\x7f-\x9f\u{200b}-\u{200f}\u{2028}-\u{202e}\u{2066}-\u{2069}\u{feff}\u{d800}-\u{dfff}]/gu;
-const code = c => { const n = c.codePointAt(0); return n === 10 ? "\\n" : n === 9 ? "\\t" : n >= 0xdc80 && n < 0xdd00 ? "\\x" + (n - 0xdc00).toString(16) : n < 256 ? "\\x" + n.toString(16).padStart(2, "0") : "\\u{" + n.toString(16) + "}"; };
+const code = (c, i, s) => { const n = c.codePointAt(0); if ((n === 0x200c || n === 0x200d) && s.charCodeAt(i - 1) > 127 && s.charCodeAt(i + 1) > 127) return c; return n === 10 ? "\\n" : n === 9 ? "\\t" : n >= 0xdc80 && n < 0xdd00 ? "\\x" + (n - 0xdc00).toString(16) : n < 256 ? "\\x" + n.toString(16).padStart(2, "0") : "\\u{" + n.toString(16) + "}"; };
 const clean = s => s.replace(HIDDEN, code);
 const path = n => n.up ? path(n.up).replace(/\/$/, "") + "/" + n.n : n.n;
-const name = n => clean(n.up ? n.n : n.n.replace(/(.)\/+$/, "$1").split("/").pop() || n.n);
-// As a shell takes it, since it is there to be used in one.
-const quoted = s => s.search(HIDDEN) >= 0 ? "$'" + s.replace(/[\\']/g, "\\$&").replace(HIDDEN, code) + "'" : /^[\w\/.,:@%+=-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'";
+const name = n => { const s = clean(n.up ? n.n : n.n.replace(/(.)\/+$/, "$1").split("/").pop() || n.n); return s.trim() ? s : '"' + s + '"'; };
+// As a shell takes it, since it is there to be used in one. All shells know bytes, and not all of them characters by number.
+const bytes = c => { const n = c.codePointAt(0); return (n >= 0xd800 && n < 0xe000 ? "%" + (n & 255).toString(16) : encodeURIComponent(c)).replace(/%/g, "\\x"); };
+const quoted = s => s.search(HIDDEN) >= 0 ? "$'" + s.replace(/[\\']/g, "\\$&").replace(HIDDEN, bytes) + "'" : /^[\w\/.,:@%+=-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'";
 
 // ---- data
 async function scan() {
@@ -306,7 +307,7 @@ function overlay(fresh) {
     h = th + 118;
     kids.push(text({ x: 28, y: 22, text: "The path, as a shell takes it", fontSize: SMALL, fill: DIM }), text({ x: 28, y: 62, text: t, width: w - 56, fontSize: BODY, fill: INK }), text({ x: 28, y: 72 + th, text: "any key closes", fontSize: SMALL, fill: DIM }));
   } else {
-    const q = find.q.toLowerCase(), hits = q ? all.filter(n => n.up && name(n).toLowerCase().includes(q)) : [], rows = Math.max(1, Math.min(8, Math.floor((H - 260) / 70)));
+    const plain = s => s.toLowerCase().normalize("NFC"), q = plain(find.q), hits = q ? all.filter(n => n.up && plain(name(n)).includes(q)) : [], rows = Math.max(1, Math.min(8, Math.floor((H - 260) / 70)));
     find.at = Math.max(0, Math.min(find.at, hits.length - 1));
     const first = Math.max(0, Math.min(find.at - rows + 1, hits.length - rows)), shown = hits.slice(first, first + rows);
     find.hits = hits;

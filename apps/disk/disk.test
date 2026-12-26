@@ -151,3 +151,47 @@ key Enter
 wait 300
 expect no hints
 expect rest
+
+# the path is open when a new scan finds nothing that could have one
+copy apps/disk/made.json tmp/disk-made.json
+key r
+wait 3000
+write tmp/disk-made.json [{"name":"/a/nothing","dsize":0,"read_error":true}]
+key r
+key c
+wait 3000
+expect no text "any key closes"
+expect text "What is in here could not be read"
+key /
+wait 300
+expect text "a name, or a part of it"
+key Escape
+
+# odd names: blank, joined, with marks of their own, not to be seen. What a folder takes itself is no file
+copy apps/disk/odd.json tmp/disk-made.json
+key r
+wait 3000
+expect text "\" \""
+expect text "👨‍👩‍👧.png"
+expect no text "200d"
+expect text "folders only"
+expect no text "0 smaller"
+key /
+key é
+key t
+expect text "1 of 1"
+key Escape
+key /
+key b
+key \
+wait 300
+key Enter
+wait 300
+key c
+wait 300
+# UTF-8 in bytes, since bash and zsh do not agree on more
+expect text "$'/odd/a\\xE2\\x80\\x8Eb\\xC2\\x85.js'"
+key x
+wait 300
+expect no hints
+expect rest
