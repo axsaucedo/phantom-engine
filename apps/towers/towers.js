@@ -60,9 +60,9 @@ function glide(dt) {
   return true;
 }
 
-let stop = null, left = 0, byTimer = false;
+let stop = null, left = 0;
 function frame(t, dt) {
-  dt = Math.min(dt, 0.1); seenAt = Date.now(); byTimer = false;
+  dt = Math.min(dt, 0.1);
   const runs = !paused && !g.over && g.wave > 0;
   if (runs) { left += dt * speed; while (left >= STEP) { step(); left -= STEP; } }
   const told = g.news.some(n => n.what === "wave" || n.what === "clear" || n.what === "over");
@@ -75,7 +75,7 @@ function frame(t, dt) {
   // Nothing is drawn while nothing moves.
   if (!runs && !glides && !counts && !fx.length && !shake) { stop(); stop = null; }
 }
-function wake() { if (view !== "game") return; stage.fps = 60; if (!stop) { seenAt = Date.now(); stop = onFrame(frame); } }
+function wake() { if (view !== "game") return; stage.fps = 60; if (!stop) stop = onFrame(frame); }
 
 function refuse(says) { fx.push({ what: "word", ...(sel || cur), says, t: 0, life: 1.2 }); }
 const lacks = price => refuse(price - g.coins + " coins short");
@@ -118,8 +118,5 @@ on("click", e => { if (view !== "game" || g.over) return; const c = tileAt(e); i
 load("panel.js");
 load("field.js");
 load("screens.js");
-// e2d stops the frames after a minute without a hand, but timers go on. Who watches a wave is not to be stopped, so a timer then takes the place of the frames.
-let seenAt = Date.now();
-setInterval(() => { const gap = Date.now() - seenAt; if (stop && (gap > 600 || byTimer)) { byTimer = true; frame(0, gap / 1000); byTimer = true; } }, 33);
 on("resize", layout);
 layout();

@@ -322,13 +322,6 @@ click menu
 wait 300
 expect text "best results"
 expect no hints
-# Who watches is not stopped: when the frames stay away, a timer takes their place.
-js play(0); call(); 1
-wait 300
-js stop(); stop = () => {}; seenAt = Date.now() - 1000; globalThis.t0 = g.t; 1
-wait 2000
-js if (g.t - t0 < 0.02) throw Error("the wave stands still")
-js stop = null; byTimer = false; wake(); 1
 # It is won by the thoughtful player, through the same clock and picture as by hand, at another size in between.
 js seed = 1; play(0); speed = 2; globalThis.plays = thoughtful(); setInterval(() => plays(), 250); wake(); 1
 wait 2000

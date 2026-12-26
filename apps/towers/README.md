@@ -4,7 +4,9 @@ A tower defence game for e2d. Enemies walk along the road to the core. You place
 
 There are three levels, and each opens when the one before is won. The Long Road has one road. Two Gates has two short ones at once. In The Spiral the enemies heal, unless they are cold.
 
-    tmp/target/release/e2d apps/towers/towers.js
+    tmp/target/release/e2d --rest 900 apps/towers/towers.js
+
+`--rest 900` is there because e2d rests after a minute without a hand, and a wave that somebody only watches can take longer.
 
 Add `--seed 7` at the end to play the same game again.
 
