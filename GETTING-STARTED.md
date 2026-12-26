@@ -1,15 +1,18 @@
-# Getting started with e2d and its four projects
+# Getting started with e2d and its six applications
 
-**What changed in this version, 26 December 2026.** Your questions are answered one by one in **[ANSWERS.md](ANSWERS.md)**, so you need not read this guide again to find them.
+**What changed since your last reading, up to 26 December 2026, 21:00 UTC:**
 
-- **Rewritten:** how agents check their work (part 5), what the four projects taught (part 7), and limits and questions, now about the engine (part 9).
-- **New:** what we learned (part 8), and a roadmap with the next projects (part 10). Parts 3 and 4 have short answers where you asked.
+- **Faster:** a shape that only moves is handed over as numbers. 10,000 moving dots take 8 milliseconds a picture and not 31 (part 3).
+- **`js`:** an agent can ask a running scene anything (part 5).
+- **Two new applications:** a tower defence game, and the dashboard beside the phantom, with what it costs (part 7).
+- **Proposed, not merged:** finished components such as buttons, lists and menus, a diagram editor built with them, and a skill for agents (part 10).
+- **Four questions wait for you** (part 9).
 
-**What was checked:** no fresh reader has been through this version yet. The commands of part 7 were run by a fresh agent on 2026-12-26, with the version before. Whatever has not been run says so beside it.
+**What was checked:** no fresh reader has been through this version yet. Whatever has not been run says so beside it.
 
 ## 1. What it is
 
-`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You, or an agent, write one short file that says what is in the scene, and e2d does the drawing, the motion and the mouse. Four projects are built with it: **home** (your agents, alive in a tab), **timeline** (what your agents did), **disk** (where the space of a folder goes) and **monitor** (a run of make as it happens).
+`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You, or an agent, write one short file that says what is in the scene, and e2d does the drawing, the motion and the mouse. Six applications are built with it: **home** (your agents, alive in a tab), **the dashboard** (your agents beside the phantom, and who needs you), **timeline** (what your agents did), **disk** (where the space of a folder goes), **monitor** (a run of make as it happens) and **towers** (a game).
 
 This is home, with twelve made-up agents. Amber waits for you, red failed, green is done, blue and pink work, and pale is idle.
 
@@ -21,8 +24,8 @@ This is home, with twelve made-up agents. Amber waits for you, red failed, green
 
 So there are two layers, and they are written in different languages:
 
-- **The engine, e2d, is written in Rust.** It is one program file of 13 MB, from about 4,700 lines of ours. You start it, and you never change it to build something.
-- **A project is most often written in JavaScript.** It is a file of 5 to 500 lines, and e2d runs it.
+- **The engine, e2d, is written in Rust.** It is one program file of 13 MB, from about 5,000 lines of ours. You start it, and you never change it to build something.
+- **A project is most often written in JavaScript.** It is a file of 5 to 500 lines, or a few of them,, and e2d runs it.
 
 ![The parts and what flows between them](docs/pictures/parts.png)
 
@@ -67,7 +70,7 @@ These are the decisions that shape everything else.
 
 ## 3. The interface
 
-**Did we build a JavaScript SDK?** No, if you mean a package that you install and import into a program of yours. It is the other way round: your file does not call e2d, e2d runs your file. About forty words are simply there in that file, such as `stage`, `circle`, `text` and `onFile`, as `document` is there in a web page. All of them are explained on **one page** of 126 lines, and that page is what an agent reads before it builds. It is the whole interface:
+**Did we build a JavaScript SDK?** No, if you mean a package that you install and import into a program of yours. It is the other way round: your file does not call e2d, e2d runs your file. About forty words are simply there in that file, such as `stage`, `circle`, `text` and `onFile`, as `document` is there in a web page. All of them are explained on **one page** of 127 lines, and that page is what an agent reads before it builds. It is the whole interface:
 
 ```sh
 tmp/target/release/e2d page
@@ -75,7 +78,15 @@ tmp/target/release/e2d page
 
 **Is this Node?** No. macOS has the JavaScript of Safari built in, as a library named JavaScriptCore, and e2d carries your file into it. So there is no `import`, no npm package and no web page. A file may read and write files, start programs and load other files beside it. It has no network of its own. You decided that this needs no fence for now.
 
-**Does the speed of JavaScript hold the engine back?** For most scenes, no. JavaScript only says what is where. The drawing, the glides, the light and the search for what you clicked are done in Rust and on the graphics card. In a small scene the script took 0.1 of 1.2 milliseconds a picture. Timeline with 100,000 calls takes 6.7 milliseconds for all of it, and 60 pictures a second leave 16. It will hold us back when a script itself works out thousands of things for every picture, such as a game with thousands of moving parts. We have not measured where that begins, and it is first on the list in part 10.
+**Does the speed of JavaScript hold the engine back? No, and now we have numbers.** With 10,000 shapes that all move, the script itself takes 0.2 milliseconds a picture. What was slow was our own handing over of the changes, and that is mended:
+
+| Shapes that all move | A picture took | It takes now |
+|---|---|---|
+| 5,000 | 16 ms | 6 ms |
+| 10,000 | 31 ms | 8 ms |
+| 20,000 | 65 ms | 17 ms |
+
+60 pictures a second leave 16 milliseconds. So about 20,000 moving shapes are the limit, where it was 5,000. PixiJS, a fast engine for browsers, takes 7 for 10,000 when it draws a shape for each. Nothing changes for you or for an agent.
 
 The program itself has five commands:
 
@@ -84,7 +95,7 @@ The program itself has five commands:
 | `e2d FILE.js` | shows the scene in this pane, and starts it anew when you save the file | you |
 | `e2d run PROGRAM` | the same for a program in any language | you |
 | `e2d look FILE.js` | makes one picture of it from all sides, and lists what is wrong | an agent |
-| `e2d test FILE.js` | clicks, types and drags as it is told, and says whether what should happen did | an agent |
+| `e2d test FILE.js` | clicks, types and drags as it is told, says whether what should happen did, and answers questions about what is inside | an agent |
 | `e2d page` | prints the page | an agent |
 
 In the commands of this guide e2d stands with its full path, since it is not installed anywhere else.
@@ -149,16 +160,18 @@ for line in sys.stdin:
 
 A small Python library could give the same words: `stage.add(circle(...))`, `ball.on("click", ...)`, `ball.to(...)`. Under it the same JSON would travel. It is not very complex, perhaps 200 to 300 lines, which is a guess. The real price is that every new word of the engine must be added twice, taught twice and checked twice. And it stays slower for motion in each picture, since every step goes from one program to another and back.
 
-**I recommend it for Python only,** with exactly the same names, and plain JSON for all other languages. An agent then learns one set of words. It is question 1 in part 9.
+**It is not built, for now.** A trial on 2026-12-26 gave a tool of 137 lines in place of 195, and it was not faster to write. You were "still not super convinced". It can come back when you want more tools in Python.
 
-**Which of the four projects uses which door:**
+**Which application uses which door:**
 
 | Project | Written as | Where its facts come from |
 |---|---|---|
 | home | JavaScript file | asks ph for its agents, once a second |
+| the dashboard | JavaScript file | asks ph for its agents, every two seconds |
 | timeline | JavaScript file | a small Python helper reads the session files |
 | disk | JavaScript file | a small Python helper adds up the folder |
 | monitor | Python program | runs make itself and listens to it |
+| towers | JavaScript files | has its own rules, and keeps a saved game |
 
 ## 4. What building looks like
 
@@ -166,9 +179,9 @@ Take disk, which is in the repository and works. It is three files, and most pro
 
 | File | Lines | What it is for |
 |---|---|---|
-| `apps/disk/scan.py` | 140 | gets the facts: it adds up a folder and prints the result. It knows nothing about pictures |
-| `apps/disk/disk.js` | 389 | the scene: turns those facts into blocks, and says what clicks and keys do |
-| `apps/disk/disk.test` | 209 | the test: clicks and types, and says what must be seen |
+| `apps/disk/scan.py` | 143 | gets the facts: it adds up a folder and prints the result. It knows nothing about pictures |
+| `apps/disk/disk.js` | 397 | the scene: turns those facts into blocks, and says what clicks and keys do |
+| `apps/disk/disk.test` | 224 | the test: clicks and types, and says what must be seen |
 
 **Step 1: get the facts.** The scene starts the helper and waits, while the picture goes on. In disk.js this is one call, shortened here:
 
@@ -201,7 +214,7 @@ make -C engine-2d disk A=apps/disk/made.json
 
 ![Blocks as large as what they hold](docs/pictures/disk.png)
 
-**How it reaches the world outside.** There are three ways, and all four projects live on them:
+**How it reaches the world outside.** There are three ways, and the applications live on them:
 
 - **From JavaScript, start a program:** `run("ph", "ls", "--json")`. This is how home knows your agents.
 - **From JavaScript, watch a file:** `onFile("data.json", ...)` is called when somebody else changes it. So an agent can steer a scene by writing a file.
@@ -231,13 +244,14 @@ make -C engine-2d test C=disk
 
 ```
 == disk
-ok    disk.test, 71 expectations
+ok    disk.test, 75 expectations
+...
 0 failed
 ```
 
 ## 5. How an agent checks its work
 
-You asked whether this is really it. **It is a good base, and it is not yet a good framework.** Here is what is there, what is thin, and what I would build.
+An agent has no eyes on your screen. So the engine shows it pictures, does what it says, and answers its questions.
 
 ![The loop of an agent](docs/pictures/loop.png)
 
@@ -251,7 +265,7 @@ flowchart TD
     facts["text: each shape and value, what changed, ok or wrong"]
     breaker["another agent tries to break it"]
     you["you look and feel"]
-    checks["21 checks of the engine itself"]
+    checks["the checks of the engine itself"]
     write --> look
     look --> eyes
     look --> data
@@ -287,7 +301,16 @@ group stage at 0.0,0.0 background="#0d0718" height=1000 width=1600
 circle ball from 710,410 to 890,590 on the stage
 ```
 
-There are also `texts` for all words, `changes 500` for what is another half a second later, `time` for the cost, and `console.log` in the script. I ran `tree`, `find`, `changes` and `time` today.
+There are also `texts` for all words, `changes 500` for what is another half a second later, `time` for the cost, and `console.log` in the script.
+
+**New: `js` asks the running scene anything.** It runs JavaScript inside the application and prints the answer. This is home with its twelve made-up agents:
+
+```
+js [list.length, queue.map(a => a.name)]
+js: [12,["parser","ledger"]]
+```
+
+`list` and `queue` are variables of home itself. So an agent can see why something did not happen, and not only that it did not. The builder of the game used it more than any other command: it let two made-up players play dozens of whole games in moments, to find out whether the game is fair. It works for applications in JavaScript, so not for monitor. A question that takes more than 2 seconds is stopped, and then the test has to be started again.
 
 **A mistake is told with its place.** I made this one on purpose:
 
@@ -297,32 +320,30 @@ wrong: Error: a node has no event "clik". It has: click pointerdown pointerup wh
 
 ### Where the tests sit
 
-There are two kinds, and the last version of this guide mixed them up.
+There are two kinds.
 
 - **Tests of a project,** such as disk.test above. The agent that builds the project writes them.
-- **The 21 checks of the engine and the projects.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
+- **The 25 checks of the engine and the applications.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
 
 ### What is strong, and what is thin
 
-**Strong:** it needs no screen, takes less than a second, runs on a clock of its own, and names each mistake. That is why agents look after every change. Two fresh agents built a working application from the page alone, and the four projects followed.
+**Strong:** it needs no screen, takes less than a second, runs on a clock of its own, and names each mistake. Fresh agents built all six applications with it, most of them from the page alone.
 
-**Thin, and you saw it:**
+**Thin:** the tests of a project find only what its author thought of. In every round, a fresh agent with data of its own found faults in applications whose own tests all passed: 15 in the game and 8 in the dashboard.
 
-- **The tests are hardcoded.** They say "click at 850,300" and "expect 60.0% of work". Move a block, and the test breaks though nothing is wrong.
-- **They are a flat list.** There is no loop, no variable, and no way to work out what should be there.
-- **They find only what the author thought of.** Other agents then found 7, 9, 12 and 13 faults in projects whose own tests all passed. This is the strongest proof that the tests alone are not enough.
-- **Hints cry wolf at times.** Builders reported false ones for lists that scroll and for windows that lie over other things. I have not tried again which of them are left.
-- **Never measured:** whether an agent makes fewer mistakes with this than with plain screenshots. We believe it, and have no number.
+**So the best tool we have is a habit and not a program:** after each piece of work, somebody who did not build it tries to break it.
 
-### What a better framework would be
+### What we tried and did not build
 
-1. **Tests in the same JavaScript as the scene,** with the same words. So a test can loop over all blocks, and work out what must be true.
-2. **Rules in place of fixed answers.** For disk: "the blocks inside a folder add up to the folder", at every size and after every click. The engine then tries hundreds of random clicks, keys and sizes by itself, and reports the shortest way to break a rule. This does by machine a part of what the breakers did by hand.
-3. **One call that gives everything as data:** `look` with the whole tree in it, so that an agent need not read a picture to learn that two boxes overlap.
-4. **Compare with the last good one:** what differs from the picture and the tree that somebody approved.
-5. **Record and replay:** you click until it goes wrong, and the agent gets exactly that as a test.
+You asked for rich tools for agents. We built a trial of them on 2026-12-26 and measured it with fresh agents:
 
-**I would build 1 and 2 first.** Then I would measure it: plant faults in a project, and count how many a fresh agent finds with and without. It is question 2 in part 9.
+| Tool | What came of it |
+|---|---|
+| `js`, to ask a running scene | **Built.** All agents used it again and again |
+| `hunt`, random clicks until a rule breaks | Not built. It found two old faults in seconds, but none of nine real ones |
+| Going back in time, variants side by side, who set a value | Not built. They worked, and hardly any agent used them |
+
+With the new tools, agents found 19 real faults, and 15 without. That is a thin difference from few runs. So you decided: `js` stays, and real projects show whether more is needed.
 
 ## 6. How it fits together, in one click
 
@@ -348,9 +369,47 @@ sequenceDiagram
     Note over engine: nothing moves any more, so no more pictures and no cost
 ```
 
-## 7. The four projects: what each taught
+## 7. The six applications: what each taught
 
-They were built to test the engine from four sides. Each builder was a fresh agent that had only the page, and wrote down where the engine failed. Ctrl-c ends each.
+Each was built to test the engine from another side. Ctrl-c ends each.
+
+### The dashboard beside the phantom: who needs you?
+
+**Tests:** whether a scene can stand beside your work all day and cost next to nothing.
+
+**What you see:** the phantom in the middle, your sessions round it. Who needs you comes into the middle as an amber bubble with its question, and grows the longer it waits. An empty middle means that nobody needs you.
+
+![The dashboard with 27 made-up sessions](.github/adrs/002-agent-tools/learnings/pictures/dashboard.png)
+
+Open it from any pane of ph, at the right of that pane:
+
+```sh
+ph new --right -- tmp/target/release/e2d apps/dashboard/dashboard.js
+```
+
+**What it costs,** extra beside a talk that stands still. This is for our program, ph and Ghostty together, in percent of one processor core:
+
+| | Extra |
+|---|---|
+| Nothing happens | 1 to 3 |
+| Much changes | 3 to 7 |
+| A hand sweeps over it | 26 |
+
+Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The dashboard draws nothing while nothing changes. It has 319 lines and needed nothing new in the engine. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
+
+### Towers: can it carry a game?
+
+**Tests:** many things that move for minutes, and much that goes on behind the picture.
+
+![The tenth wave](docs/pictures/towers.png)
+
+```sh
+make -C engine-2d towers
+```
+
+A tower defence game with three levels, a saved game and a table of results. A picture in the largest wave takes 5 to 6 milliseconds, so there is room.
+
+**Taught:** even a game is nearly half user interface. Buttons, lists, a text field and a table took about 315 of its 660 lines, and 10 of its 15 faults were there. That led to the components of part 10. [What it taught](.github/adrs/002-agent-tools/learnings/game-learnings.md).
 
 ### Home: is it good enough to be always on?
 
@@ -372,7 +431,7 @@ make -C engine-2d home A="--data apps/home/agents/12.json"
 
 **Tests:** very wide scenes, long text, and 100,000 marks at once.
 
-**Taught:** drawing small shapes one by one is slow: 20,000 of them took about 100 milliseconds a picture. One `path` with all marks of a colour is cheap, and 100,000 marks then take 6.7. Whether other engines do better with separate shapes is not measured yet.
+**Taught:** drawing small shapes one by one was slow then. One `path` with all marks of a colour is cheap as long as they stand still, and 100,000 marks then take 6.7 milliseconds.
 
 **Found:** no number may be over 100,000, which one meets when zooming far in. What scrolls needs a cover above and below, since cutting off does not cut the glow.
 
@@ -412,26 +471,36 @@ make -C engine-2d monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"
 
 ## 8. What we learned
 
-- **One page is enough for an agent.** With words that it knows from the web, it writes a working scene without an example of ours. None of the first four had trouble with the language.
-- **The terminal is the dear part, not our drawing.** Ghostty's cost follows the number of dots a second, and what is in the picture hardly matters. So fewer and smaller pictures help, and faster drawing does not.
+- **One page is enough for an agent.** With words that it knows from the web, it writes a working scene without an example of ours.
+- **The terminal is the dear part, not our drawing.** Ghostty's cost follows the number of dots a second. So the best picture is the one that is not sent.
 - **Send whole pictures.** Sending parts saved 44% for a small moving sign, but ph now and then showed parts of two moments together.
-- **Who builds does not see what a breaker sees.** Every project passed its own checks, and a fresh agent still found many faults. The worst were about truth and time, such as "nobody waits for you" when home could not know.
-- **A check can be wrong too.** Our stand-in for the terminal once reported a fault that was its own.
-- **The engine must protect the Mac.** A shader with an endless loop can freeze the screen. So the engine refuses a loop whose end it cannot see, and stops a script after 2 seconds.
+- **Who builds does not see what a breaker sees.** It held in every round, up to the last one.
+- **Real data breaks what made-up data does not.** Of nine faults that agents found in disk and timeline, at least seven needed odd data or an odd size of the pane.
+- **Most of what we build is user interface,** also when it is a game.
+- **The engine must protect the Mac.** It refuses a shader whose end it cannot see, and stops a script after 2 seconds.
 
 ## 9. Limits, what you decided, and what is open
 
+### Four questions wait for you, since 26 December, 20:38 UTC
+
+1. **The components and the diagram editor:** into main? They are done, and wait on a branch.
+2. **The default size of a stage:** shall a new scene begin at the natural size of the pane, and not at 1600 by 1000? I recommend yes. On the fixed stage, letters shrink to 14 pixels in a small pane, where those of the terminal have 26.
+3. **Shift with a click, right click and copy:** shall I build them? The editor shows that they are missed.
+4. **The skill:** do you want it for all your agents?
+
+[All four with their reasons](.github/adrs/002-agent-tools/learnings/ui-layer.md).
+
 ### Limits of the engine
 
-- **How many moving things it can take is not measured.** Things that stand still are cheap. We have not tried thousands that all move.
-- **It does not know when you let go of a key.** It hears that a key was pressed, and that is all. For a game in which you hold an arrow to run, that is a real gap.
-- **No clipboard, no selecting of text, and no text field.** A project that wants you to type must build the field itself, as disk and timeline did for finding.
+- **About 20,000 moving shapes** at 60 pictures a second. Shapes that stand still are cheap.
+- **It does not know when you let go of a key.** ph drops that. For a game in which you hold an arrow to run, it is a real gap.
+- **No copying and no selecting of text in a scene.** Paste and a finished text field exist on the branch of the components, and not in main.
 - **No sound, no physics, no 3D.** This is by choice.
-- **Memory:** 110 to 260 MB for each scene that is open. It matters if you keep ten open.
+- **Memory:** 110 to 260 MB for each scene that is open.
 - **Two windows on the same ph:** if one is slow, a picture could still break into lines there. Nobody has seen it.
-- **A script can do all that you can do.** You said that this is fine for now. It matters on the day when you run a scene from a stranger.
+- **A script can do all that you can do.** You said that this is fine for now.
 
-From the projects, one line: timeline shows a week's total of tool calls that is 48 too high in about 33,000. This is a small counting mistake in our display. It does not mean that your agents make too many calls, and there is nothing to optimise.
+From the projects, one line: timeline shows a week's total of tool calls that is 48 too high in about 33,000. This is a small counting mistake in our display.
 
 ### Where it runs
 
@@ -450,68 +519,72 @@ e2d needs three things from a terminal: that it shows pictures which stand in a 
 - **Scripts are not restricted** for now.
 - **All small choices stay,** the orb stays sharp, and the wheel shall zoom in monitor too, which is not built yet.
 - **`q` ends timeline and disk, and `F` shows all in timeline, disk and monitor.** Both are in.
+- **Changes as numbers: yes. Drawing equal dots in one step: no,** since you want nothing brittle now, and it changed the edges of circles.
+- **`js`: yes. `hunt`: no. A formal third round of research: no,** real projects show it.
+- **A library for Python: not now. SVG as a second way to draw: no.**
 - **To do, once the decisions are final:** the repository shall build from a fresh copy. Today the libraries that it needs lie in a folder that is not in git.
 - **The wish for ph goes to the session that builds it.** You wanted to understand it better:
 
 > Think of a page that is changed in four places at once. We send ph four small pictures, and then a mark that says "that was all". ph waits for the mark before it shows new **letters**. But it shows each **picture** as soon as it comes. So for a moment you can see two new pieces beside two old ones. To avoid that we always send one large picture of the whole pane, also when only a small sign in it turns. The wish is that ph waits for the mark with pictures too. Then we can send only the piece that changed, and a small thing that moves costs 44% less. Nothing is broken without it.
 
-### Questions about the engine
-
-1. **Shall Python get the same words as JavaScript?**
-   - Yes: agents write `stage.add(circle(...))` in both. Each new word then costs us double the work.
-   - No: Python goes on printing JSON, and all that moves smoothly is written in JavaScript.
-   - I say yes, for Python only, and after question 2.
-2. **Shall I build the better verification framework of part 5?**
-   - Yes: tests in JavaScript, rules with random clicks, and a measurement of what agents find with it. I would do this before any new feature.
-   - No: the flat lists stay, and we go on relying on a second agent.
-   - I say yes. It matters most, since agents are the ones who build.
-3. **Shall the engine learn when a key is let go, and how to copy text?**
-   - Yes: games and real tools become possible. Both hang on what ph and Ghostty pass on, so it begins with a trial.
-   - No: it stays an engine for things to look at and click.
-   - I say yes, together with the next projects below.
-4. **Shall it run in other terminals than ph in Ghostty?**
-   - Yes: tmux and iTerm2 are kept working from now on, and every change is tried there too.
-   - No: we try them once, write down the result, and stay with ph.
-   - I say yes for tmux, since the trial shows that only the exact mouse is lost. For iTerm2 I wait for its trial.
-
 ## 10. What could come next
 
-### Which projects should test the engine
+### Proposed: finished components, an editor and a skill
 
-**What happened with what you named.** In your notes on the first decisions you named the disk usage tool "as well as others". You also thought about a Markdown renderer, a browser, and interactive parts inside ordinary terminal output.
+This is a trial that you asked for. **It is done, and not merged.** It waits for your answers above.
+
+**Components** are buttons, text fields, lists, tables, menus and dialogs that look finished by themselves. An author writes what is there, and no colour, size or place:
+
+```js
+load("ui.js");
+const name = ui.field({ label: "Name", value: "Hanna" });
+const save = ui.button("Save", { main: true, does: () => ui.dialog({ title: "Saved", text: name.value }) });
+ui.app(ui.column([name, save], { pad: 20 }));
+```
+
+They are 366 lines of JavaScript on top of the engine, and 72 lines in it. The find list of disk, written anew with them as a trial, needs 9 lines in place of 27.
+
+**A diagram editor** was built with them in nine minutes, by an agent that had nothing but the skill:
+
+![The diagram editor](.github/adrs/002-agent-tools/learnings/pictures/editor.png)
+
+You can try it without a merge:
+
+```sh
+tmp/target/release/e2d apps/editor/editor.js tmp/try.json
+```
+
+**A skill for agents** tells them when to take e2d, how to work, and what has to be true before they say "done". With it a smaller model built a viewer for CSV files in two and a half minutes.
+
+**Is e2d the right base for applications, and not only for games?** Yes, as far as we can tell. An engine made only for applications would be about a fifth smaller, and not much simpler. What was missing is the layer of components, and the default size of question 2.
+
+### What happened with the projects that you named
 
 | You named | What happened |
 |---|---|
-| The disk usage tool | Built, as disk |
-| The always-on tab | Built, as home |
-| "Others" | We proposed timeline and monitor, you said yes to the plan, and both are built |
-| A Markdown renderer | Not built. You called the engine overkill for it |
-| A browser | Not built. You said that it is probably too much, since it needs far more, such as networking |
-| Interactive parts inside terminal output | Not begun. You put it second or third. ph would have to keep a picture with its lines as they scroll |
-
-All four that we built are things to look at. None is a game, and in none do you write. So three kinds of strain are still untested, and these would bring them:
-
-1. **A real game.** Many things that move at once, hits between them, held keys, and 60 pictures a second for minutes. It finds the limit of JavaScript and the missing key release. An agent wrote a small brick game during the research, and it ran at 55 pictures a second, but it was never made solid. **This strains the engine most, so I would do it first.**
-2. **A real program in which you write,** such as a board of notes or a small editor. It needs a text field, a cursor, selecting, copying and scrolling. It finds all that is missing for tools.
-3. **A mini renderer:** a 3D object that turns, worked out in the script and drawn as paths, and the same as a shader. It compares the two ways, and finds what thousands of changing outlines cost.
+| The disk usage tool, the always-on tab | Built, as disk and home |
+| An actual game | Built, as towers |
+| An actual program | The diagram editor, on the branch |
+| A mini renderer | Not built. Rust can run inside the engine for such calculation, which was tried |
+| A Markdown renderer, a browser | Not built. You called the first overkill, and the second probably too much |
+| Interactive parts inside terminal output | Not begun. ph would have to keep a picture with its lines as they scroll |
 
 ### The roadmap, in the order I would take
 
 | | What | Why |
 |---|---|---|
-| 1 | Measure how many moving things it takes | Answers your question about the speed of JavaScript with a number |
-| 2 | The verification framework: tests in JavaScript, rules, random clicks | All later work is checked with it |
-| 3 | The game, with keys that are let go | Strains motion and speed |
-| 4 | The same words for Python | One interface for agents |
-| 5 | The basics that are missing: a key that is let go, Ctrl and Alt, right and double click, a text field, copy and paste, a list that scrolls, whether two shapes touch, whether anybody looks | Every tool and game needs some of them. The writing program then tests them |
-| 6 | Only the changed part of a picture, once ph can wait | Up to 44% cheaper |
-| 7 | A repository that builds from a fresh copy | Needed before anybody else uses it |
-| 8 | Interactive parts inside terminal output | Needs work in ph first |
+| 1 | Your four answers of part 9 | The components, the editor and the skill wait for them |
+| 2 | The dashboard in the phantom's own tab | It is tried beside a shell only. The session that builds the phantom knows how to start it |
+| 3 | A repository that builds from a fresh copy | Needed before anybody else uses it |
+| 4 | Only the changed part of a picture, once ph can wait | Up to 44% cheaper for small motion |
+| 5 | tmux into main, and a try in iTerm2 | The trial in tmux works. You have not said whether it shall come in |
+| 6 | A key that is let go | Begins in ph |
 
 ## 11. Where to read more
 
 - [docs/PAGE.md](docs/PAGE.md): the page, all that a scene can do.
-- [apps/home](apps/home/README.md), [apps/timeline](apps/timeline/README.md), [apps/disk](apps/disk/README.md), [apps/monitor](apps/monitor/README.md): each project with all of its keys.
+- [apps/home](apps/home/README.md), [apps/timeline](apps/timeline/README.md), [apps/disk](apps/disk/README.md), [apps/monitor](apps/monitor/README.md), [apps/dashboard](apps/dashboard/README.md), [apps/towers](apps/towers/README.md): each application with all of its keys.
+- **The newest:** [what the components and the editor showed](.github/adrs/002-agent-tools/learnings/ui-layer.md), [the dashboard](.github/adrs/002-agent-tools/learnings/dashboard.md), and [what holds since your decisions](.github/adrs/002-agent-tools/adrs/ADR-001-faster-scenes-and-js.md).
 - [The three decision records](.github/adrs/001-engine-2d/adrs), with [all options that were weighed](.github/adrs/001-engine-2d/adrs/options-considered.md).
 - [The research](.github/adrs/001-engine-2d/research): what was tried and measured.
 - [What we learned about checking](.github/adrs/001-engine-2d/learnings/verification-learnings.md) and [about speed](.github/adrs/001-engine-2d/learnings/speed-learnings.md).

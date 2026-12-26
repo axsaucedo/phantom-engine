@@ -21,7 +21,7 @@ box(560, 570, 560, "e2d test", "clicks, types, asks", BLUE);
 box(560, 740, 560, "Text", "values, changes, ok or wrong", PURPLE);
 box(560, 960, 400, "Another agent", "tries to break it", PINK);
 box(1160, 960, 380, "You", "look and feel", PURPLE);
-box(30, 570, 400, "21 checks", "of the engine itself", BLUE);
+box(30, 570, 400, "The checks", "of the engine itself", BLUE);
 arrow([[840, 150], [840, 206]], PINK);
 arrow([[700, 320], [700, 386]], BLUE); arrow([[980, 320], [980, 386]], BLUE);
 arrow([[700, 500], [700, 566]], PURPLE); arrow([[980, 500], [980, 566]], PURPLE);
