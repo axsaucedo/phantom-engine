@@ -91,7 +91,7 @@ t.ask(f"down {p[0]:.0f},{p[1]:.0f}", f"move {p[0]:.0f},{p[2]:.0f}", f"up {p[0]:.
 js(t, "long.items = []"); t.ask("wait 50"); ok("an empty one says so", seen(t, "Nothing here"))
 # Things over things.
 js(t, "room.on('pointerdown', e => { if (e.target !== ball && it.menu) ui.menu([{ text: 'Paint it', does: () => said.push('painted') }, { text: 'Turn it', does: () => said.push('turned') }], e); })"); js(t, "it.menu = true"); js(t, "said.push('-')")
-t.ask("click 1570,950", "wait 250"); ok("a menu that opens under a press at the edge stays and chooses nothing", seen(t, "Paint it") and js(t, "it.last") == "-", js(t, "it.last"))
+t.ask("click 1570,950", "wait 250"); ok("a menu that opens under a press at the edge stays and chooses nothing", seen(t, "Paint it") and js(t, "said.some(s => s === 'painted' || s === 'turned')") is False, js(t, "it.last"))
 keys("ArrowDown", "ArrowDown", "Enter"); ok("  and has the keys", js(t, "it.last") == "turned", js(t, "it.last")); js(t, "it.menu = false")
 t.ask("key Escape", "click f", "wait 250"); js(t, "void ui.dialog({ title: 'First', buttons: { More: () => { ui.dialog({ title: 'Second', buttons: { Fine: () => said.push('fine') } }); }, No: null } })"); keys("Enter"); t.ask("wait 300")
 ok("a dialog can open the next one", seen(t, "Second") and not seen(t, "First")); keys("Enter", "End", "Z"); t.ask("wait 300"); ok("  and after the last the keys go back to where they were", js(t, "said.includes('fine')") and f().endswith("Z") and not seen(t, "Second"), f())
