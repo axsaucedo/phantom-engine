@@ -27,6 +27,14 @@ ok("a goal that asks gets no answer from the keys", run("ask", "q") == subproces
 for name, key in (("q", "q"), ("ctrl-c", "\x03")):
     code = run("long", key); time.sleep(2)
     ok(f"{name} ends what runs, though it does not hear, and the code is not 0", code and not there((d / "pid").read_text().strip()), code)
+# From a shell, as a person starts it: what ends only us ends e2d too, and the shell has its terminal back.
+lib.E2D = "/bin/sh"
+for s in (signal.SIGTERM, signal.SIGHUP):
+    p = Pane("-c", '"$@"; echo "code $? after"', "sh", sys.executable, APP / "monitor.py", "-C", d, "long", cols=100, rows=30, cell=(16, 33))
+    p.go(2.5); us = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
+    os.kill(int(us[0]), s); gone = p.gone(); p.kill(); time.sleep(2)
+    ok(f"{s.name} gives the terminal back, and nothing goes on", gone and b"\x1b[?1049l" in p.got and re.search(rb"code [1-9]\d* after", p.got.rpartition(b"\x1b[?1049l")[2]) and not there((d / "pid").read_text().strip()), p.got[-200:])
+lib.E2D = sys.executable
 run("bad", "q", 2.5, "--log", d / "log")
 ok("--log keeps the plain output in its order", (d / "log").read_text().splitlines() == ["echo oh; exit 9", "oh", "make: *** [bad] Error 9"], (d / "log").read_text())
 shutil.rmtree(d)

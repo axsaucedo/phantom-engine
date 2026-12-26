@@ -82,6 +82,13 @@ expect no hints
 size 211x60
 wait 400
 expect no hints
+# where the graph is low the output has the room
+click step:docs
+wait 400
+expect text "page 60"
+expect text "page 30"
+key Escape
+wait 400
 size 100x30
 wait 400
 expect no hints

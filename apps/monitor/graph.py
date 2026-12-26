@@ -92,6 +92,10 @@ def place(steps, rows):
         high, low = -max(long) / 2 - y[names[0]] + tall(names[0]) / 2, max(long) / 2 - y[names[-1]] - tall(names[-1]) / 2
         for n in names:
             y[n] += max(high, min(low, 0))
+    for names in columns[1:]:   # a lane goes on straight where it would only bend by a hair
+        for n in names:
+            if isinstance(n, tuple):
+                y[n] = next((y[m] for m in near[n] if column[m] < column[n] and abs(y[m] - y[n]) < GAP / 2), y[n])
     top = min((y[n] - tall(n) / 2 for n in y), default=0)
     spot = {n: (column[n], y[n] - top) for n in column}
     return {n: spot[n] for n in after}, [(spot[a], spot[b], isinstance(b, tuple), *both) for (a, b), both in links.items()], len(columns)

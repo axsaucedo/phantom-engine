@@ -2,7 +2,7 @@
 """Shows a run of make as a graph that lights up: monitor.py [--log FILE] [arguments of make], in a terminal, or behind "e2d run python3".
 
 steps.py runs make and knows its steps, graph.py says where they stand, words.py what fits. Here is only what is seen and what the hand does."""
-import json, os, pathlib, re, select, shlex, shutil, signal, subprocess, sys, tempfile, time
+import json, os, pathlib, re, select, shlex, shutil, signal, subprocess, sys, tempfile, threading, time
 
 sys.dont_write_bytecode = True
 import steps as facts
@@ -10,8 +10,8 @@ from graph import HIGH, place
 from words import clean, fold, progress, short, span, wide
 
 GROUND, PANEL, CARD, EDGE, INK, DIM, PALE = "#0d0718", "#130a22", "#1a0f30", "#3b2663", "#f1eaff", "#b3a3d6", "#8d7db3"
-PURPLE, BLUE, PINK, AMBER, GREEN, RED = "#a870ff", "#00b0ff", "#ff5e87", "#ffb020", "#2ee6a0", "#ff3b4e"
-SIDE, TOP, FOOT, BETWEEN, LINE = 24, 92, 48, 84, 30
+PURPLE, BLUE, PINK, GREEN, RED = "#a870ff", "#00b0ff", "#ff5e87", "#2ee6a0", "#ff3b4e"
+SIDE, TOP, FOOT, BETWEEN = 24, 92, 48, 72
 MOVE = 200
 
 
@@ -27,11 +27,11 @@ class Monitor:
         self.middle = [0, 0]        # of the view, as a place in the graph
         self.big, self.top = False, None
         self.at = {}
-        self.start()
+        self.make = None
 
     def start(self):
         self.make = facts.Make(self.args, log=self.log)
-        self.known, self.far, self.much = None, {}, False
+        self.known, self.far = None, {}
         if self.chosen and self.chosen not in self.make.steps:
             self.chosen = None
 
@@ -65,39 +65,53 @@ class Monitor:
     def words(self, last):
         """The output of the step in focus, or what make itself says, which is all there is when it came to no step."""
         name = "" if self.chosen == "" else self.focus()
-        return fold(self.make.text.get(name or None, "")[last:], 22, self.pane[0] - 2 * SIDE - 16)
+        return fold(self.make.text.get(name or None, "")[last:], self.size, self.at_output[2] - 2 * SIDE - 16)
 
     # ---- where things are
     def layout(self):
         w, h = self.pane
         full = h - FOOT - TOP
-        # The output has four lines, or a third of the pane from the first step on that says more, and so the graph does not move with every line.
-        most = max(2, min(16, int((full * 0.36 - 64) / LINE)))
-        self.much = self.much and self.make.code is None or len(self.words(-3000)) > 4
-        self.rows = max(1, int((full - 70) / LINE)) if self.big else most if self.much else min(4, most)
-        self.panel = full if self.big else self.rows * LINE + 64
-        self.view = full - self.panel - 12
+        # The output has letters as large as those of the terminal where there is room, and 15 lines or more.
+        self.size = round(min(26, max(22, min(w / 76, h / 50))))
+        self.line = round(self.size * 1.36)
+        lines = lambda high: int((high - 34 - self.line) / self.line)
+        high = lambda rows: (rows + 1) * self.line + 34
+        rows = max(2, min(max(15, lines(full * 0.4)), lines(full * 0.45)))
         # What stands in the middle stays there when the cards get new places, as in a pane of another size.
         centre = lambda n: [(a + b) / 2 for a, b in zip(self.box(n)[:2], self.box(n)[2:])]
         near = min(self.at, key=lambda n: sum((a - b) ** 2 for a, b in zip(centre(n), self.middle)), default=None)
         was = near and centre(near)
         names = [clean(n) for n in self.make.steps]
-        self.card = min(max([236, *(wide(n, 24) + 74 for n in names)]), 400, max(236, (w - 2 * SIDE - BETWEEN) / 2))
-        known = len(names), sum(len(s["needs"]) for s in self.make.steps.values()), self.view // 4
+        known = len(names), sum(len(s["needs"]) for s in self.make.steps.values()), self.pane
         if known != self.known:
-            self.known = known
-            self.at, self.links, columns = place(self.make.steps, max(4, int((h - TOP - FOOT) * 0.6 / (HIGH + 20))))
-            self.columns, self.tall = columns, max((y + HIGH / 2 for _, y in self.at.values()), default=0)
+            self.known, best = known, -1
+            self.card = min(max([216, *(wide(n, 24) + 74 for n in names)]), 400, max(216, (w - 2 * SIDE - BETWEEN) / 2))
+            beside = max(1100, int(w * 0.36))
+            # The output stands below, or beside the graph in a wide pane, and a column has more cards or fewer: whichever lets the graph be larger.
+            for room in ((w, full - high(rows) - 12), *([(w - beside, full)] if w >= 2300 else [])):
+                for scale in (1, 1.25, 1.5, 1.75) if len(names) < 200 else (1,):
+                    at, links, columns = place(self.make.steps, max(2, int((room[1] - 56) / scale / (HIGH + 20))))
+                    long = columns * (self.card + BETWEEN) - BETWEEN
+                    tall = max([y + HIGH / 2 for _, y in at.values()] + [b[1] + 8 for _, b, *_ in links], default=0)
+                    fit = min((room[0] - 2 * SIDE) / max(1, long), (room[1] - 56) / max(1, tall), 1.75)
+                    if (fit if fit >= 0.9 else 0) > best:
+                        best = fit if fit >= 0.9 else 0
+                        self.at, self.links, self.long, self.tall, (self.across, self.view) = at, links, long, tall, room
+                        self.scale = fit if best else self.size / 22
+        beside = self.across < w
+        # What a low graph leaves free is for the output.
+        self.rows = lines(full) if self.big or beside else max(rows, lines(full - 12 - max(full * 0.3, self.tall * self.scale + 80)))
+        low = high(self.rows)
+        self.view = full if beside else full - (high(rows) if self.big else low) - 12
+        # Its place: x, y, width and height.
+        self.at_output = (0, TOP, w, full) if self.big else (self.across, TOP, w - self.across, full) if beside else (0, h - FOOT - low, w, low)
         if near in self.at:
             self.middle = [m + b - a for m, a, b in zip(self.middle, was, centre(near))]
-        self.long = self.columns * (self.card + BETWEEN) - BETWEEN
-        fit = min((w - 2 * SIDE) / max(1, self.long), (self.view - 32) / max(1, self.tall))
-        self.scale = min(1.5, fit) if fit >= 0.9 else 1
         self.look_at()
 
     def look_at(self):
         """Moves the view as little as it takes to have in it what matters, and never away from the graph."""
-        steps, room = self.make.steps, (self.pane[0] / self.scale, self.view / self.scale)
+        steps, room = self.make.steps, (self.across / self.scale, self.view / self.scale)
         name = self.focus()
         # A chosen step is brought into view by the key that chose it, so that the hand can move on from there.
         if not self.hand and name in self.at:
@@ -122,20 +136,20 @@ class Monitor:
     # ---- what is seen
     def scene(self):
         self.layout()
-        w, h = self.pane
-        x, y = w / 2 - self.middle[0] * self.scale, TOP + self.view / 2 - self.middle[1] * self.scale
+        (w, h), across = self.pane, self.across
+        x, y = across / 2 - self.middle[0] * self.scale, TOP + self.view / 2 - self.middle[1] * self.scale
         graph = {"type": "group", "id": "graph", "x": round(x, 1), "y": round(y, 1), "scale": round(self.scale, 4), "draggable": True, "interactive": True, "transition": MOVE, "children": [
-            {"type": "rect", "x": -w, "y": -h, "width": self.long + 2 * w, "height": self.tall + 2 * h, "fill": "#0d071801"}, *self.lines(), *self.cards()]}
+            {"type": "rect", "x": -w, "y": -h, "width": self.long + 2 * w, "height": self.tall + 2 * h, "fill": "#0d071801"}, *([] if self.big else [*self.lines(), *self.cards()])]}
         fade = [{"type": "rect", "x": x, "y": y, "width": wide, "height": high, "fill": {"type": "linear", "x1": a, "y1": b, "x2": c, "y2": d, "stops": [[0, GROUND], [1, GROUND + "00"]]}}
-                for x, y, wide, high, a, b, c, d in ((0, TOP, SIDE, self.view, 0, 0, 1, 0), (w - SIDE, TOP, SIDE, self.view, 1, 0, 0, 0), (0, TOP, w, 14, 0, 0, 0, 1), (0, TOP + self.view - 14, w, 14, 0, 1, 0, 0))]
+                for x, y, wide, high, a, b, c, d in ((0, TOP, SIDE, self.view, 0, 0, 1, 0), (across - SIDE, TOP, SIDE, self.view, 1, 0, 0, 0), (0, TOP, across, 14, 0, 0, 0, 1), (0, TOP + self.view - 14, across, 14, 0, 1, 0, 0))]
         if not self.at:
-            graph = text("make begins" if self.make.code is None else "make has done nothing" if self.make.code == 0 else "make came to no step", w / 2 - 200, TOP + self.view / 2 - 24, 34, DIM, 400, align="center")
+            graph = text("make begins" if self.make.code is None else "make has done nothing" if self.make.code == 0 else "make came to no step", across / 2 - 200, TOP + self.view / 2 - 24, 34, DIM, 400, align="center")
         return {"width": w, "height": h, "background": GROUND, "children": [
-            {"type": "group", "y": 0, "width": w, "height": TOP + self.view, "clip": True, "children": [graph, *fade]}, *self.header(), *self.output(), *self.footer()]}
+            {"type": "group", "y": 0, "width": across, "height": TOP + self.view, "clip": True, "children": [graph, *fade]}, *self.header(), *self.output(), *self.footer()]}
 
     def cards(self):
         out, steps, focus = [], self.make.steps, self.focus()
-        room = self.pane[0] / self.scale, self.view / self.scale
+        room = self.across / self.scale, self.view / self.scale
         for name in self.at:
             x, y, right, low = self.box(name)
             if right < self.middle[0] - room[0] * 1.5 or x > self.middle[0] + room[0] * 1.5 or low < self.middle[1] - room[1] * 1.5 or y > self.middle[1] + room[1] * 1.5:
@@ -147,7 +161,7 @@ class Monitor:
             card = [{"type": "rect", "width": self.card, "height": HIGH, "radius": 14, "fill": CARD if state in ("working", "error", "done") else PANEL, "stroke": line, "strokeWidth": 3 if light else 1.5} | ({"glow": light} if light else {}),
                     *self.mark(state, steps[name]["fresh"], id),
                     text(short(id, 24, self.card - 72), 54, 8, 24, INK if state in ("working", "error", "done") else PALE if state == "skipped" else DIM, self.card - 64, fontWeight=600),
-                    text(words, 54, 41, 20, colour, self.card - 64)]
+                    text(words if wide(words, 20) < self.card - 64 else words.partition(",")[0], 54, 41, 20, colour, self.card - 60)]
             far = self.far.get(name) if state == "working" else None
             if far:
                 card[-1] |= {"text": words.removeprefix("running "), "width": self.card - 180}
@@ -165,14 +179,14 @@ class Monitor:
             return [{"type": "circle", **at, "r": 11, "stroke": EDGE, "strokeWidth": 3},
                     {"type": "arc", "id": "turns:" + id, **at, "r": 11, "start": 0, "end": 110, "stroke": BLUE, "strokeWidth": 3, "animate": {"rotation": {"from": 0, "to": 360, "duration": 1100, "repeat": True, "ease": "linear"}}}]
         if state == "idle":
-            return [{"type": "circle", **at, "r": 6, "stroke": AMBER + "a0", "strokeWidth": 2}]
+            return [{"type": "circle", **at, "r": 6, "stroke": PALE + "a0", "strokeWidth": 2}]
         d, colour = {"done": ("M -9 0 L -3 6 L 9 -7", GREEN), "error": ("M -7 -7 L 7 7 M 7 -7 L -7 7", RED), "skipped": ("M -8 0 L -3 5 L 8 -6" if fresh else "M -7 0 L 7 0", PALE)}[state]
         return [{"type": "path", **at, "d": d, "stroke": colour, "strokeWidth": 3.5 if state != "skipped" else 2.5}]
 
     def lines(self):
         """All links of one kind are one path, which is much cheaper than one for each."""
         steps, ways = self.make.steps, {}
-        half = self.pane[0] / self.scale * 1.5, self.view / self.scale * 1.5
+        half = self.across / self.scale * 1.5, self.view / self.scale * 1.5
         for (a, ya), (b, yb), lane, those, to in self.links:
             x, end = a * (self.card + BETWEEN) + self.card, b * (self.card + BETWEEN)
             if end < self.middle[0] - half[0] or x > self.middle[0] + half[0] or max(ya, yb) < self.middle[1] - half[1] or min(ya, yb) > self.middle[1] + half[1]:
@@ -197,6 +211,8 @@ class Monitor:
         else:
             how, colour = ("Done in ", GREEN) if m.code == 0 else (f"Failed with {m.code} after ", RED)
             how += span(took)
+        if wide(how, 28) > w * 0.55:   # what is run has to be read too
+            how = how.partition(" after")[0]
         states = [s["state"] for s in steps]
         over = sum(s in ("done", "skipped", "error") for s in states)
         count = "" if not states else f"{over} of {len(states)}" if m.code is None else f"{states.count('error')} of {len(states)} failed" if "error" in states else f"{states.count('done')} of {len(states)} ran"
@@ -227,32 +243,31 @@ class Monitor:
 
     def output(self):
         w, h = self.pane
+        left, high, across, tall = self.at_output
         name = "" if self.chosen == "" else self.focus() or ""
-        x, y, room = 12, 0, w - 2 * SIDE - 16
+        size, line, x, room = self.size, self.line, SIDE + 8, across - 2 * SIDE - 16
         lines = self.words(-24000 if self.top is None else None)
         self.most = max(0, len(lines) - self.rows)
         if self.top is not None and self.top >= self.most:
             self.top = None
         first = self.most if self.top is None else self.top
         words, colour = self.says(name) if name else ("its own words", DIM)
-        out = [{"type": "group", "id": "output", "y": h - FOOT - self.panel, "interactive": True, "transition": MOVE, "children": [
-                   {"type": "rect", "y": -12, "width": w, "height": h, "fill": GROUND},
-                   {"type": "rect", "x": x, "width": w - 2 * x, "height": self.panel - 8, "radius": 14, "fill": PANEL, "stroke": EDGE, "strokeWidth": 1.5}]}]
-        head = out[-1]["children"]
         side = wide(words, 22) + 8
         title = short(clean(name) or "make", 24, room - side - 16)
-        head += [text(title, SIDE + 8, y + 10, 24, INK, room - side - 8, fontWeight=600, id="title"), text(words, w - SIDE - 8 - side, y + 12, 22, colour, side, align="right", id="state")]
-        for i, line in enumerate(lines[first:first + self.rows]):
-            if line.strip():
-                head.append(text(line, SIDE + 8, y + 48 + i * LINE, 22, DIM, room + 8))
+        out = [{"type": "rect", "y": -12, "width": across, "height": h, "fill": GROUND},
+               {"type": "rect", "id": "paper", "transition": MOVE, "x": 12, "width": across - 24, "height": tall - 8, "radius": 14, "fill": PANEL, "stroke": EDGE, "strokeWidth": 1.5},
+               text(title, x, 10, 24, INK, room - side - 8, fontWeight=600, id="title"), text(words, x + room - side, 12, 22, colour, side, align="right", id="state")]
+        for i, l in enumerate(lines[first:first + self.rows]):
+            if l.strip():
+                out.append(text(l, x, 18 + line + i * line, size, DIM, fontFamily="mono"))
         if not lines:
             state = self.make.steps[name]["state"] if name else "working" if self.make.code is None else ""
-            head.append(text({"idle": "It has not begun.", "working": "No words yet."}.get(state, "It said nothing."), SIDE + 8, y + 48, 22, PALE, room))
+            out.append(text({"idle": "It has not begun.", "working": "No words yet."}.get(state, "It said nothing."), x, 18 + line, 22, PALE, room))
         if self.most:
-            track = self.rows * LINE - 8
+            track = self.rows * line - 8
             bar = max(24, track * self.rows / len(lines))
-            head.append({"type": "rect", "id": "bar", "x": w - x - 9, "y": round(y + 50 + (track - bar) * first / self.most, 1), "width": 4, "height": round(bar, 1), "radius": 2, "fill": PURPLE if self.top is not None else EDGE})
-        return [*out, {"type": "rect", "y": h - FOOT, "width": w, "height": FOOT, "fill": GROUND}]
+            out.append({"type": "rect", "id": "bar", "x": across - 21, "y": round(20 + line + (track - bar) * first / self.most, 1), "width": 4, "height": round(bar, 1), "radius": 2, "fill": PURPLE if self.top is not None else EDGE})
+        return [{"type": "group", "id": "output", "x": left, "y": high, "interactive": True, "transition": MOVE, "children": out}, {"type": "rect", "y": h - FOOT, "width": w, "height": FOOT, "fill": GROUND}]
 
     def keys(self):
         m = self.make
@@ -262,13 +277,13 @@ class Monitor:
 
     def footer(self):
         w, h = self.pane
-        out, x = [], SIDE
+        out, x, size = [], SIDE, self.size - 2
         for key, what, id in self.keys():
-            a, b = wide(key, 20), wide(what, 20)
+            a, b = wide(key, size), wide(what, size)
             if x + a + b + 8 > w - SIDE:
                 break
             out.append({"type": "group", "x": round(x, 1), "y": h - FOOT + 4, "children": [{"type": "rect", "x": -8, "width": a + b + 26, "height": 38, "fill": GROUND},
-                        text(key, 0, 6, 20, PURPLE, a + 4, fontWeight=600), text(what, a + 8, 6, 20, DIM, b + 6)]} | ({"id": "key:" + id, "interactive": True} if id else {}))
+                        text(key, 0, 4, size, PURPLE, a + 4, fontWeight=600), text(what, a + 8, 4, size, DIM, b + 6)]} | ({"id": "key:" + id, "interactive": True} if id else {}))
             x += a + b + 36
         return out
 
@@ -277,6 +292,9 @@ class Monitor:
         """True if the picture may be another."""
         kind, id = e["type"], e.get("id") or ""
         if kind == "resize":
+            if self.chosen in self.at:   # still to be seen after it if it is now
+                x, y, right, low = self.box(self.chosen)
+                self.hand = self.hand and not (abs((x + right) / 2 - self.middle[0]) < self.across / self.scale / 2 and abs((y + low) / 2 - self.middle[1]) < self.view / self.scale / 2)
             self.pane = e["width"], e["height"]
         elif kind == "key":
             self.key(e["key"])
@@ -287,7 +305,7 @@ class Monitor:
         elif kind == "click" and id == "output":
             self.key("Enter")
         elif kind == "drop" and id == "graph":
-            self.middle = [(self.pane[0] / 2 - e["nodeX"]) / self.scale, (TOP + self.view / 2 - e["nodeY"]) / self.scale]
+            self.middle = [(self.across / 2 - e["nodeX"]) / self.scale, (TOP + self.view / 2 - e["nodeY"]) / self.scale]
             self.hand = True
         elif kind == "wheel" and id == "output":
             self.scroll(3 * e["deltaY"])
@@ -355,45 +373,63 @@ class Monitor:
 
 def inside(args, log):
     """Behind e2d: scenes go out and events come in, until q or the end of e2d."""
-    code = os.environ.get("E2D_CODE")
-    m = Monitor(args, log)
+    m, rest, was, tick, asked = Monitor(args, log), b"", "", None, False
     for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(s, lambda *_: sys.exit())
-    was, tick, rest, asked = "", None, b"", False
+
+    def events(wait):
+        nonlocal rest
+        if not select.select([0], [], [], wait)[0]:
+            return []
+        got = os.read(0, 65536)
+        if not got:
+            sys.exit()
+        *lines, rest = (rest + got).split(b"\n")
+        return map(json.loads, lines)
+
+    def show(scene):
+        nonlocal was
+        now = json.dumps(scene)
+        if now != was:
+            print(now, flush=True)
+        was = now
+
     try:
+        # A makefile can take long to be read, since it may ask the shell for much, and q has to work meanwhile.
+        reads, began = threading.Thread(target=m.start, daemon=True), time.time()
+        reads.start()
+        while reads.is_alive():
+            for e in events(0.02):
+                if e["type"] == "resize":
+                    m.pane = e["width"], e["height"]
+                elif e.get("key") == "q":
+                    sys.exit()
+            if m.pane and time.time() - began > 0.5:
+                w, h = m.pane
+                show({"width": w, "height": h, "background": GROUND, "children": [text("make reads its files", w / 2 - 200, h / 2 - 24, 34, DIM, 400, align="center")]})
         while True:
-            over = m.make.code is not None
-            if select.select([0], [], [], None if over else 0.1)[0]:
-                got = os.read(0, 65536)
-                if not got:
-                    break
-                *lines, rest = (rest + got).split(b"\n")
-                for l in lines:
-                    asked = m.hear(json.loads(l)) or asked
-                over = m.make.code is not None
-            if not over:
-                if m.make.look():
-                    asked = True
-                    m.far = {n: progress(m.make.text.get(n, "")) for n, s in m.make.steps.items() if s["state"] == "working"}
-                if m.make.code is not None and code:
-                    pathlib.Path(code).write_text(str(m.make.code))
+            for e in events(None if m.pane and m.make.code is not None and not asked else 0.1):
+                asked = m.hear(e) or asked
+            if m.make.code is None and m.make.look():
+                asked = True
+                m.far = {n: progress(m.make.text.get(n, "")) for n, s in m.make.steps.items() if s["state"] == "working"}
             # Between two events of make only the seconds go on.
-            if m.pane and (asked or tick != int(time.time() - m.make.began) and not over):
+            if m.pane and (asked or m.make.code is None and tick != int(time.time() - m.make.began)):
                 asked, tick = False, int(time.time() - m.make.began)
-                now = json.dumps(m.scene())
-                if now != was:
-                    print(now, flush=True)
-                was = now
+                show(m.scene())
     finally:
-        m.make.end()
-        code_ = m.make.code if m.make.code is not None else 1
-        if code:
-            pathlib.Path(code).write_text(str(code_))
-        # e2d stays when its program is over, so q has to end it too.
-        parent = os.getppid()
-        if "e2d" in subprocess.run(["/bin/ps", "-o", "comm=", "-p", str(parent)], capture_output=True, text=True).stdout:
-            os.kill(parent, signal.SIGTERM)
-        os._exit(code_ if code_ >= 0 else 128 - code_)
+        code = 1
+        if m.make:
+            m.make.end()
+            code = m.make.code or 0
+        code = code if code >= 0 else 128 - code
+        if os.environ.get("E2D_CODE"):
+            pathlib.Path(os.environ["E2D_CODE"]).write_text(str(code))
+        try:
+            print(json.dumps({"quit": code}), flush=True)
+        except OSError:
+            pass
+        os._exit(0)
 
 
 def main():
@@ -405,13 +441,15 @@ def main():
         open(log, "a").close()
     if not sys.stdin.isatty():
         return inside(args, log)
-    # In a terminal it starts e2d itself, which cannot pass on the code of make: that comes back in a file.
     e2d = os.environ.get("E2D") or shutil.which("e2d") or str(facts.HERE.parent.parent / "tmp/target/release/e2d")
+    # At ctrl-c e2d ends with 0 and does not hear our code any more, so that comes back in a file.
     with tempfile.TemporaryDirectory(prefix="e2d-code-") as t:
         code = pathlib.Path(t, "code")
-        subprocess.run([e2d, "--fps", "30", "run", sys.executable, __file__, *sys.argv[1:]], env=os.environ | {"E2D_CODE": str(code)})
-        code = int(code.read_text()) if code.exists() else 130
-    sys.exit(code if code >= 0 else 128 - code)
+        p = subprocess.Popen([e2d, "--fps", "30", "run", sys.executable, __file__, *sys.argv[1:]], env=os.environ | {"E2D_CODE": str(code)})
+        for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):   # who ends us means e2d, which has the terminal to give back
+            signal.signal(s, lambda *_: p.terminate())
+        p.wait()
+        sys.exit(int(code.read_text()) if code.exists() else 130)
 
 
 if __name__ == "__main__":

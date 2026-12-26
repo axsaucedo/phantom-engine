@@ -39,11 +39,12 @@ def short(text, size, room):
 
 
 def fold(text, size, room):
-    """The lines as they stand in so much room, each folded at a blank if there is one near its end."""
+    """The lines as they stand in so much room in letters of one width, each folded at a blank if there is one near its end."""
+    letter = lambda c: 62 if c.isascii() else 0 if unicodedata.category(c) == "Mn" else 103 if unicodedata.east_asian_width(c) in "WF" else 64
     out = []
     for line in facts.plain(text).split("\n"):
-        line = clean(line.expandtabs(4))
-        while len(line) * size * 1.26 > room:
+        line = clean(line.expandtabs(8))
+        while len(line) * size * 1.03 > room:
             n, left = 0, room
             while n < len(line) and (left := left - letter(line[n]) * size / 100) >= 0:
                 n += 1
