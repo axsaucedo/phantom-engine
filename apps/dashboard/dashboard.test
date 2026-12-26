@@ -239,7 +239,7 @@ js read === sheet.most
 key PageUp
 wait 100
 js read < sheet.most
-move 1600,1900
+move 1200,40
 wait 300
 expect no card
 
@@ -253,6 +253,16 @@ wait 300
 js named()
 size 105x61
 wait 300
+
+# One more session among 24: its neighbours make room, and nobody lands somewhere else.
+js globalThis.many = n => Array.from({ length: n }, (_, i) => ({ ...one[2], pane: "s" + i, parent: "", project: "/work/p" + i % 2, children: [] })), globalThis.moved = f => { const b = new Map(list.map(a => [a.id, a])), was = new Map(list.map(a => [a.id, [a.x, a.y]])); f(); return Math.max(...list.filter(a => was.has(a.id)).map(a => Math.hypot(a.x - was.get(a.id)[0], a.y - was.get(a.id)[1]))); }, true
+js made(l => [l[0], ...many(24)])
+wait 400
+js globalThis.far = moved(() => made(l => [l[0], ...many(24), { ...many(1)[0], pane: "new" }])), far < pitch
+js moved(() => made(l => [l[0], ...many(24), ...many(6).map((p, i) => ({ ...p, pane: "new" + i }))])) < 2 * pitch
+js moved(() => made(l => [l[0], ...many(8)])) >= 0 && moved(() => made(l => [l[0], ...many(9)])) < pitch
+js made(l => l)
+wait 400
 
 # Every size, and back.
 copy 40.json live.json

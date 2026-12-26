@@ -60,6 +60,8 @@ function take(text) {
 function settle() {
   const at = new Set();
   for (const r of arcs) r.of = r.of.map(id => known.get(id) && known.get(id) !== lead && known.get(id).path === r.path && at.add(id) ? id : null);
+  // A project that is over frees its side before another takes one.
+  for (let i = arcs.length; i--;) if (!arcs[i].of.some(Boolean)) arcs.splice(i, 1);
   for (const a of list) if (!at.has(a.id)) {
     let r = arcs.find(r => r.path === a.path);
     if (!r) { const load = s => arcs.reduce((n, r) => n + (r.side === s ? r.of.length + 1 : 0), 0); arcs.push(r = { path: a.path, name: a.path.split("/").filter(Boolean).pop() ?? "elsewhere", side: load(-1) <= load(1) ? -1 : 1, of: [] }); }
@@ -68,7 +70,6 @@ function settle() {
   // Gaps at an end hold nobody's place. When there are more gaps than sessions, all move together once.
   const all = arcs.flatMap(r => r.of), tight = all.filter(id => !id).length > Math.max(4, list.length);
   for (const r of arcs) { if (tight) r.of = r.of.filter(Boolean); while (r.of.length && !r.of.at(-1)) r.of.pop(); }
-  for (let i = arcs.length; i--;) if (!arcs[i].of.length) arcs.splice(i, 1);
 }
 
 // ---- where everything stands
@@ -86,10 +87,9 @@ function measure() {
 }
 function place() {
   const top = 20, high = H - foot - 2 * top, sides = half ? [arcs] : [-1, 1].map(s => arcs.filter(r => r.side === s));
-  // Room for the next few, so that one more moves nobody but those behind it.
-  const places = sides.map(s => Math.max(4, Math.ceil(s.reduce((n, r) => n + r.of.length, 0) / 4) * 4)), most = Math.max(...places), titles = Math.max(1, ...sides.map(s => s.length));
+  const places = sides.map(s => Math.max(1, s.reduce((n, r) => n + r.of.length, 0))), most = Math.max(...places), titles = Math.max(1, ...sides.map(s => s.length));
   const title = Math.min(high / titles / 2, high / (most + titles * 1.5) < 40 ? (high < 700 ? 42 : 34) : 52);
-  pitch = Math.max(4, Math.min(150, (high - titles * title) / most));
+  pitch = Math.max(4, Math.min(112, (high - titles * title) / most));
   for (const [i, side] of sides.entries()) {
     let y = top + Math.max(0, (high - side.length * title - places[i] * pitch) / 2);
     for (const r of side) {
