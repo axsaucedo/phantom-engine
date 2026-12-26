@@ -101,7 +101,7 @@ Pictures found nearly all faults of looks. Our own hints found nothing real, and
 | That a test shows the rest after a minute, and ends at `quit` | for tests only | engine |
 | Cutting off on the canvas | no | the page should say that it is missing |
 
-**Two faults of ours came to light.** They are not mended:
+**Two faults of ours came to light.** Both are mended since 2026-12-26, 21:20 UTC:
 
 - **A script that writes a file of its own keeps the picture awake.** The page says that this does not come back as news, but it starts the minute anew.
 - **The hint for text that is hard to read** takes the glow of the text for its ground.
