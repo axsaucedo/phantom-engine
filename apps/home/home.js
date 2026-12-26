@@ -368,7 +368,7 @@ function drawFooter() {
 }
 function layNotice() {
   notice.width = Math.min(W - 2 * PAD - 44, 900); plate.width = Math.min(notice.width, textWidth(notice.text, 22)) + 44;
-  notice.x = (W - notice.width) / 2; plate.x = (W - plate.width) / 2; notice.y = H - foot - 50; plate.y = notice.y - 8;
+  notice.x = (W - notice.width) / 2; plate.x = (W - plate.width) / 2; notice.y = view ? H - foot - 50 : 22; plate.y = notice.y - 8;
 }
 function measure() {
   const old = { ...room };

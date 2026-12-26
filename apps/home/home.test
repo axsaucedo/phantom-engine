@@ -156,6 +156,13 @@ wait 800
 size 100x31
 wait 300
 expect others at 280,870 10
+# Nor does a notice cover it.
+write live.json [{"pane": "ha
+wait 800
+expect text "The list of agents cannot be read"
+expect plate y 14
+copy agents/12.json live.json
+wait 800
 size 149x50
 key Space
 wait 400
