@@ -241,7 +241,7 @@ function chrome() {
 function middle() {
   const w = Math.min(900, M.W - 2 * M.P), x = M.wide && root ? M.x + M.w / 2 : M.W / 2, y = root ? M.y + M.h / 2 - 40 : M.H * 0.42;
   const say = (dy, s, o) => ui.add(text({ x: x - w / 2, y: y + dy, width: w, align: "center", text: s, fontSize: BODY, fill: DIM, maxLines: 3, ...o }));
-  if (root) { say(0, "Nothing in here takes space", { fontSize: BIG, fill: INK }); say(46, files(cur.f)); return; }
+  if (root) { say(0, cur.e ? "What is in here could not be read" : "Nothing in here takes space", { fontSize: BIG, fill: INK }); say(46, files(cur.f)); return; }
   if (problem) { ui.add(circle({ x, y: y - 50, r: 12, fill: RED })); say(0, "This could not be scanned", { fontSize: BIG, fill: INK }); say(46, clean(problem)); return; }
   ui.add(circle({ x, y: y - 70, r: 34, stroke: "#2a1a48", strokeWidth: 6 }));
   ui.add(circle({ x, y: y - 70, r: 34, stroke: PINK, strokeWidth: 6, dash: [60, 154], animate: { rotation: { from: 0, to: 360, duration: 1400, repeat: true, ease: "linear" } } }));
@@ -288,6 +288,7 @@ function draw() {
     const old = picked;
     picked = old && (map.boxes.find(b => old.node ? b.node === old.node : !b.node && b.folder === old.folder) ?? (old.node && { node: old.node, s: old.s, folder: old.folder })) || map.boxes[0];
   }
+  showPath &&= !!picked;   // a new scan can have nothing in it
   chrome(); light(true); overlay();
 }
 
