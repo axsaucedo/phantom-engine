@@ -371,7 +371,7 @@ function measure() {
   room = wide ? { x: 0, y: 0, w: W - pw, h: H - foot } : { x: 0, y: 0, w: W, h: H - foot - ph };
   // Orb and words stand together in the middle of what there is.
   O.letters = Math.max(30, Math.min(58, Math.round(Math.min(W, H * 1.6) / 40)));
-  const words = O.letters * 6.6, S = O.size = Math.max(200, Math.min(W * 1.05, (H - foot - words) * 1.18));
+  const words = O.letters * 6.9 + 34, S = O.size = Math.max(200, Math.min(W * 1.05, (H - foot - words) * 1.18));
   O.x = W / 2; O.y = Math.max(S * 0.4, (H - foot - S * 0.8 - words) / 2 + S * 0.4);
   Object.assign(ball, { x: O.x - S / 2, y: O.y - S / 2, width: S, height: S }); Object.assign(press0, { x: O.x, y: O.y, r: S * 0.27 });
   Object.assign(ground, { width: room.w, height: room.h }); Object.assign(nobody, { x: room.w / 2, y: room.h / 2 - 20 });
