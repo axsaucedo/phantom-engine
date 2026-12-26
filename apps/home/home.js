@@ -348,7 +348,7 @@ function layWords() {
 function hintRows(map, more) {
   // The smallest panes have room for one row, and what is read there covers the map.
   const items = tiny ? map && chosen ? [["Escape", "map"], ["U D", "read on"]] : [["Space", map ? "back" : "all agents"], ["Tab", "next that waits"]]
-    : map ? [["Space", "back"], ["H J K L", "walk"], ["Tab", "next that waits"], ["Enter", "go to its pane"], ["Drag", "move"], ["Wheel + -", "zoom"], ["F", "fit all"], ...(more ? [["U D", "read on"]] : [])]
+    : map ? [["Space", "back"], ["Arrows", "walk"], ["Tab", "next that waits"], ["Enter", "go to its pane"], ["Drag", "move"], ["Wheel + -", "zoom"], ["F", "fit all"], ...(more ? [["U D", "read on"]] : [])]
     : [["Space", "or a click: all agents"], ["Tab", "next that waits"], ["Enter", "go to its pane"]];
   const rows = [[]]; let w = 0;
   for (const [k, s] of items) {

@@ -31,7 +31,7 @@ ph does not say since when an agent is in its state, so home notes when it saw t
 | U D | wheel over the side | read on in a long message |
 | Escape | click on the ground | let go, then back to the orb |
 
-The arrows do nothing until e2d hands them to a script; H J K L are the same.
+In a pane of less than 20 rows what you read covers the map: Escape brings it back.
 
 ## Checks
 

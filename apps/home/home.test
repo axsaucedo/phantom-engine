@@ -84,6 +84,11 @@ key Enter
 wait 100
 expect text "there is no pane to go to"
 
+key ArrowUp
+wait 300
+expect text "Opened by home"
+expect text "Arrows"
+
 # The card that he reads stays under his hand when others come, go and change their parents.
 click card-atlas
 wait 400
