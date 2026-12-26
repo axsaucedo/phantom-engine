@@ -113,4 +113,6 @@ ok("a dialog says that it closed, and ui.open holds until its last key is over",
 t = small("const find = ui.field({ id: 'find' }), card = ui.field({ id: 'card' }), l = ui.list({ items: ['a', 'b', 'c'] }); ui.app(ui.row([ui.column([ui.row([find, ui.button('Go', {})]), l]), ui.panel([card])]));")
 t.ask("click find", "key ArrowDown", "key ArrowDown", "key ArrowDown", "key ArrowUp", "key z"); ok("up and down in a field move the list beside it", js(t, "[l.at, find.value]") == [1, "z"], js(t, "[l.at, find.value]"))
 t.ask("click card", "key ArrowDown"); ok("  and not one outside of its panel", js(t, "l.at") == 1); fine(t, "  without a mistake")
+t = small("const side = ui.panel([], { id: 'side', width: 300 }); ui.app(ui.row([ui.space(), side])); side.show([ui.label('Now there')]);")
+t.ask("wait 50"); ok("a panel that begins empty can be filled", seen(t, "Now there") and js(t, "side.h") > 40, js(t, "[!!side.parent, side.h]")); js(t, "side.show([])"); js(t, "side.show([ui.label('Again')])"); t.ask("wait 50"); ok("  and emptied and filled again", seen(t, "Again")); fine(t, "  without a mistake")
 end()
