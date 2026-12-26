@@ -232,3 +232,25 @@ expect no hints
 remove live.json
 wait 300
 expect text "home"
+
+# In a pane of 12 rows the map has all the room, and what is read covers it.
+copy agents/12.json live.json
+wait 800
+size 30x12
+wait 300
+expect no hints
+key Space
+wait 400
+expect no hints
+expect no detail
+click card-ledger
+wait 300
+expect detail
+expect text "Bash: make release"
+key Escape
+wait 300
+expect no detail
+expect card-ledger
+key Escape
+wait 400
+expect ball

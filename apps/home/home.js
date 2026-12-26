@@ -82,7 +82,7 @@ const clockOf = ms => new Date(ms).toTimeString().slice(0, 5);
 
 const KINDS = [{ w: 340, h: 122, lines: 2, gap: 20, gut: 38, drop: 32 }, { w: 300, h: 88, lines: 1, gap: 18, gut: 36, drop: 30 }, { w: 208, h: 44, lines: 0, gap: 11, gut: 28, drop: 22 }];
 const MOST = 1.5, PAD = 36;
-let heldId = null, W = 0, H = 0, foot = 60, wide = true, room = {}, side = {}, O = {};
+let heldId = null, W = 0, H = 0, foot = 60, wide = true, tiny = false, room = {}, side = {}, O = {};
 let view = false, chosen = null, free = false, plan = null, eye = { x: 0, y: 0, z: 1 };
 const cam = { ...eye }, veil = { m: 0 }, mark = { x: 0, y: 0, a: 0 };
 
@@ -272,6 +272,7 @@ function drawPanel() {
   panelKey = key;
   const more = !!readMax;
   clear(panel);
+  panel.visible = !tiny || !!a;
   const inner = side.w - 2 * PAD, x = PAD, end = side.h - 20;
   panel.x = side.x; panel.y = side.y;
   panel.add(rect({ id: "side", width: side.w, height: side.h, fill: "#120921" })).on("click", () => {});
@@ -285,7 +286,7 @@ function drawPanel() {
   for (const [s, n] of counts) { const g = panel.add(sign(s, 11)); g.x = at; g.y = y + (wide ? 4 : 8); panel.add(label(String(n), at + 30, y + (wide ? 0 : 3), 23, INK)); at += 30 + textWidth(String(n), 23) + apart; }
   y += wide ? 60 : 54;
   if (a) y = drawDetail(a, x, y, inner, wide && wait.length ? end - 72 - 88 * Math.min(3, wait.length) : end) + 30; else readMax = 0;
-  if (more !== !!readMax) drawFooter();
+  if (tiny || more !== !!readMax) drawFooter();
   if (lastRaw === null || y + 130 > end && a) return;
   panel.add(label(wait.length ? "Waiting for you" : "Nobody waits for you", x, y, 22, DIM, { fontWeight: 600 }));
   y += 42;
@@ -301,7 +302,7 @@ function drawPanel() {
     r.on("click", () => pick(b.id, true));
     y += 88;
   }
-  if (wait.length > show) panel.add(label("and " + (wait.length - show) + " more", x, y, 21, DIM));
+  if (wait.length > show) panel.add(label(show ? "and " + (wait.length - show) + " more" : wait.length + (wait.length === 1 ? " agent" : " agents"), x, y, 21, DIM));
 }
 function drawDetail(a, x, y, w, end) {
   const box = panel.add(group({ id: "detail" })), hue = { blocked: 1, done: 1, error: 1 }[a.state] ? HUES[a.state] : DIM;
@@ -341,11 +342,13 @@ function layWords() {
   for (const t of [called, says, since, others]) { t.width = w; t.x = (W - w) / 2; }
   called.fontSize = Math.round(size * 0.75); since.fontSize = others.fontSize = Math.max(22, Math.round(size * 0.6)); says.fontSize = size;
   called.y = O.y + S * 0.41; says.y = called.y + size * 1.15;
-  since.y = says.y + Math.max(1, Math.min(3, Math.round(textHeight(says.text || " ", size, w) / (size * 1.3)))) * size * 1.3 + 14; others.y = since.y + size;
+  since.y = says.y + Math.max(1, Math.min(says.maxLines, Math.round(textHeight(says.text || " ", size, w) / (size * 1.3)))) * size * 1.3 + 14; others.y = since.y + size;
 }
 // The hints of a view, in as many rows as they need.
 function hintRows(map, more) {
-  const items = map ? [["Space", "back"], ["H J K L", "walk"], ["Tab", "next that waits"], ["Enter", "go to its pane"], ["Drag", "move"], ["Wheel + -", "zoom"], ["F", "fit all"], ...(more ? [["U D", "read on"]] : [])]
+  // The smallest panes have room for one row, and what is read there covers the map.
+  const items = tiny ? map && chosen ? [["Escape", "map"], ["U D", "read on"]] : [["Space", map ? "back" : "all agents"], ["Tab", "next that waits"]]
+    : map ? [["Space", "back"], ["H J K L", "walk"], ["Tab", "next that waits"], ["Enter", "go to its pane"], ["Drag", "move"], ["Wheel + -", "zoom"], ["F", "fit all"], ...(more ? [["U D", "read on"]] : [])]
     : [["Space", "or a click: all agents"], ["Tab", "next that waits"], ["Enter", "go to its pane"]];
   const rows = [[]]; let w = 0;
   for (const [k, s] of items) {
@@ -353,7 +356,7 @@ function hintRows(map, more) {
     if (w && w + 34 + all > W - 2 * PAD) { rows.push([]); w = 0; }
     rows.at(-1).push([k, s, w ? w + 34 : 0, kw]); w += (w ? 34 : 0) + all; rows.at(-1).w = w;
   }
-  return rows;
+  return tiny ? rows.slice(0, 1) : rows;
 }
 function drawFooter() {
   clear(footer);
@@ -370,13 +373,14 @@ function layNotice() {
 function measure() {
   const old = { ...room };
   W = stage.width = screen.width; H = stage.height = screen.height;
-  drawFooter(); wide = W >= 1300 && W > H * 0.9;
-  const pw = Math.max(400, Math.min(620, Math.round(W * 0.25))), ph = Math.round(Math.max(250, Math.min(480, H * 0.32)));
-  side = wide ? { x: W - pw, y: 0, w: pw, h: H - foot } : { x: 0, y: H - foot - ph, w: W, h: ph };
-  room = wide ? { x: 0, y: 0, w: W - pw, h: H - foot } : { x: 0, y: 0, w: W, h: H - foot - ph };
+  tiny = H < 640; drawFooter(); wide = !tiny && W >= 1300 && W > H * 0.9;
+  const pw = Math.max(400, Math.min(620, Math.round(W * 0.25))), ph = Math.round(Math.max(250, Math.min(480, H * 0.36)));
+  side = tiny ? { x: 0, y: 0, w: W, h: H - foot } : wide ? { x: W - pw, y: 0, w: pw, h: H - foot } : { x: 0, y: H - foot - ph, w: W, h: ph };
+  room = { x: 0, y: 0, w: wide ? W - pw : W, h: H - foot - (wide || tiny ? 0 : ph) };
   // Orb and words stand together in the middle of what there is.
   O.letters = Math.max(30, Math.min(58, Math.round(Math.min(W, H * 1.6) / 40)));
-  const words = O.letters * 6.9 + 34, S = O.size = Math.max(200, Math.min(W * 1.05, (H - foot - words) * 1.18));
+  says.maxLines = tiny ? 1 : 3;
+  const words = O.letters * (3 + 1.3 * says.maxLines) + 34, S = O.size = Math.max(100, Math.min(W * 1.05, (H - foot - words) * 1.18));
   O.x = W / 2; O.y = Math.max(S * 0.4, (H - foot - S * 0.8 - words) / 2 + S * 0.4);
   Object.assign(ball, { x: O.x - S / 2, y: O.y - S / 2, width: S, height: S }); Object.assign(press0, { x: O.x, y: O.y, r: S * 0.27 });
   Object.assign(ground, { width: room.w, height: room.h }); Object.assign(nobody, { x: room.w / 2, y: room.h / 2 - 20 });
@@ -458,7 +462,8 @@ function next() {
 const read = by => { readFrom = Math.max(0, Math.min(readMax, readFrom + by)); drawPanel(); };
 press0.on("click", () => show(true));
 ground.on("click", () => { if (!dragged && chosen) pick(null); });
-on("pointerdown", e => { dragged = false; const inside = view && e.x < room.w && e.y < room.h; press = inside ? { x: e.x, y: e.y, eye: { ...goal(cam) }, id: heldId } : null; heldId = null; });
+const onMap = e => view && e.x < room.w && e.y < room.h && !(tiny && chosen);
+on("pointerdown", e => { dragged = false; const inside = onMap(e); press = inside ? { x: e.x, y: e.y, eye: { ...goal(cam) }, id: heldId } : null; heldId = null; });
 on("pointermove", e => {
   if (!press || !pointer.down) return;
   if (!dragged && Math.hypot(e.x - press.x, e.y - press.y) < 8) return;
@@ -469,7 +474,7 @@ on("pointermove", e => {
 on("pointerup", () => { press = null; });
 on("wheel", e => {
   if (!view) return;
-  if (e.x < room.w && e.y < room.h) zoom(1.15 ** -e.deltaY, e.x, e.y); else read(e.deltaY * 62);
+  if (onMap(e)) zoom(1.15 ** -e.deltaY, e.x, e.y); else read(e.deltaY * 62);
 });
 const STEP = { ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0], Left: [-1, 0], Down: [0, 1], Up: [0, -1], Right: [1, 0], h: [-1, 0], j: [0, 1], k: [0, -1], l: [1, 0] };
 on("key", e => {
