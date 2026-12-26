@@ -4,55 +4,70 @@
 
 ## 1. What it is
 
-`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You give it one JavaScript file, or any program that prints scenes, and it does the drawing, the motion and the mouse. Four projects stand on it: **home** (your agents, alive in a tab), **timeline** (what your agents did), **disk** (where the space of a folder goes) and **monitor** (a run of make as it happens).
+`e2d` is an engine: a program that draws a moving, clickable 2D scene inside a terminal pane. A project says what is in the scene, and e2d does the drawing, the motion and the mouse. Four projects stand on it: **home** (your agents, alive in a tab), **timeline** (what your agents did), **disk** (where the space of a folder goes) and **monitor** (a run of make as it happens).
 
 This is home, with twelve made-up agents. Amber waits for you, red failed, green is done, blue and pink work, and pale is idle.
 
 ![The map of the agents](docs/pictures/home-map.png)
 
+**What is written in what.** The engine is not JavaScript. It is a program in Rust, and it draws with Skia, a drawing library that Chrome uses too. JavaScript is one of two ways to write a *project* for it:
+
+- **A JavaScript file.** e2d runs the file inside itself, with the JavaScript that macOS has built in. There is no Node, no browser and nothing to install.
+- **A program in any language,** for example Python, Go or a shell script. e2d starts it, and the program prints its scene as text: one line of JSON for the whole scene, each time that something changes. Clicks and keys come back to it as lines of JSON.
+
+Why both? A JavaScript file sits inside the engine, so it can move things in every picture and answer the hand at once. JavaScript was chosen because agents write it well from memory, and because it is on every Mac already. The second way is for something that exists in another language, or that changes only now and then.
+
+| Project | Way | Where its facts come from |
+|---|---|---|
+| home | JavaScript file, `home.js` | asks ph for its agents, once a second |
+| timeline | JavaScript file, `timeline.js` | a small Python helper reads the session files |
+| disk | JavaScript file, `disk.js` | a small Python helper adds up the folder |
+| monitor | Python program, `monitor.py`, that prints scenes | runs make itself and listens to it |
+
 ## 2. How it fits together
 
 A project knows nothing about terminals, and e2d knows nothing about agents or folders. Between them go only a scene (a list of shapes, texts and lights) and what the hand did.
 
-```
- ┌──────────────────┐  facts   ┌───────────────────────────┐  mends the script
- │ what it shows    ├─────────▶│ a project                 │◀───────────────────┐
- │ ph, sessions,    │          │ home timeline disk monitor│                    │
- │ a folder, make   │          └──────┬─────────────▲──────┘                    │
- └──────────────────┘         a scene │             │ clicks, keys,     ┌───────┴────────┐
-                            of shapes ▼             │ the pane's size   │ an agent       │
-                               ┌──────┴─────────────┴──────┐  a sheet   │ e2d look       │
-                               │ e2d                       ├───────────▶│ e2d test       │
-                               │ draws, knows what is hit  │  and hints └────────────────┘
-                               └──────┬─────────────▲──────┘
-                       whole pictures │             │ the mouse and the keys
-                                      ▼             │
-                               ┌──────┴─────────────┴──────┐
-                               │ ph, then Ghostty          │
-                               └───────────────────────────┘
+```mermaid
+flowchart TD
+    facts["What it shows<br/>ph, sessions, a folder, make"]
+    project["A project<br/>home, timeline, disk, monitor"]
+    engine["e2d, the engine<br/>draws, and knows what is hit"]
+    pane["ph, then Ghostty<br/>the pane and the window"]
+    agent["An agent that builds a project"]
+    facts -->|facts| project
+    project -->|a scene of shapes| engine
+    engine -->|clicks, keys, sizes| project
+    engine -->|whole pictures| pane
+    pane -->|mouse and keys| engine
+    engine -->|a sheet and hints| agent
+    agent -->|mends the code| project
 ```
 
-A sheet is one picture with several moments and sizes of a scene. An agent looks at it as you would look at the screen.
+A sheet, in the diagram, is one picture with several moments and sizes of a scene. An agent looks at it as you would look at the screen.
 
-The same, drawn by e2d itself from `docs/pictures/parts.js`:
+If you see only the text of the diagram above and no boxes, here it is as a picture:
 
-![The parts, drawn by e2d](docs/pictures/parts.png)
+![The parts and what flows between them](docs/pictures/parts.png)
 
 What happens when you click a card, from top to bottom. It takes about 7 ms from your hand to the new picture leaving e2d.
 
-```
- you            ph              e2d                    the project
-  │  click       │               │                          │
-  ├─────────────▶│  place in     │                          │
-  │              │  pixels       │                          │
-  │              ├──────────────▶│ which shape is there?    │
-  │              │               ├── click on "parser" ────▶│
-  │              │               │                          │ the card is chosen,
-  │              │               │◀── fields that changed ──┤ the side shows its words
-  │              │               │ draws the whole picture  │
-  │              │◀── picture ───┤ on the graphics card     │
-  │◀─────────────┤               │                          │
-  │              │               │ nothing moves any more: no more pictures, no cost
+```mermaid
+sequenceDiagram
+    participant you as You
+    participant ph as ph
+    participant engine as e2d
+    participant project as The project
+    you->>ph: click
+    ph->>engine: the place in pixels
+    Note over engine: which shape is there?
+    engine->>project: click on the card "parser"
+    Note over project: chooses the card, the side shows its words
+    project->>engine: what changed in the scene
+    Note over engine: draws the whole picture on the graphics card
+    engine->>ph: the picture
+    ph->>you: shown in the window
+    Note over engine: nothing moves any more, so no more pictures and no cost
 ```
 
 ## 3. Get started
@@ -70,11 +85,13 @@ cargo 1.95.0 (f2d3ce0bd 2026-03-21)
 all is there
 ```
 
-**Then see it.** This is home with made-up agents, so nothing of yours is touched. It builds what is needed first, which takes a second, since it is built already.
+**Then see it.** This starts home, the project that shows your agents, but with made-up agents, so that there is something to see at once. It builds what is needed first, which takes a second, since it is built already.
 
 ```sh
 make -C engine-2d home A="--data apps/home/agents/12.json"
 ```
+
+`12.json` is that list of twelve made-up agents: their names, what each does and which of them wait. It is made up, for trying home and for the checks. The engine did not make it, and you never need such a file. Without `A=...`, home asks your ph once a second which agents run, and shows those.
 
 You should see the orb. It moves, and two small amber lights go round it, one for each agent that waits for you.
 
@@ -102,13 +119,20 @@ HOME_COMMAND=claude make -C engine-2d tab
 
 The orb is one agent and the map is all of them:
 
-```
- idle      breathes, purple            the lights round it   one for each other agent that waits
- works     swirls, blue                a card                an agent, below the one that opened it
- waits     pulses, amber               an amber link         leads to one that waits
- done      calm, green                 the side              the longest wait stands at the top
- failed    shivers, red
-```
+| The orb | means |
+|---|---|
+| breathes, purple | the agent is idle |
+| swirls, blue | it works |
+| pulses, amber | it waits for you |
+| calm, green | it is done |
+| shivers, red | it failed |
+| small lights round it | one for each other agent that waits |
+
+| On the map | means |
+|---|---|
+| a card | an agent, below the one that opened it |
+| an amber link | leads to one that waits |
+| the side | who waits, with the longest wait at the top |
 
 | Key | Hand | |
 |---|---|---|
@@ -141,14 +165,13 @@ Press **j**, then **Enter**, for the story of the first session:
 
 ![A session and its story](docs/pictures/timeline-story.png)
 
-```
-   ●            ●  a small pink light: you asked something
- ▐█▌▐▐██▌▐───▐█▐▐▐██████████▌
-  │   │    │         └ amber: it waits for you
-  │   │    └ a thin line: nothing happened
-  │   └ a light tick: one call of a tool. Red: a call that failed
-  └ purple: it works
-```
+| In a lane | means |
+|---|---|
+| a small pink light above | you asked something |
+| purple | the agent works |
+| a light tick | one call of a tool. A red tick is a call that failed |
+| a thin line | nothing happened |
+| amber | it waits for you |
 
 | Key | Hand | |
 |---|---|---|
