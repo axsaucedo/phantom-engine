@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The dashboard from outside: what it shows (dashboard.test on the made lists), how many pictures it draws in a terminal of our own, and the way to a ph of
+"""The dashboard from outside: what the map shows (dashboard.test on the made lists), how many pictures it draws in a terminal of our own, and the way to a ph of
 our own and back. Expected: our own rules in apps/dashboard/README.md, and ph ls --json of the real ph for what it is told."""
 from lib import *
 import shutil
@@ -24,7 +24,9 @@ one = lambda pane, **more: {**DATA[6], "pane": pane, "message": "m", "about": ""
 ODD = [one("self", parent="self"), one("a", parent="b"), one("b", parent="a"), one("orphan", parent="gone"), one("p7", tab_name="twin"), one("p8", tab_name="twin"),
     one("x" * 300, state="blocked", message="y" * 3000, waiting_since=NOW - 9999), one("\x1b[31mred\x07\n line", message="\x1b]0;t\x07ctl\x00\x01" + chr(0x202e) + "abc", state="weird"), one("日本語の名前 😀", message="مرحبا 😀", state="error", waiting_since=NOW - 99),
     one("kids", children=[{"id": i, "name": f"kid {i}", "state": "working"} for i in range(30)]), one("nowhere", project="", folder=""), one("bad", children="no", message=None, project=7, waiting_since="soon"), None, 5, {"pane": 9}, one("a"), one("__proto__", state="constructor")]
-for name, a in {"calm": changed(calm), "many": changed(many), "0": [], "odd": ODD}.items(): (d / f"{name}.json").write_text(json.dumps(a))
+FORTY = json.loads((APP / "data/40.json").read_text())
+again = lambda p: {**p, "pane": p["pane"] + "-2", "tab_name": p["tab_name"] + "-2", "parent": p["parent"] if p["parent"] == "phantom" else p["parent"] + "-2", "needs": "", "kind": "", "waiting_since": None, "state": {"blocked": "working", "error": "idle"}.get(p["state"], p["state"]), "children": []}
+for name, a in {"calm": changed(calm), "many": changed(many), "0": [], "odd": ODD, "80": FORTY + [again(p) for p in FORTY[1:]]}.items(): (d / f"{name}.json").write_text(json.dumps(a))
 r = subprocess.run([E2D, "--in", d, "test", APP / "dashboard.js", "--data", "live.json"], input=(APP / "dashboard.test").read_text(), capture_output=True, text=True, timeout=200)
 said, asked = r.stdout.split("\n"), (APP / "dashboard.test").read_text().count("\njs ")
 ok(f"dashboard.test, {sum(l.startswith('ok') for l in said)} expectations", r.returncode == 0 and "ok: rest" in said, [l for l in said if l.startswith("wrong")] or r.stdout[-400:] + r.stderr[-300:])
@@ -45,14 +47,18 @@ ok("at rest nothing is drawn in 20 s", n == 0, n)
 for i in range(5):
     put(changed(lambda q: q.update(session=f"other{i}", tab=q["tab"] + i, waiting_since=q["waiting_since"] and q["waiting_since"] + i % 2)))
     n = drawn(p, 1); ok(f"a change that nobody sees, {i + 1}, draws nothing", n == 0, n)
+# A change is a glide of 200 ms and a light that runs for about a second and a half, and then nothing.
+def burst(seconds):
+    n = len(p.times); p.go(seconds); t = p.times[n:]
+    return len(t), (t[-1] - t[0] if t else 0)
 a = changed(lambda q: None); a[2]["message"] = "Runs the last ten"; put(a)
-n = drawn(p, 1.2); ok(f"other words draw {n}", 1 <= n <= 2, n)
-a[6].update(state="blocked", waiting_since=NOW, kind="question", message="Which of the two?"); put(a)
-n = len(p.times); p.go(1.2); t = p.times[n:]
-ok(f"one that begins to wait draws {len(t)} in {(t[-1] - t[0]) * 1000 if t else 0:.0f} ms", 3 <= len(t) <= 22 and t[-1] - t[0] < 0.4, t)
+n, span = burst(3.5); ok(f"other words draw {n} pictures in {span:.1f} s", n >= 3 and span < 2.6, (n, span))
 n = drawn(p, 3); ok("  and then it rests", n == 0, n)
-n = drawn(p, max(1, began + 66 - time.time()))
-ok("the minute is one picture", n == 1, n)
+a[6].update(state="blocked", waiting_since=NOW, kind="question", message="Which of the two?"); put(a)
+n, span = burst(3.5); ok(f"one that begins to wait draws {n} pictures in {span:.1f} s", n >= 3 and span < 2.6, (n, span))
+n = drawn(p, 3); ok("  and then it rests", n == 0, n)
+n, span = burst(max(1, began + 66 - time.time()))
+ok(f"the minute is one glide of the ages: {n} pictures in {span * 1000:.0f} ms", 1 <= n and span < 0.5, (n, span))
 for size in [(40, 20), (211, 64), (60, 40), (41, 21), (105, 61)]: p.size(*size); p.go(0.15)
 p.go(1.5); ok("sizes that follow each other end in the right one", p.picture()[:2] == (105 * 16, 60 * 33), p.picture()[:2])
 n = drawn(p, 2); ok("  and it rests again", n == 0, n)
@@ -61,10 +67,15 @@ def hand(p, seconds, where):
     n, t, i = len(p.times), time.time(), 0
     while time.time() < t + seconds: p.mouse("move", *where(i)); p.go(1 / 60); i += 1
     return len(p.times) - n
-hand(p, 0.5, lambda i: (1200, 60)); p.go(0.3)
+hand(p, 0.5, lambda i: (1200, 60)); p.go(0.5)
 n = hand(p, 2, lambda i: (1100 + i % 100, 40 + i % 60)); ok("a pointer over empty ground draws nothing", n == 0, n)
-n = hand(p, 2, lambda i: (200 + i % 100, 250 + i % 10)); ok("within one session it draws once", n == 1, n)
-n = hand(p, 2, lambda i: (250, 200 + i % 12 * 112)); ok(f"over another session at each move it draws {n / 2:.0f} a second, at most 20", 10 <= n <= 42, n)
+n = hand(p, 2, lambda i: (1300 + i % 100, 1820 + i % 60)); ok("  nor on the empty ground of the map", n == 0, n)
+n = len(p.times); hand(p, 2, lambda i: (60 + i % 100, 1000 + i % 10)); t = p.times[n:]
+ok(f"within one session its card opens once: {len(t)} pictures in {(t[-1] - t[0]) * 1000 if t else 0:.0f} ms", t and t[-1] - t[0] < 0.5, t)
+n = len(p.times); p.mouse("move", 1200, 60); p.go(1); t = p.times[n:]
+ok(f"  and when it rests on empty ground the card closes: {len(t)} pictures in {(t[-1] - t[0]) * 1000 if t else 0:.0f} ms", t and t[-1] - t[0] < 0.5, t)
+# It is looked at after 50 ms and again after 100: by then this one is 540 pixels further down, on another card or on none.
+n = hand(p, 2, lambda i: (500, 300 + i % 16 * 90)); ok("a pointer that passes over the sessions draws nothing", n == 0, n)
 p.type("q"); ok("q ends it", p.gone() and p.code == 0, p.code); p.kill()
 
 # No ph at all.
@@ -99,7 +110,7 @@ try:
     tell("beta", "blocked:kind=question", "Which one?"); t, n = time.time(), len(p.times)
     while len(p.times) == n and time.time() < t + 5: p.go(0.02)
     ok(f"one that asks is seen after {time.time() - t:.1f} s", len(p.times) > n and time.time() - t < 2.6)
-    p.go(1); n = drawn(p, 12); ok("  and nothing is drawn after it, though ph says the second anew", n == 0, n)
+    p.go(3); n = drawn(p, 12); ok("  and nothing is drawn after its light has run, though ph says the second anew", n == 0, n)
     ph("focus", "gamma"); p.go(0.5); p.type("\t"); p.go(0.5); p.type("\r"); p.go(1.5)
     ok("Tab and Enter go to who waits", front() == ["beta"], front())
     p.type("\x03"); ok("ctrl-c ends it", p.gone()); p.kill()
