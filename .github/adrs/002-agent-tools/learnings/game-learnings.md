@@ -126,3 +126,54 @@ On 2026-12-26, 19:15 UTC: "ok run a spike for (1), as that is a common thing for
 3. **Neither for now.** The engine stays as it is, and you use what is there.
 
 With 1 or 2 the two new things in the engine need your yes as well: where a letter stands, and paste.
+
+---
+
+# Replies
+
+## "is this a problem tho? or are you saying that we could use qt instead here?"
+
+**It is a small problem today, and no, I do not mean that we should use Qt.**
+
+**What the worry is:** a layer is easy to begin and hard to stop. Each project asks for one more field, one more kind of list, one more option. Qt has had some thirty years and many people for that. We would have to look after every piece ourselves, and agents would have more to read before they can begin.
+
+**At our size it is not a real problem yet.** The spike aims at about 400 lines and six components. One rule keeps it so: a piece comes in when two projects need it, and goes out when none does.
+
+**Could we use Qt itself in a pane?** In principle yes. I would not. This is from what I know, and not tried:
+
+- **Qt draws into windows, and a terminal pane is none.** It can draw into a picture in memory, which we would send to the pane as we do now. We would still have to pass on every click and key ourselves.
+- **It is large.** It would be a download of hundreds of megabytes, a second language with rules of its own, and a build for each tool. Our engine is one program of 13 MB and one JavaScript file for a tool.
+- **It is not made for agents.** They could not look at their work and ask it questions as they do now with `look`, `test` and `js`. We would build that again.
+- **What we would gain** is real: text fields, tables and menus that have been right for decades, also for Arabic and for people who cannot see.
+
+**Other toolkits:**
+
+| | Why not |
+|---|---|
+| Textual, Ratatui, Ink | Made for terminals, but they draw with letters and not with pixels. No smooth motion, no curves, no light |
+| A browser without a window | Can do everything, but takes hundreds of megabytes of memory for each tool |
+| egui or iced, in Rust | The closest. Small, and they can draw into a picture. But each tool has to be compiled, and the look would have to be made anew |
+
+So a small layer of our own is right as long as it stays small. **If you ever want whole forms with dozens of kinds of fields, ask again.** Then something ready-made is worth a spike.
+
+## "Should we also build a skill? Sounds like if we want to have a first class for agents it would be via this no?"
+
+**Yes.** The page tells an agent what the engine can do. A skill also tells it when to use the engine, and how to work until the result is good. Without one, an agent in another repository does not even know that e2d exists.
+
+**What it would hold,** short enough to be read in one go:
+
+1. **When to take it:** something to see and touch in a terminal pane. And when not: plain text is enough, or it has to run in a browser.
+2. **The loop:** write, `look`, repair, `test` with the hand, ask with `js`, look again.
+3. **The page,** as `e2d page` prints it. The skill calls it and does not copy it, so that the two never differ.
+4. **The components** of the layer, once you have seen them and they stay.
+5. **What has to be true before it says "done":** no `wrong`, every hint explained, seen at several sizes, worked by hand and by keys, tried with empty, broken and very large data, at rest when nothing happens, and tried by a second agent that did not build it.
+
+**The last point is the most valuable.** In all our rounds, fresh agents with data of their own found the most.
+
+**Where it would live:** in this repository, so that it changes together with the engine. Installing it for all your agents touches your agent settings, so that step is yours: I give you the command.
+
+**It is now part of the spike.** A first version is written there and tried with a fresh agent that has only the skill. You see the result on the end page of the spike.
+
+## Your other notes
+
+You wrote "ok" to the diagram editor as the next test, to `js` staying, and to the list of what the engine lacks. The spike builds only two things of that list, where a letter stands and paste, and nothing is merged before you have seen it.
