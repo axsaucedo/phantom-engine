@@ -216,6 +216,33 @@ copy 27.json live.json
 wait 800
 expect no text "cannot be read"
 
+# A long question is whole in the card: it grows, and past the height of the pane the wheel and the page keys move it.
+js globalThis.words = n => Array.from({ length: n }, (_, i) => "word" + i).join(" ") + " SHALL I DELETE IT ALL?", globalThis.whole = () => parts.get("card").node.children.flatMap(function f(c) { return [c, ...(c.children ?? []).flatMap(f)]; }).filter(c => c.type === "text").every(c => !c.maxLines || textHeight(c.text, c.fontSize, c.width, c.fontWeight) <= c.maxLines * c.fontSize * 1.31), true
+js but("basket", { needs: words(90), message: words(90) })
+wait 400
+move light-basket
+wait 300
+expect text "SHALL I DELETE IT ALL?"
+js whole() && !sheet.most
+js but("basket", { needs: words(400), message: "And more of it" })
+wait 400
+js whole() && sheet.most > 0 && sheet.y >= 0 && sheet.y + sheet.h <= H
+wheel sheet 1
+wait 100
+js read > 0 && read < sheet.most
+key PageDown
+key PageDown
+key PageDown
+key PageDown
+wait 100
+js read === sheet.most
+key PageUp
+wait 100
+js read < sheet.most
+move 1600,1900
+wait 300
+expect no card
+
 # Every size, and back.
 copy 40.json live.json
 wait 800

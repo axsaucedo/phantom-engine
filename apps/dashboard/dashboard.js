@@ -154,7 +154,7 @@ function sweep() {
 const say = (words, x, y, width, size, fill, more) => text({ x, y, width, maxLines: 1, text: words, fontSize: size, fill, ...more });
 const ring = (r, stroke, w = 2.5) => circle({ r, stroke, strokeWidth: w });
 
-let chosen = null, over = null, notice = "", sheet = null;   // the sheet is the card that is open: whose it is, and where
+let chosen = null, over = null, notice = "", sheet = null, read = 0, reader = null;   // the sheet is the card that is open: whose it is, where, and how far down it is read
 const shown = () => known.get(over ?? chosen);
 const family = a => { let top = a; while (top.parent) top = top.parent; const all = new Set([top]); for (let n = -1; n !== all.size;) { n = all.size; for (const b of list) if (all.has(b.parent)) all.add(b); } return all; };
 
@@ -238,14 +238,19 @@ function card(a) {
   // In a narrow pane it leaves the names free if it can, since the pointer walks along them.
   const w = Math.min(560, half && a !== lead ? Math.max(300, a.x - 48) : W - 24), x = a === lead ? cx + R * 1.5 : a.s < 0 ? a.x + 36 : a.x - 36 - w, left = Math.max(12, Math.min(W - w - 12, x)), inner = w - 44;
   const state = (a.waits ? "waits " + age(a) + (a.state === "working" ? " and works on" : "") : SAYS[a.state]) + (a.parent ? ", started by " + a.parent.name : "");
-  const rows = [[a.name, 26, INK, 700, 2], [state, 20, a.waits ? HUE.blocked : a.quiet ? DIM : a.hue, 600, 2], [a.about, 19, DIM, 400, 4], [a.needs, 21, HUE.blocked, 500, 6], [a.message === a.needs ? "" : a.message, 21, INK, 400, 10],
-    ...a.children.slice(0, 8).map(c => [c.name + ": " + SAYS[c.state] + (c.question ? ": " + c.question : ""), 18, c.state === "blocked" ? HUE.blocked : DIM, 400, 2]), [a.children.length > 8 ? "and " + (a.children.length - 8) + " more" : "", 18, DIM, 400, 1]].filter(r => r[0]);
-  let h = 18; const at = [];
-  for (const [s, size, fill, weight, lines] of rows) { const t = Math.min(textHeight(s, size, inner, weight), lines * size * 1.3); if (h + t > H - 40) break; at.push([s, h, size, fill, weight, lines]); h += t + 8; }
-  h += 12;
+  const rows = [[a.name, 26, INK, 700], [state, 20, a.waits ? HUE.blocked : a.quiet ? DIM : a.hue, 600], [a.about, 19, DIM, 400], [a.needs, 21, HUE.blocked, 500], [a.message === a.needs ? "" : a.message, 21, INK, 400],
+    ...a.children.map(c => [c.name + ": " + SAYS[c.state] + (c.question ? ": " + c.question : ""), 18, c.state === "blocked" ? HUE.blocked : DIM, 400])].filter(r => r[0]);
+  let long = 0; const at = [];
+  for (const [s, size, fill, weight] of rows) { at.push([s, long, size, fill, weight]); long += textHeight(s, size, inner, weight) + 8; }
+  // It grows with what it says, and is read on with the wheel or the page keys when the pane is too low.
+  const h = Math.min(long + 28, H - 20), most = Math.max(0, long + 28 - h), page = h - 32;
+  if (reader !== a.id) { reader = a.id; read = 0; }
+  read = Math.max(0, Math.min(most, read));
   const y = Math.max(10, Math.min(H - h - 10, (a === lead ? cy : a.y) - h / 2));
-  sheet = { a, x: left, y, w, h };
-  part("card", "front", JSON.stringify([at, left, y]), () => [rect({ id: "sheet", x: left, y, width: w, height: h, radius: 18, fill: "#1a0f30f7", stroke: a.waits ? HUE.blocked : NEON, strokeWidth: 2, glow: 14 }), ...at.map(([s, dy, size, fill, fontWeight, maxLines]) => say(s, left + 22, y + dy, inner, size, fill, { fontWeight, maxLines }))]);
+  sheet = { a, x: left, y, w, h, most, page };
+  part("card", "front", JSON.stringify([at, left, y, h, read]), () => [rect({ id: "sheet", x: left, y, width: w, height: h, radius: 18, fill: "#1a0f30f7", stroke: a.waits ? HUE.blocked : NEON, strokeWidth: 2, glow: 14 }), 
+    group({ x: left + 22, y: y + 16, width: inner, height: page, clip: true }, at.map(([s, dy, size, fill, fontWeight]) => text({ y: dy - read, width: inner, text: s, fontSize: size, fill, fontWeight }))),
+    most > 0 && rect({ x: left + w - 12, y: y + 16 + read / (most + page) * page, width: 5, height: page * page / (most + page), radius: 2.5, fill: "#7d5fc0" })]);
 }
 
 // ---- the hand
@@ -263,6 +268,8 @@ let away = 0, end = 0, bad = 0;
 // The terminal does not say when the pointer leaves the pane, so what it was over is let go after a while.
 on("pointermove", e => { const a = under(e.x, e.y)?.id ?? null; clearTimeout(away); if (a) away = setTimeout(() => { over = null; show(); }, 30000); if (a !== over) { over = a; show(); } });
 on("click", e => { const a = under(e.x, e.y); if (a) go(a); else if (chosen) { chosen = null; show(); } });
+const turn = by => { if (sheet?.most) { read += by; show(); } };
+on("wheel", e => { if (onSheet(e.x, e.y)) turn(e.deltaY * 60); });
 async function go(a) {
   if (FILE && !env("PH_BIN")) return tell("This list is from a file: there is no pane to go to");
   try { await run({ limit: 5000 }, PH, "focus", a.id); if (!FILE) ask(); } catch { tell("ph cannot go to " + a.name.slice(0, 60) + ". Is its pane still there?"); }
@@ -277,6 +284,7 @@ const STEP = { ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRig
 on("key", e => {
   const from = shown(), queue = [...(lead?.waits ? [lead] : []), ...waiting, ...broken];
   if (e.key === "q" || e.key === "Q") return quit(0);
+  if (e.key === "PageDown" || e.key === "PageUp") return sheet && turn((sheet.page - 60) * (e.key === "PageDown" ? 1 : -1));
   if (e.key === "Enter") return from && go(from);
   if (e.key === "Escape") { chosen = over = null; return show(); }
   if (e.key === "Tab") {
