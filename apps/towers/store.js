@@ -49,7 +49,7 @@ function restore(o) {
   Object.assign(g, { dice: o.dice, t: o.t, lives: o.lives, wave: o.wave, killed: o.killed, wait: o.wave ? Math.max(5, Math.min(15, Number(o.wait) || 0)) : null });
   g.coins = Infinity;
   for (const t of o.towers) {
-    const n = TOWERS[t.kind] && Number.isInteger(t.x) && Number.isInteger(t.y) && place(t.kind, t.x, t.y);
+    const n = Object.hasOwn(TOWERS, t.kind) && Number.isInteger(t.x) && Number.isInteger(t.y) && place(t.kind, t.x, t.y);
     if (!n) continue;
     for (const i of [0, 1]) if (Array.isArray(t.has) && t.has.includes(i)) improve(n, i);
     if (AIMS.includes(t.aim)) n.aim = t.aim;

@@ -273,6 +273,12 @@ wait 500
 js field = { text: "Alexandria", at: 10 }; drawField(); { const x = put.end.x + find("name").x + fieldAt.words.x + textWidth("Ale", fieldAt.size), y = put.end.y + find("name").y + 30; if (Math.abs(x - 1099) > 2 || Math.abs(y - 1071) > 30) throw Error("the place below is not right: " + [x, y]); }
 click 1099,1071
 js if (field.at !== 3) throw Error("the cursor is at " + field.at)
+# A tower of a kind that only every object has is not one of ours.
+size 100x31
+js globalThis.again = () => { kept = sound({}); readKept(); opened = false; begin(9); go("start"); }; globalThis.odd = more => { writeText(SAVE, JSON.stringify({ game: { level: 0, seed: 1, dice: 1, t: 0, coins: 10, lives: 3, wave: 4, killed: 0, towers: [], ...more } })); again(); }; odd({ towers: [{ kind: "toString", x: 6, y: 6 }, { kind: "spark", x: 7, y: 7 }] }); 1
+key c
+wait 300
+js if (g.towers.map(t => t.kind).join() !== "spark") throw Error("taken: " + g.towers.map(t => t.kind))
 # Who watches is not stopped: when the frames stay away, a timer takes their place.
 js play(0); call(); 1
 wait 300
