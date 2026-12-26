@@ -1,6 +1,6 @@
 //! What an agent needs to judge its own work in one look: many moments in one picture, what changed, and what a careful person would point at.
 use crate::scene::Scene;
-use skia_safe::{AlphaType, Color, ColorType, Data, Font, FontMgr, FontStyle, Image, ImageInfo, Paint, Rect, SamplingOptions, images, surfaces};
+use skia_safe::{Contains, AlphaType, Color, ColorType, Data, Font, FontMgr, FontStyle, Image, ImageInfo, Paint, Rect, SamplingOptions, images, surfaces};
 use std::collections::BTreeMap;
 
 /// The sizes of panes that a scene is looked at in: a full tab, a full screen, a half, a quarter, and a narrow one at the side.
@@ -87,7 +87,7 @@ pub fn hints(s: &Scene, now: f32, size: (i32, i32), picture: &[u8]) -> Vec<Strin
             // A bar that is filled as far as something is, is no box for a text.
             if by > 2.0 && b.area.height() > tall { say("runs out of the box under it", format!("{name}: by {by:.0} pixels, out of {}", b.id)) }
         }
-        if let Some(ratio) = contrast(s, t, size, picture) && ratio < 2.6 { say("is hard to tell from its ground", format!("{name}: a contrast of {ratio:.1}, and 4.5 reads well")) }
+        if let Some(ratio) = contrast(s, t, places[t.i].at.grow(), size, picture) && ratio < 2.6 { say("is hard to tell from its ground", format!("{name}: a contrast of {ratio:.1}, and 4.5 reads well")) }
     }
     let mut order: Vec<usize> = (0..texts.len()).collect();
     order.sort_by(|a, b| texts[*a].area.left.total_cmp(&texts[*b].area.left));
@@ -136,14 +136,18 @@ fn filled(s: &Scene, v: &Seen) -> bool {
 }
 
 /// How a text stands out from what is round its letters: 1 is not at all, 21 is white on black.
-fn contrast(s: &Scene, t: &Seen, size: (i32, i32), picture: &[u8]) -> Option<f32> {
+fn contrast(s: &Scene, t: &Seen, grow: f32, size: (i32, i32), picture: &[u8]) -> Option<f32> {
     let fill = match s.nodes[t.i].v.get("fill") { None => [0.945, 0.918, 1.0, 1.0], Some(v) => crate::draw::colour(v.as_str()?).ok()? };
-    let mut a = t.area;
+    // The light of a text lies round its letters and is not their ground. That is a thin frame just outside of the light.
+    let reach = s.nodes[t.i].look.glow.as_ref().map_or(0.0, |g| g.1 * grow);
+    let letters = t.area.with_outset((reach, reach));
+    let mut a = if reach > 0.0 { letters.with_outset((6.0, 6.0)) } else { t.area };
     if !a.intersect(Rect::from_wh(size.0 as f32, size.1 as f32)) || a.width() < 4.0 || a.height() < 4.0 { return None }
     // Letters cover less than half of their box, so the shade that is there most often is the ground.
     let mut count = [(0u32, [0f32; 3]); 32];
     for y in (a.top as usize..a.bottom as usize).step_by(2) {
         for x in (a.left as usize..a.right as usize).step_by(2) {
+            if reach > 0.0 && letters.contains(Rect::from_xywh(x as f32, y as f32, 1.0, 1.0)) { continue }
             let p = &picture[(y * size.0 as usize + x) * 4..][..3];
             let c = [p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0];
             let bin = &mut count[((c[0] + c[1] + c[2]) / 3.0 * 31.0) as usize];
