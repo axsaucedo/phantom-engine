@@ -37,6 +37,9 @@ unsafe extern "C" {
     fn JSValueMakeUndefined(c: Ref) -> Ref;
     fn JSValueToObject(c: Ref, v: Ref, e: *mut Ref) -> Ref;
     fn JSObjectGetProperty(c: Ref, o: Ref, name: Ref, e: *mut Ref) -> Ref;
+    fn JSValueGetTypedArrayType(c: Ref, v: Ref, e: *mut Ref) -> i32;
+    fn JSObjectGetTypedArrayLength(c: Ref, o: Ref, e: *mut Ref) -> usize;
+    fn JSObjectGetTypedArrayBytesPtr(c: Ref, o: Ref, e: *mut Ref) -> *const f64;
     fn JSObjectSetProperty(c: Ref, o: Ref, name: Ref, v: Ref, a: u32, e: *mut Ref);
     fn JSObjectMakeFunctionWithCallback(c: Ref, name: Ref, f: Call) -> Ref;
 }
@@ -235,6 +238,17 @@ impl Js {
             if v.is_null() { String::new() } else { Js::text(c, v) }
         }
     }
+    /// Numbers in groups of three, from an array that the script fills.
+    fn numbers(&self, name: &str, n: usize) -> Vec<[f64; 3]> {
+        // SAFETY: it is looked whether it is an array of doubles (8 in the header of JavaScriptCore) with room for so many, and nothing runs while they are copied.
+        unsafe {
+            let (c, k, no) = (self.0, words(name), std::ptr::null_mut());
+            let a = JSObjectGetProperty(c, JSContextGetGlobalObject(c), k, no);
+            JSStringRelease(k);
+            if a.is_null() || JSValueGetTypedArrayType(c, a, no) != 8 || JSObjectGetTypedArrayLength(c, a, no) < n * 3 { return vec![] }
+            std::slice::from_raw_parts(JSObjectGetTypedArrayBytesPtr(c, a, no).cast(), n).to_vec()
+        }
+    }
     fn run(&self, code: &str, name: &str) -> Result<String, String> {
         BEGAN.set(worked());
         RUNS.store(spent() + 1, Ordering::Relaxed);
@@ -420,8 +434,8 @@ impl Jobs {
 
 pub enum News {
     All(Value),
-    /// Only nodes that changed, by their places in the tree.
-    Some(Vec<(usize, Map<String, Value>)>),
+    /// Only what changed: numbers of nodes that moved, each with the place in the tree, which field and the value, and nodes with all their fields.
+    Some(Vec<[f64; 3]>, Vec<(usize, Map<String, Value>)>),
 }
 
 /// When to ask a script.
@@ -539,7 +553,13 @@ impl Script {
         let Value::Object(mut o) = v else { return Err("the scene is no object".into()) };
         if let Some(all) = o.remove("all") { return Ok(Some(News::All(all))) }
         let list = o.remove("set").and_then(|s| if let Value::Array(a) = s { Some(a) } else { None }).unwrap_or_default();
-        Ok(Some(News::Some(list.into_iter().filter_map(|p| match p { Value::Array(mut p) if p.len() == 2 => match (p.pop(), p.pop()) { (Some(Value::Object(o)), Some(i)) => Some((i.as_u64()? as usize, o)), _ => None }, _ => None }).collect())))
+        let moved = o.remove("moved").and_then(|n| n.as_u64()).map_or(vec![], |n| self.js.numbers("__moved", n as usize / 3));
+        Ok(Some(News::Some(moved, list.into_iter().filter_map(|p| match p { Value::Array(mut p) if p.len() == 2 => match (p.pop(), p.pop()) { (Some(Value::Object(o)), Some(i)) => Some((i.as_u64()? as usize, o)), _ => None }, _ => None }).collect())))
+    }
+
+    /// A question of a test, or a change, as JavaScript. The answer is JSON.
+    pub fn ask(&mut self, code: &str) -> Result<String, String> {
+        self.js.run(&format!("__ask({})", json!(code)), "ask.js").map_err(|e| if e.contains("variable: __ask") { "the script was stopped after its mistake, so nobody is left to ask. Mend it and start the test again".into() } else { e.rsplit_once(" (ask.js").map_or(e.clone(), |w| w.0.into()) })
     }
 
     /// What it wants next.

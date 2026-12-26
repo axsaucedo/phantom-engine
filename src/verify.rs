@@ -12,7 +12,7 @@ const CELL: (u32, u32) = (16, 33);
 const SIZE: (u32, u32) = (2352, 1470);
 /// Room for the largest pane there is.
 const ROOM: usize = 6400 * 4000 * 4;
-const HELP: &str = "wait MS | click AT | drag AT AT | down AT | move AT | up AT | wheel AT 1|-1 | key K | size 100x30 | look FILE.png | sheet FILE.png [MS...] | sizes FILE.png | shot FILE.png | zoom AT FILE.png | changes [MS] | hints | find WORD | texts | tree | time | expect ... | write FILE TEXT | set FILE PATH JSON | copy FILE FILE | remove FILE. AT is an id or X,Y. What expect knows: ID | no ID | text WORDS | no text WORDS | ID FIELD VALUE | ID at X,Y [WITHIN] | ID moves MS | ID still MS | picture moves MS | picture still MS | rest | no hints";
+const HELP: &str = "wait MS | click AT | drag AT AT | down AT | move AT | up AT | wheel AT 1|-1 | key K | size 100x30 | look FILE.png | sheet FILE.png [MS...] | sizes FILE.png | shot FILE.png | zoom AT FILE.png | changes [MS] | hints | find WORD | js CODE | texts | tree | time | expect ... | write FILE TEXT | set FILE PATH JSON | copy FILE FILE | remove FILE. AT is an id or X,Y. What expect knows: ID | no ID | text WORDS | no text WORDS | ID FIELD VALUE | ID at X,Y [WITHIN] | ID moves MS | ID still MS | picture moves MS | picture still MS | rest | no hints";
 
 /// What each node is and where, by its id.
 type Seen = std::collections::BTreeMap<String, (&'static str, (f32, f32), serde_json::Map<String, serde_json::Value>)>;
@@ -361,6 +361,11 @@ impl Test {
                 return;
             }
             ["find", word] => return self.find(word),
+            ["js", _, ..] => {
+                let Host::Script(s) = &mut self.play.host else { return self.wrong("js asks an application in JavaScript, and this is a program of its own") };
+                match s.ask(rest(line, 1)) { Ok(s) => println!("js: {s}"), Err(e) => self.wrong(&e) }
+                return self.step(0.0)
+            }
             ["changes"] => return self.changes(1000.0),
             ["changes", ms] if ms.parse::<f32>().is_ok_and(|m| (0.0..1e7).contains(&m)) => return self.changes(ms.parse().unwrap()),
             ["expect", ref what @ ..] => return self.expect(what),

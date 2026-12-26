@@ -138,9 +138,18 @@
   };
   // What each node was when it was last told, in the order of the tree. Only what changed is told, or all if nodes came, went or moved elsewhere.
   let told = [];
+  // What only moved is handed over as three numbers, its place in the tree, which field and the value, since writing and reading a node costs far more.
+  // The first time a field is set, a value without measure and a node that glides or moves by itself go as text, where every mistake is told.
+  const MOVES = { __proto__: null, x: 0, y: 1, rotation: 2 };
+  let moved = global.__moved = new Float64Array(3000), many = 0;
+  const moves = (n, k, was, v) => k in MOVES && typeof was === "number" && Math.abs(v) <= 1e5 && typeof v === "number" && n.animate === undefined && n.transition === undefined;
+  const move = (i, k, v) => {
+    if (many + 3 > moved.length) { const more = new Float64Array(moved.length * 2); more.set(moved); moved = global.__moved = more; }
+    moved[many++] = i; moved[many++] = MOVES[k]; moved[many++] = v;
+  };
   global.__again = () => { told = []; };
   global.__scene = () => {
-    let at = 0, all = false;
+    let at = 0, all = false; many = 0;
     const changed = [];
     const look = n => {
       const i = at++;
@@ -152,20 +161,37 @@
         if (k === "children") continue;
         let v = n[k];
         if (typeof v === "object" && v !== null) v = JSON.stringify(v);
-        if (f[j] !== k || f[j + 1] !== v) { same = false; f[j] = k; f[j + 1] = v; }
+        if (f[j] !== k || f[j + 1] !== v) { if (f[j] === k && moves(n, k, f[j + 1], v)) move(i, k, v); else same = false; f[j] = k; f[j + 1] = v; }
         j += 2;
       }
       if (f.length > j) { f.length = j; same = false; }
       if (!same) changed.push(i);
-      const kids = n.children, many = kids?.length ?? 0;
-      if (s.kids !== many) { all = true; s.kids = many; }
-      for (let k = 0; k < many; k++) if (kids[k] !== null && typeof kids[k] === "object") look(kids[k]); else fail("the children of " + n.type + ' "' + n.id + '" have something that is no node: ' + (JSON.stringify(kids[k]) ?? String(kids[k])));
+      const kids = n.children, count = kids?.length ?? 0;
+      if (s.kids !== count) { all = true; s.kids = count; }
+      for (let k = 0; k < count; k++) if (kids[k] !== null && typeof kids[k] === "object") look(kids[k]); else fail("the children of " + n.type + ' "' + n.id + '" have something that is no node: ' + (JSON.stringify(kids[k]) ?? String(kids[k])));
     };
     look(stage);
     told.length = at;
     if (all) return '{"all":' + JSON.stringify(stage) + "}";
-    if (!changed.length) return "";
-    return JSON.stringify({ set: changed.map(i => { const { children, ...own } = told[i].n; return [i, own]; }) });
+    if (!changed.length) return many ? '{"moved":' + many + "}" : "";
+    return JSON.stringify({ moved: many, set: changed.map(i => { const { children, ...own } = told[i].n; return [i, own]; }) });
+  };
+  // A question of a test, in the words of the script. What JSON has no word for is named.
+  global.__ask = code => {
+    // What each thing lies in, as it is told and as it was, so that one that holds itself has an end.
+    const up = [], v = (0, eval)(code);
+    const s = JSON.stringify(v, function (k, x) {
+      if (typeof x === "function") return "(function " + x.name + ")";
+      if (typeof x === "number" && !Number.isFinite(x) || typeof x === "bigint" || typeof x === "symbol") return String(x);
+      if (typeof x !== "object" || x === null) return x;
+      if (x instanceof Promise) return "(a promise)";
+      while (up.length && up.at(-1)[0] !== this) up.pop();
+      if (up.some(u => u[1] === x)) return "(again)";
+      const told = x instanceof Map || x instanceof Set ? [...x] : x;
+      up.push([told, x]);
+      return told;
+    }) ?? "undefined";
+    return s.length > 5000 ? s.slice(0, 5000) + " ... and " + (s.length - 5000) + " more" : s;
   };
   // Where a node was made, for a mistake that is only seen later.
   global.__where = id => find(stage, id)?.made?.stack ?? "";
