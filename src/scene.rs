@@ -552,7 +552,8 @@ impl Scene {
             fast |= n.glides.iter().any(|g| now < g.3 + g.4 + 0.02);
             for a in &n.anims { if a.times.is_infinite() { slow = true } else { fast |= now < n.since + a.delay + a.long * a.times + 0.02 } }
             slow |= match n.kind() {
-                "shader" => true,
+                // One that knows no time and no hand stands still.
+                "shader" => n.v.get("code").and_then(Value::as_str).is_some_and(|c| ["iTime", "iFrame", "iMouse"].iter().any(|w| c.contains(w))),
                 "particles" if n.v.contains_key("burst") => now < n.since + 0.1 + match n.v.get("life") { Some(Value::Array(a)) => a.iter().filter_map(Value::as_f64).fold(0.0, f64::max), Some(v) => v.as_f64().unwrap_or(2000.0), None => 2000.0 } as f32 / 1000.0,
                 "particles" => true,
                 _ => false,

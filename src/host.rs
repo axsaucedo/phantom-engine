@@ -328,7 +328,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         // As a script of its own and not by eval, which would keep its names to itself.
         "load" => {
             let file = if s(0).starts_with('/') { s(0) } else { format!("{}/{}", here(), s(0)) };
-            let library = match s(0).as_str() { "widgets.js" => include_str!("../lib/widgets.js"), "ui.js" => include_str!("../lib/ui.js"), _ => "" };
+            let library = match s(0).as_str() { "widgets.js" => include_str!("../lib/widgets.js"), "ui.js" => include_str!("../lib/ui.js"), "map.js" => include_str!("../lib/map.js"), _ => "" };
             // A script that has the name of a part of the library means that part and not itself.
             let there = std::fs::canonicalize(&file).is_ok_and(|f| f.to_str() != OWN.get().map(String::as_str));
             let code = if there || library.is_empty() { read(file) } else { Ok(library.to_string()) };
