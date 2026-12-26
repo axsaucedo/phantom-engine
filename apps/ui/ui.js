@@ -26,10 +26,12 @@ function ask() {
   ui.dialog({ title: "Remove " + p.name + "?", text: "This cannot be undone.", buttons: { Remove: () => { people = people.filter(o => o !== p); refresh(); said.value = p.name + " is gone."; }, Keep: null } });
 }
 const sort = () => { sorted = !sorted; refresh(); };
+// One value of the theme, and all follows.
+const BLUE = "#00b0ff", purple = ui.theme.main, blue = () => { ui.theme.main = ui.theme.main === BLUE ? purple : BLUE; ui.layout(); };
 
 ui.app(ui.column([
   ui.bar({ File: [{ text: "Add somebody", key: "a", does: add }, { text: "Print", off: true, does() {} }, "-", { text: "Quit", key: "q", does: () => quit() }],
-    View: () => [{ text: "Sort by name", key: "s", chosen: sorted, does: sort }, { text: "Show the first", key: "Home", does: () => { table.at = 0; show(table.value); } }] }, { id: "bar" }),
+    View: () => [{ text: "Sort by name", key: "s", chosen: sorted, does: sort }, { text: "In blue", key: "b", chosen: ui.theme.main === BLUE, does: blue }, "-", { text: "Show the first", key: "Home", does: () => { table.at = 0; show(table.value); } }] }, { id: "bar" }),
   ui.row([
     ui.column([ui.row([find, ui.button("Add", { id: "add", key: "a", main: true, does: add })]), table]),
     ui.panel([name, ui.row(teams), said, ui.space(), ui.row([remove, ui.button("More", { id: "more", does: b => ui.menu([{ text: "Sort by name", chosen: sorted, does: sort }, "-", { text: "Add somebody", does: add }], b) })])], { title: "Card", width: 460 }),
