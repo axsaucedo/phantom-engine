@@ -11,7 +11,7 @@ let clock, map, spots = [], find = null, showPath = false, M = {};
 
 // ---- words
 const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-function size(n) { let u = 0; while (n >= 1023.95 && u < 5) { n /= 1024; u++; } return (u ? n.toFixed(n < 99.95 ? 1 : 0) : n) + " " + units[u]; }
+function size(n) { let u = 0; while (n >= 1023.5 && u < 5) { n /= 1024; u++; } return (u ? n.toFixed(n < 99.95 ? 1 : 0) : n) + " " + units[u]; }
 const count = n => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 const files = n => count(n) + (n === 1 ? " file" : " files");
 const share = (n, of) => { const p = of ? 100 * n / of : 0; return (p > 0 && p < 0.1 ? "under 0.1" : p < 99.95 ? p.toFixed(1) : "100") + "%"; };

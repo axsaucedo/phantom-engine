@@ -20,5 +20,7 @@ def holds(what, *commands):
 M = 1 << 20
 export(*[(f"f{i}.js", (30 - i) * M) for i in range(12)])
 holds("a long list of finds stays under the pointer, and a click goes to what is pointed at", "key /", "key f", *["key ArrowDown"] * 11, "expect text \"12 of 12\"", "move 1100,200", "wait 100", "click 1100,200", "wait 400", "expect text /r/f4.js")
+export(("n.mov", int(1023.7 * M)), ("t.txt", 1048525))
+holds("a size just under the next unit is said in the next", 'expect text "1.0 GiB"', 'expect no text "1024 MiB"', 'expect text "1.0 MiB"', 'expect no text "1024 KiB"')
 ok("q ends it, and in a search it is a letter", r.stdout.count("quit: 0") == 1, r.stdout[-300:])
 end()
