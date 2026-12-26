@@ -28,30 +28,31 @@ const cap = (parent, x, y, key) => {
 };
 const icon = (parent, kind, x, y, r, turn, color) => parent.add(polygon({ x, y, points: SHAPES[kind].map(([a, b]) => [a * r, b * r]), rotation: turn, fill: color }));
 
-function build(px, pw, from, high, head, foot) {
+// `at` says where the four parts of the panel are: the two small buttons, the shop, one tower, and what comes next.
+function build(at, pw, from, low, keysWide, keysX) {
   for (const c of [...panel.children]) c.remove();
   buttons = {}; put = {}; coinsSeen = g.coins;
-  const H = from + high, pad = 14 * k, u = n => n * k, hy = from + 16 * k;
+  const pad = 14 * k, u = n => n * k, hy = from + 16 * k;
   // The row above.
   icon(panel, "mite", mx + u(14), hy + u(17), u(11), 0, "#ff5e87"); word(panel, "lives", mx + u(34), hy, 28, { fontWeight: 700 });
   icon(panel, "shell", mx + u(174), hy + u(17), u(12), 0, "#a870ff"); word(panel, "coins", mx + u(196), hy, 28, { fontWeight: 700 });
-  word(panel, "wave", mx + u(340), hy, 28, { fontWeight: 700 }); word(panel, "news", mx + u(530), hy + u(4), 22, { fill: DIM });
+  word(panel, "wave", mx + u(340), hy, 28, { fontWeight: 700 }); word(panel, "news", 0, 0, 22, { fill: DIM });
   const third = (pw - pad) / 2;
   for (const [i, id, key, does] of [[0, "pause", "p", KEYS.p], [1, "speed", "f", KEYS.f]]) {
-    const b = button(panel, id, px + i * (third + pad), hy - u(6), third, u(44), does);
+    const b = button(panel, id, at.two[0] + i * (third + pad), at.two[1], third, u(44), does);
     cap(b, u(8), u(8), key); word(b, id + "-word", u(46), u(9), 22);
   }
   // The four towers.
-  const top = from + head, ch = u(74);
+  const ch = u(74);
   KINDS.forEach((kind, i) => {
-    const t = TOWERS[kind], b = button(panel, "buy-" + kind, px, top + i * (ch + u(8)), pw, ch, () => choose(kind));
+    const t = TOWERS[kind], b = button(panel, "buy-" + kind, at.shop[0], at.shop[1] + i * (ch + u(8)), pw, ch, () => choose(kind));
     cap(b, u(10), u(23), String(i + 1)); icon(b, kind, u(74), ch / 2, u(50), kind === "nova" || kind === "frost" ? 0 : -90, t.color);
     b.add(text({ x: u(108), y: u(9), text: t.name, fontSize: u(24), fontWeight: 700, fill: INK }));
     b.add(text({ x: u(108), y: u(40), text: t.says, fontSize: u(18), fill: DIM }));
     word(b, "price-" + kind, pw - u(14), u(9), 24, { align: "right", text: String(t.price), fontWeight: 700 });
   });
   // The tower under the hand, or the kind that is to be placed.
-  const ty = top + 4 * (ch + u(8)) + u(6);
+  const [px, ty] = at.one;
   word(panel, "tower", px, ty, 24, { fontWeight: 700 }); word(panel, "stats", px, ty + u(32), 18, { fill: DIM });
   [["better0", "u"], ["better1", "i"]].forEach(([id, key], i) => {
     const b = button(panel, id, px, ty + u(62) + i * u(70), pw, u(62), KEYS[key]);
@@ -62,13 +63,13 @@ function build(px, pw, from, high, head, foot) {
     cap(b, u(8), u(8), key); word(b, id + "-word", u(46), u(11), 19);
   });
   // What comes next, at the lower end.
-  const ny = H - foot - u(184);
-  word(panel, "next", px, ny, 24, { fontWeight: 700 });
-  for (let i = 0; i < 3; i++) word(panel, "next" + i, px + u(34), ny + u(34 + i * 28), 20, { fill: DIM });
-  put.nextIcons = panel.add(group({ x: px + u(14), y: ny + u(47) }));
-  const b = button(panel, "call", px, ny + u(126), pw, u(50), KEYS.n);
+  const [nx, ny] = at.next;
+  word(panel, "next", nx, ny, 24, { fontWeight: 700 });
+  for (let i = 0; i < 3; i++) word(panel, "next" + i, nx + u(34), ny + u(34 + i * 28), 20, { fill: DIM });
+  put.nextIcons = panel.add(group({ x: nx + u(14), y: ny + u(47) }));
+  const b = button(panel, "call", nx, ny + u(126), pw, u(50), KEYS.n);
   cap(b, u(10), u(11), "n"); word(b, "call-word", u(50), u(11), 22, { fontWeight: 700 });
-  word(panel, "keys", mx, H - foot + u(8), 20, { fill: DIM });
+  word(panel, "keys", keysX, low + u(8), 20, { fill: DIM, width: keysWide });
   // The end lies over the map and is there only then.
   const end = put.end = panel.add(group({ id: "end", x: mx, y: my, visible: false, alpha: 0 })), w = COLS * s, h = ROWS * s;
   end.add(rect({ width: w, height: h, radius: 14 * k, fill: "#0d0718dd" }));
@@ -88,9 +89,9 @@ function refresh(dt) {
   const t = mine(), kind = t ? t.kind : pick, k0 = kind && TOWERS[kind];
   to(put.lives, { text: g.lives + (g.lives === 1 ? " life" : " lives") }); to(put.coins, { text: Math.round(coinsSeen) + " coins" });
   to(put.wave, { text: g.wave ? `Wave ${g.wave} of ${WAVES}` : WAVES + " waves" });
-  // The wave begins where the coins end.
-  const after = Math.max(put.coins.x + textWidth(put.coins.text, 28 * k, 700) + 24 * k, mx + 340 * k);
-  to(put.wave, { x: after }); to(put.news, { x: Math.max(mx + 530 * k, after + textWidth(put.wave.text, 28 * k, 700) + 20 * k) });
+  // The wave begins where the coins end, and in a narrow pane its state has a row of its own.
+  const after = Math.max(put.coins.x + textWidth(put.coins.text, 28 * k, 700) + 24 * k, mx + 340 * k), narrow = COLS * s < 860 * k;
+  to(put.wave, { x: after }); to(put.news, { x: narrow ? mx + 2 : Math.max(mx + 530 * k, after + textWidth(put.wave.text, 28 * k, 700) + 20 * k), y: put.wave.y + (narrow ? 38 : 4) * k });
   const waits = g.wait !== null && !g.over;
   to(put.news, { text: g.over ? "" : paused ? "paused, p goes on" : waits ? "next wave in " + Math.ceil(g.wait) : g.wave ? g.foes.length + g.queue.length + " to come" : "place your towers, then n", fill: paused || waits ? "#ffb020" : DIM });
   to(put["pause-word"], { text: paused ? "go on" : "pause" }); to(put["speed-word"], { text: speed === 1 ? "speed x1" : "speed x2" });
@@ -126,7 +127,7 @@ function refresh(dt) {
   state(buttons.again, !g.over);
   to(put["call-word"], { text: g.over ? "it is over" : !callable() ? g.queue.length ? "still coming" : "the last wave" : g.wave ? `send it now, +${early() + (g.wait === null ? cleared() : 0)}` : "send the first wave" });
   state(buttons.call, !callable(), false);
-  to(put.keys, { text: g.over ? "r  play again     q  quit" : "1-4 tower   arrows move   enter place or select   u i improve   t aim   x sell   n wave   p pause   f speed   q quit" });
+  to(put.keys, { text: g.over ? "r  play again     q  quit" : KEYLINE });
   return coinsSeen !== g.coins;
 }
 function hover(e) {

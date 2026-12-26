@@ -11,13 +11,26 @@ const under = () => g.towers.find(t => t.x === cur.x && t.y === cur.y);
 function layout() {
   const w = stage.width = screen.width, h = stage.height = screen.height;
   k = Math.min(1.5, Math.max(1, Math.min(w / 1600, h / 990)));
-  const head = 64 * k, foot = 44 * k, side = 350 * k, pad = 14 * k;
-  s = Math.floor(Math.min((w - side - 3 * pad) / COLS, (h - head - foot) / ROWS));
-  // The map and the panel stay together in the middle, whatever the shape of the pane.
-  const high = Math.min(h, Math.max(head + ROWS * s + foot, 880 * k)), top = Math.round((h - high) / 2);
-  mx = Math.round((w - COLS * s - pad - side) / 2); my = Math.round(top + head);
-  drawLand(); build(mx + COLS * s + pad, side, top, high, head, foot); wake();
+  const u = n => n * k, pad = u(14), side = u(350), longest = tall(KEYLINE, w - side - 3 * pad), lower = tall(KEYLINE, w - 2 * pad);
+  // Beside the map, or under it in one or two columns: whatever leaves the larger map.
+  const two = w >= 2 * side + 3 * pad, under = two ? u(440) : u(832);
+  const tile = (wide, high) => Math.floor(Math.min(wide / COLS, high / ROWS));
+  const headOf = wide => wide < u(860) ? u(98) : u(64);
+  const s1 = tile(w - side - 3 * pad, h - headOf(w - side - 3 * pad) - longest), s2 = tile(w - 2 * pad, h - headOf(w - 2 * pad) - lower - under - 2 * pad);
+  const beside = s1 >= s2;
+  s = Math.max(8, s1, s2);
+  const wide = COLS * s, head = headOf(wide), foot = beside ? longest : lower;
+  // All of it stays together in the middle, whatever the shape of the pane.
+  const high = beside ? Math.min(h, Math.max(head + ROWS * s + foot, u(880))) : head + ROWS * s + 2 * pad + under + foot, top = Math.max(0, Math.round((h - high) / 2));
+  mx = Math.round((w - wide - (beside ? pad + side : 0)) / 2); my = Math.round(top + head);
+  const low = top + high - foot, y0 = my + ROWS * s + pad, x0 = (w - (two ? 2 * side + pad : side)) / 2;
+  const at = beside ? { shop: [mx + wide + pad, my], one: [mx + wide + pad, my + u(334)], next: [mx + wide + pad, low - u(184)], two: [mx + wide + pad, top + u(10)] }
+    : two ? { two: [x0, y0], shop: [x0, y0 + u(58)], one: [x0 + side + pad, y0], next: [x0 + side + pad, y0 + u(256)] }
+    : { two: [x0, y0], shop: [x0, y0 + u(58)], one: [x0, y0 + u(392)], next: [x0, y0 + u(648)] };
+  drawLand(); build(at, side, top, low, beside ? wide : w - 2 * pad, beside ? mx : pad); wake();
 }
+const KEYLINE = "1-4 tower   arrows move   enter place or select   u i improve   t aim   x sell   n wave   p pause   f speed   q quit";
+const tall = (words, width) => textHeight(words, 20 * k, width) + 18 * k;
 
 function drawCursor() {
   const x = X(at.x), y = Y(at.y), t = sel || under(), kind = t ? t.kind : pick, ok = t || (kind && free(cur.x, cur.y) && g.coins >= TOWERS[kind].price);

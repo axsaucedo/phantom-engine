@@ -113,6 +113,23 @@ wait 400
 js g.coins = 98765; g.wave = 11; coinsSeen = 98765; wake(); 1
 wait 300
 js { const c = put.coins; if (c.x + textWidth(c.text, c.fontSize, 700) + 12 > put.wave.x) throw Error("the coins run into the wave") }
+# In a narrow pane the state of the game has a row of its own, and is not under a button.
+size 60x41
+js begin(3); paused = false; speed = 1; sel = null; pick = "spark"; cur = { x: 3, y: 4 }; wake(); 1
+wait 400
+key n
+wait 1000
+key p
+wait 500
+js { const a = put.news, w = textWidth(a.text, a.fontSize); for (const b of [buttons.pause, buttons.speed]) if (a.x < b.data.x + b.data.w && a.x + w > b.data.x && a.y < b.data.y + b.data.h && a.y + a.fontSize > b.data.y) throw Error("the state lies under " + b.id) }
+key p
+# In a small, high pane the panel is under the map, and nothing is cut off.
+size 40x71
+js begin(3); paused = false; speed = 1; sel = null; pick = "spark"; cur = { x: 3, y: 4 }; wake(); 1
+wait 400
+js if (s < 25) throw Error("a tile is only " + s); if (buttons["buy-spark"].data.y < my + ROWS * s) throw Error("the panel is not under the map")
+js for (const id of ["keys", "wave", "news", "coins"]) { const a = put[id], w = a.width || textWidth(a.text, a.fontSize, a.fontWeight); if (a.x + w > stage.width) throw Error(id + " is cut off") }
+expect no hints
 # It is lost when nobody defends: 8 and 13 drifters are more than 20 lives.
 js begin(3); paused = false; speed = 2; sel = null; wake()
 wait 300
