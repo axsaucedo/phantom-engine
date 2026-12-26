@@ -69,6 +69,9 @@ try:
     d = T / "many"; d.mkdir(); (d / "Makefile").write_text("all:\n" + "\t@echo é\n" * 400); import resource; was = resource.getrlimit(resource.RLIMIT_NOFILE); resource.setrlimit(resource.RLIMIT_NOFILE, (64, was[1])); m = under([], d); resource.setrlimit(resource.RLIMIT_NOFILE, was)
     ok("400 lines need no 400 open files", m.text.get("all") == "é\n" * 400, len(m.text.get("all", "")))
     gone = lambda what: not subprocess.run(["/usr/bin/pgrep", "-f", what], capture_output=True, text=True).stdout
+    d = T / "goes on"; d.mkdir(); (d / "Makefile").write_text("all: a b c\na:\n\t@exit 3\nb:\n\t-@exit 4\nc:\n\t@sleep 5\n"); m = steps.Make(["-k"], d); t = time.time()
+    while time.time() - t < 1.2: m.look(); time.sleep(0.05)
+    ok("with -k a failed step is told while others run, and a forgiven one is not", {n: s["state"] for n, s in m.steps.items()} == {"all": "idle", "a": "error", "b": "done", "c": "working"}, m.steps); m.end()
     d = T / "stubborn"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@trap '' TERM; sleep 98764 & while :; do sleep 98763; done\n"); m = steps.Make([], d); time.sleep(0.6); m.end()
     ok("what does not hear is ended all the same", gone("^sleep 9876[34]"))
     d = T / "killed"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98762\n")

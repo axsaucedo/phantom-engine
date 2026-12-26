@@ -124,6 +124,11 @@ class Make:
         self.steps.setdefault(name, self.new([]))
         return name
 
+    def failed(self, name, s):
+        """A line can fail without harm, and only what make says of it tells whether that counted."""
+        target = name.rpartition(": ")[2].partition(" (")[0]
+        return bool(s["code"]) and any(re.search(r"\*\*\* \[(?:[^\]\n]*: )?" + re.escape(target) + r"\]", t) for t in self.text.values())
+
     def look(self):
         """Takes in what has happened. True if anything has."""
         over = self.code is None and self.p.poll() is not None
@@ -154,6 +159,7 @@ class Make:
                     s["open"], s["ended"] = s["open"] - 1, now
                     # A line can be told to fail without harm ("-rm x"), so only the end of make says whether that counted.
                     s["code"] = int(w[2]) or s["code"] or 0
+        late = ""
         for id, out in list(self.outs.items()):
             try:
                 out[0] = out[0] or open(self.folder / f"{id}.out", "rb")
@@ -167,22 +173,24 @@ class Make:
                 new = True
                 t = out[2].decode(b)
                 self.text[out[1]] = (self.text.get(out[1], "") + t)[-200000:]
+                if id == "make" and "*** " in t:   # what it says of a failed line comes after the words of that line, which are read after this
+                    cut = t.rfind("\n", 0, t.find("*** ")) + 1
+                    t, late = t[:cut], t[cut:]
                 if self.log:
                     self.log.write(t)
-                    self.log.flush()
+        if self.log and new:
+            self.log.write(late)
+            self.log.flush()
         # Between two lines of a recipe nothing runs for a moment, so a step is over only when that has lasted.
-        for s in self.steps.values():
+        for n, s in self.steps.items():
             if s["state"] == "working" and s["open"] <= 0 and time.time() - s["ended"] > 0.3:
-                s["state"] = "done"
+                s["state"] = "error" if self.failed(n, s) else "done"
                 new = True
         if over:
             self.code, self.ended = self.p.returncode, time.time()
             self.disarm()
-            said = "".join(self.text.values())
             for n, s in self.steps.items():
-                target = n.rpartition(": ")[2].partition(" (")[0]
-                failed = s["code"] and re.search(r"\*\*\* \[(?:[^\]\n]*: )?" + re.escape(target) + r"\]", said)
-                s["state"] = "error" if failed or s["open"] > 0 else "done" if s["began"] or s["state"] == "done" else "skipped"
+                s["state"] = "error" if self.failed(n, s) or s["open"] > 0 else "done" if s["began"] or s["state"] == "done" else "skipped"
             for n, s in self.steps.items():
                 if self.code == 0 and not s["runs"] and self.ran(n):
                     s["state"] = "done"
