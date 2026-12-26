@@ -23,7 +23,7 @@ ball.on("click", async () => {
 - `pointer.x pointer.y pointer.down`, `find(id)`, `setTimeout`, `setInterval`, `console.log`, `textWidth(text, fontSize, fontWeight)`, `textHeight(text, fontSize, width, fontWeight)`, `readText(file)`, `writeText(file, text)`, `load("other.js")` (looks beside your file). Files are named from the folder where e2d was started. There is no `import`, no network and no page.
 - What `load` does not find beside your file comes from the library: `load("widgets.js")` has `card sign bar row column link graph board` for panels.
 - With nothing in `onFrame` and no motion, nothing is drawn and it costs nothing. What moves by itself goes at 20 pictures a second, a glide and a hand at 60. `stage.fps = 60` asks for more, for a game, and `stage.soft = true` draws half as many pixels each way, for a large shader of soft light. The `dt` of the first frame after a rest can be long, so limit it if you move things by it.
-- Ctrl C ends the application, whatever it does; all other keys are yours.
+- Ctrl C ends the application, whatever it does; all other keys are yours. `quit(code)` ends it from within, for a key such as q.
 - Many small shapes cost more than one `path` with all of them in it: draw a thousand marks of one colour as one path.
 - **Or draw as on the canvas of a browser:** `const ctx = canvas()` has paths, gradients, `fillText`, `save`, `rotate`, `shadowBlur` and the like, in the places of the stage. Call `clearRect` at the start of each frame.
 
@@ -49,7 +49,7 @@ The stage is 1600 by 1000 unless you say `width` and `height`, and fits itself t
 | `arc` | a part of a circle: `r`, `start`, `end` in degrees, 0 to the right and on clockwise |
 | `line`, `polyline`, `polygon` | `x1 y1 x2 y2`, or `points: [[x, y], ..]` |
 | `path` | `d`, all of SVG's path language |
-| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `maxLines` to end the last line with "…" where more would follow (needs a `width`), `align` left center right, `lineHeight`; x, y is the top left, and the letters stand on y + 0.98 `fontSize`, so for two sizes on one line move the smaller one down by 0.98 of the difference. Without a `width`, center and right are round x |
+| `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `maxLines` to end the last line with "…" where more would follow (needs a `width`), `align` left center right, `lineHeight`, `fontFamily: "mono"` for letters of one width, as for code; x, y is the top left, and the letters stand on y + 0.98 `fontSize`, so for two sizes on one line move the smaller one down by 0.98 of the difference. Without a `width`, center and right are round x |
 | `image` | `src` a PNG, JPEG or SVG file, `width`, `height` |
 | `particles` | round sparks of light. `rate` a second, or `burst`: so many at once, and then no more. `stretch: 10` makes them streaks, as rain. `life` in ms, `speed` in units a second, `direction` (-90 is up), `spread`, `gravity`, `size`, `sizeEnd`, `color`, `colorEnd`, `width` `height` of the area where they begin, with x, y as its top left corner. `life`, `speed` and the sizes can be `[least, most]` |
 | `shader` | `width` `height` (the whole stage if not said), `code`, `values`. See Shaders |
@@ -92,6 +92,7 @@ for line in sys.stdin:
 - Print the whole scene every time, never a change. A node with the same `id` stays the same node: its animations go on, and with `"transition": 300` its numbers glide to the new ones.
 - The first event is `{"type": "resize", "width", "height", "cols", "rows"}`, and it comes again whenever the pane changes. Then `click pointerdown pointerup wheel` with `id` (null on empty ground), `x`, `y`, and `key`. A node hears the hand if it or a group round it has `"interactive": true`. One with `"draggable": true` follows the hand by itself, and at the end you get `{"type": "drop", "id", "on", "nodeX", "nodeY"}`. It glides back unless your next scene has it there.
 - With `"fps": 30` on the stage you also get `{"type": "frame", "t": seconds, "dt": seconds}` and `pointermove`. Leave it out if `animate` and `transition` are enough: then nothing runs when nothing moves.
+- `{"quit": 0}` as a line ends e2d with that code. Your last scene stands if you end without it. At ctrl-c you get SIGTERM, and have half a second before you and all that you started are killed.
 - Standard output is only for scenes. What goes to standard error is shown if the program ends.
 
 ## The look
