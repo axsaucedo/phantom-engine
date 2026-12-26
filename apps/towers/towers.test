@@ -266,6 +266,13 @@ key Enter
 key x
 wait 300
 js again(); if (kept.game) throw Error("the sold tower comes back")
+# A click in the name puts the cursor where the hand is, also when the map stands far from the left edge.
+size 211x61
+js play(0); g.lives = 0; g.wave = 1; step(); wake(); 1
+wait 500
+js field = { text: "Alexandria", at: 10 }; drawField(); { const x = put.end.x + find("name").x + fieldAt.words.x + textWidth("Ale", fieldAt.size), y = put.end.y + find("name").y + 30; if (Math.abs(x - 1099) > 2 || Math.abs(y - 1071) > 30) throw Error("the place below is not right: " + [x, y]); }
+click 1099,1071
+js if (field.at !== 3) throw Error("the cursor is at " + field.at)
 # Who watches is not stopped: when the frames stay away, a timer takes their place.
 js play(0); call(); 1
 wait 300

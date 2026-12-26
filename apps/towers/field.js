@@ -33,7 +33,7 @@ function makeField(parent, x, y, w) {
   fieldAt = { words, caret, size, pad, w };
   box.on("click", e => {
     e.stop();
-    const near = steps(field.text).map(n => [Math.abs(caretX(n) + words.x - (e.x - x)), n]).sort((a, b) => a[0] - b[0]);
+    const near = steps(field.text).map(n => [Math.abs(caretX(n) + words.x - (e.x - parent.x - x)), n]).sort((a, b) => a[0] - b[0]);
     field.at = near[0][1]; drawField();
   });
   drawField();
