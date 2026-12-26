@@ -392,9 +392,11 @@ function leaf(by) { if (goal.p) glide({ s: goal.s + by * story.height * 0.8 }); 
 function type(f) { f(); goal.y = view.y = 0; hint(); rebuild(); }
 function click(x, y) {
   if (x >= box.x && y < 62) return type(() => { typing = true; });
+  // The lane is looked for first, since the end of typing goes back to the top.
+  const id = y > top && y < bottom && laneRows().find(r => r.y <= y - top + view.y && r.y + r.h > y - top + view.y)?.s.id;
   if (typing) type(() => { typing = false; });
   if (goal.p && x > W - side && y > top - 66) return;
-  const r = y > top && y < bottom && laneRows().find(r => r.y <= y - top + view.y && r.y + r.h > y - top + view.y);
+  const r = id && laneRows().find(r => r.s.id === id);
   if (r && !(goal.p && r === chosen)) choose(r, true); else if (goal.p) shut();
 }
 for (const e of ["pointermove", "wheel", "key"]) on(e, () => { hand = performance.now(); });
