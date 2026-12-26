@@ -14,7 +14,7 @@ function layout() {
   const head = 64 * k, foot = 44 * k, side = 350 * k, pad = 14 * k;
   s = Math.floor(Math.min((w - side - 3 * pad) / COLS, (h - head - foot) / ROWS));
   mx = Math.round(pad + (w - side - 3 * pad - COLS * s) / 2); my = Math.round(head + (h - head - foot - ROWS * s) / 2);
-  drawLand(); wake();
+  drawLand(); build(w - pad - side, side, head, foot); wake();
 }
 
 function drawCursor() {
@@ -43,8 +43,9 @@ function frame(t, dt) {
   if (!paused) moveFx(dt);
   const glides = glide(dt);
   draw(drawCursor);
+  const counts = refresh(dt);
   // Nothing is drawn while nothing moves.
-  if (!runs && !glides && (paused || (!fx.length && !shake))) { stop(); stop = null; }
+  if (!runs && !glides && !counts && (paused || (!fx.length && !shake))) { stop(); stop = null; }
 }
 function wake() { stage.fps = 60; if (!stop) stop = onFrame(frame); }
 
@@ -72,7 +73,8 @@ on("key", e => {
   wake();
 });
 const tileAt = e => { const x = Math.floor((e.x - mx) / s), y = Math.floor((e.y - my) / s); return x >= 0 && y >= 0 && x < COLS && y < ROWS ? { x, y } : null; };
-on("pointermove", e => { const c = tileAt(e); if (c && !(c.x === cur.x && c.y === cur.y)) { cur = c; wake(); } });
+on("pointermove", e => { hover(e); const c = tileAt(e); if (c && !(c.x === cur.x && c.y === cur.y)) { cur = c; wake(); } });
 on("click", e => { const c = tileAt(e); if (c) { cur = c; use(); wake(); } });
+load("panel.js");
 on("resize", layout);
 layout();
