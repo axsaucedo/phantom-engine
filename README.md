@@ -1,6 +1,6 @@
 # engine-2d
 
-`e2d` draws a living 2D scene in a pane of a terminal: smooth shapes, letters and light on the graphics card, with a hand that can point, click, drag and scroll. You write one JavaScript file, or a program in any language that prints scenes, and run it. It is made for ph in Ghostty on a Mac with an Apple chip.
+`e2d` draws a living 2D scene in a pane of a terminal: smooth shapes, letters and light on the graphics card, with a hand that can point, click, drag and scroll. The engine is written in Rust and draws with Skia. What you write for it is one JavaScript file, which the engine runs inside itself, or a program in any language that prints its scene as lines of JSON. It is made for ph in Ghostty on a Mac with an Apple chip.
 
 ```js
 const ball = stage.add(circle({ x: 800, y: 400, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
