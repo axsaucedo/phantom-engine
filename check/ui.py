@@ -115,4 +115,6 @@ t.ask("click find", "key ArrowDown", "key ArrowDown", "key ArrowDown", "key Arro
 t.ask("click card", "key ArrowDown"); ok("  and not one outside of its panel", js(t, "l.at") == 1); fine(t, "  without a mistake")
 t = small("const side = ui.panel([], { id: 'side', width: 300 }); ui.app(ui.row([ui.space(), side])); side.show([ui.label('Now there')]);")
 t.ask("wait 50"); ok("a panel that begins empty can be filled", seen(t, "Now there") and js(t, "side.h") > 40, js(t, "[!!side.parent, side.h]")); js(t, "side.show([])"); js(t, "side.show([ui.label('Again')])"); t.ask("wait 50"); ok("  and emptied and filled again", seen(t, "Again")); fine(t, "  without a mistake")
+t = small("const room = ui.space({ onSize: (w, h) => said.push([w, h]) }), l = ui.label('a'); ui.app(ui.row([room, l]));")
+n = js(t, "said.length"); js(t, "ui.layout()"); js(t, "l.value = 'b'.repeat(1)"); js(t, "ui.layout()"); ok("onSize comes only for another size", js(t, "said.length") - n <= 1 and js(t, "said.every((s, i) => !i || s.join() !== said[i - 1].join())"), js(t, "said")); t.ask("size 80x26", "wait 50"); ok("  and for that it comes", js(t, "said.at(-1)[1]") == 25 * 33, js(t, "said")); fine(t, "  without a mistake")
 end()
