@@ -76,13 +76,16 @@ try:
     if not (T / "size").exists():
         raise SystemExit("nothing runs in the window: " + ((T / "inside.log").read_text() if (T / "inside.log").exists() else "the program never started"))
     server = int(subprocess.run(["/usr/bin/pgrep", "-x", "WindowServer"], capture_output=True, text=True).stdout.split()[0])
+    # e2d and the projects, with their own made-up data. BIN is the folder of e2d.
+    e2d, apps = BIN / "e2d", HERE.parents[5] / "apps"
+    agents = apps / "home/agents"
+    quiet = T / "quiet.json"; quiet.write_text(json.dumps(json.loads((agents / "1.json").read_text())))
     CASES = {
-        "a still picture": [BIN / "play", "--in", HERE.parent / "play/show", "neon.js"],
-        "lights in parts, 20 a second": [BIN / "cost", "2"], "lights as one picture, 20": [BIN / "cost", "3"],
-        "glow, whole, 60": [BIN / "effects", "3", "g", "60"],
-        "the orb, 55": [BIN / "play", "--in", HERE.parent / "play/built/orb", "orb.js"], "the orb, 30": [BIN / "play", "--fps", "30", "--in", HERE.parent / "play/built/orb", "orb.js"],
-        "the orb, 20": [BIN / "play", "--fps", "20", "--in", HERE.parent / "play/built/orb", "orb.js"],
-        "the orb, half the size, 55": [BIN / "play", "--half", "--in", HERE.parent / "play/built/orb", "orb.js"], "the orb, half the size, 20": [BIN / "play", "--half", "--fps", "20", "--in", HERE.parent / "play/built/orb", "orb.js"],
+        "a still picture": [e2d, HERE.parent / "play/show/neon.js"],
+        "disk, at rest": [e2d, apps / "disk/disk.js", apps / "disk/made.json"],
+        "home, the orb": [e2d, apps / "home/home.js", "--data", quiet],
+        "home, the orb at half size": [e2d, "--half", apps / "home/home.js", "--data", quiet],
+        "storm": [e2d, HERE.parent / "play/built/script/storm.js"],
     }
     for shader in (False, True):
         config(shader); os.kill(pid, 31); time.sleep(2)   # SIGUSR2: it reads its config again
