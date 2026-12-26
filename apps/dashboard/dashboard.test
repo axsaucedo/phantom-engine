@@ -371,3 +371,28 @@ move 1500,40
 wait 500
 js made(l => l)
 wait 400
+
+# Who rests folds only as far as the pane needs it. The line of the rest opens by a click and by Enter and shows them, and Escape folds them again.
+js globalThis.calmed = n => [one[0], { ...one[2], pane: "lead-a", children: [] }, ...Array.from({ length: n }, (_, i) => ({ ...one[9], pane: "r" + i, parent: "lead-a", children: [] }))], take(JSON.stringify(calmed(45))), true
+wait 400
+js globalThis.seen = () => [...items.keys()].filter(k => /^r\d+$/.test(k)).length, seen() > 15 && seen() < 45 && items.has("rest-lead-a") && extent <= H && extent > H * 0.8 && apart()
+expect text "rest"
+move session-rest-lead-a
+wait 500
+expect text "r44"
+click session-rest-lead-a
+wait 500
+js seen() === 45 && !items.has("rest-lead-a") && extent > H
+key Escape
+wait 400
+js seen() < 45 && items.has("rest-lead-a")
+js chosen = "rest-lead-a", show(), true
+key Enter
+wait 400
+js seen() === 45
+key Escape
+move 1500,40
+wait 500
+js take(JSON.stringify(calmed(12))), true
+wait 400
+js seen() === 12 && !items.has("rest-lead-a") && extent <= H

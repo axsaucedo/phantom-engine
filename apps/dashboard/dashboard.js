@@ -75,27 +75,29 @@ function take(text) {
 // ---- where everything stands
 
 let W = 0, H = 0, k = 0, cols = 0, wider = 1, level = 0, scroll = 0, extent = 0, still = true, chosen = null, over = null, seek = false, busy = 0;
-const items = new Map(), sizes = new Map(), folds = new Map();   // what stands there: id -> { p, node, link, key }
+const items = new Map(), sizes = new Map(), folds = new Map(), opened = new Set();   // what stands there: id -> { p, node, link, key }
 // The light round a card needs this much room before the map is cut off.
 const EDGE = 28, world = group({ x: EDGE }), under = world.add(group({})), cards = world.add(group({}));
-const shown = () => known.get(over ?? chosen);
+const shown = () => known.get(over ?? chosen) ?? [...folds.values()].find(f => f.id === (over ?? chosen) && items.has(f.id));
 function clear() { for (const i of items.values()) { i.link?.remove(); i.node.remove(); } items.clear(); sizes.clear(); }
 // How a session is shown when the room is full: 0 all are cards, 1 who rests is a slim line, 2 those fold into one line, 3 all others are lines too, 4 a question has two lines, 5 one.
 const kind = (p, l) => p.fold ? { size: "line" } : p === lead || p.waits ? (l < 5 ? { size: "large", lines: l < 4 ? 3 : 2 } : { size: "card" }) : { size: l >= (p.is === "idle" ? 1 : 3) ? "line" : "card" };
 // How high a card will be. Only a part itself knows that, so one that is never shown is asked.
 const tall = o => { const key = JSON.stringify(o); if (!sizes.has(key)) sizes.set(key, ui.session(o).h); return sizes.get(key); };
-function kids(p, l) {
-  const calm = p.all.filter(a => a.calm);
-  if (l < 2 || calm.length < 2) return p.all;
+// Of those who rest, the first stay as long as the pane has room (keep), and the others of one parent fold into a line, which a click or Enter opens.
+function kids(p, l, keep) {
+  if (l < 2 || opened.has(p.id)) return p.all;
+  const rest = p.all.filter(a => a.calm && keep.n-- <= 0);
+  if (rest.length < 2) return p.all;
   if (!folds.has(p.id)) folds.set(p.id, { id: "rest-" + p.id, fold: true, all: [], is: "idle", parent: p });
-  return [...p.all.filter(a => !a.calm), Object.assign(folds.get(p.id), { name: calm.reduce((s, a) => s + a.count, 0) + " rest" })];
+  return [...p.all.filter(a => !rest.includes(a)), Object.assign(folds.get(p.id), { name: rest.reduce((s, a) => s + a.count, 0) + " rest", words: rest.map(a => a.name).join(", ") })];
 }
 /** Each has a block as high as what it started, and stands in its middle. What is deeper than the pane is wide goes on below its parent, a step to the right. */
-function plan(l, rich = 0) {
-  const gap = (l < 3 ? 16 : 9) * k, all = [];
+function plan(l, more = 0) {
+  const gap = (l < 3 ? 16 : 9) * k, all = [], keep = { n: l === 2 ? more : 0 }; let rich = l === 2 ? 0 : more;
   const size = (p, d) => {
     // What room is left goes to the first ones from the top, who are shown as a step before.
-    const far = Math.max(0, d - cols + 1), o = p.o = kind(p, !p.fold && !p.group && rich-- > 0 ? l - 1 : l); p.kids = kids(p, l); p.wrap = !!p.group || d + 1 >= cols;
+    const far = Math.max(0, d - cols + 1), o = p.o = kind(p, !p.fold && !p.group && rich-- > 0 ? l - 1 : l); p.kids = kids(p, l, keep); p.wrap = !!p.group || d + 1 >= cols;
     p.wide = Math.round(((d ? 374 : 290) * wider - far * 26) * k); p.x = Math.round(((Math.min(d, cols - 1) && 290 + 50 + (Math.min(d, cols - 1) - 1) * 424) * wider + far * 26) * k);
     p.h = p.group ? 40 * k : tall({ ...o, width: p.wide, ...(o.size === "large" && { says: p.words }) });
     for (const c of p.kids) size(c, p.group ? d : d + 1);
@@ -127,7 +129,7 @@ function show() {
   if (seek && at && live.has(at.id)) scroll = clamp(scroll, at.y + at.h - H + 8, at.y - 8);
   seek = false; extent = map.high;
   for (const p of map.all) {
-    const open = p === at, o = p.o, want = p.group ? null : { name: p.name, state: p.is, age: p.waits ? age(p) : undefined, helpers: p.helpers, size: open ? "large" : o.size, lines: open ? undefined : o.lines, says: p.fold ? "" : open ? whole(p) : p.words };
+    const open = p === at, o = p.o, want = p.group ? null : { name: p.name, state: p.is, age: p.waits ? age(p) : undefined, helpers: p.helpers, size: open ? "large" : o.size, lines: open ? undefined : o.lines, says: p.fold ? (open ? p.words : "") : open ? whole(p) : p.words };
     let i = items.get(p.id); const fresh = !i;
     if (!i) {
       const node = cards.add(p.group ? ui.label(p.group, { style: { ink: "#b18cf0", size: 22 * k }, width: p.wide }) : ui.session({ id: "session-" + p.id, width: p.wide, ...want })), from = !p.group && items.get(p.parent?.id);
@@ -181,7 +183,7 @@ function head() {
 
 const space = ui.space({ onSize(w, h) { W = w - 2 * EDGE; H = h; still = true; show(); still = false; } });
 function under_(e) {
-  const s = ui.inside(space, e), p = ui.inside(cards, e), hit = i => !i.p.group && !i.p.fold && p.x >= i.node.x && p.x < i.node.x + i.node.w && p.y >= i.node.y && p.y < i.node.y + i.node.h;
+  const s = ui.inside(space, e), p = ui.inside(cards, e), hit = i => !i.p.group && p.x >= i.node.x && p.x < i.node.x + i.node.w && p.y >= i.node.y && p.y < i.node.y + i.node.h;
   if (s.y < 0 || s.x < 0) return null;
   const all = [...items.values()].filter(hit); return (all.find(i => i.p === shown()) ?? all[0])?.p ?? null;
 }
@@ -195,8 +197,10 @@ function look() {
   if (a !== over) { over = a; show(); }
 }
 on("pointermove", () => { hand ||= setTimeout(look, 50); });
-space.on("click", e => { const a = under_(e); if (a) go(a); else if (chosen) { chosen = null; show(); } });
+space.on("click", e => { const a = under_(e); if (a) enter(a); else if (chosen) { chosen = null; show(); } });
 on("wheel", e => { scroll += e.deltaY * 60; show(); });
+// A click or Enter: to the pane of a session, or into the line of those that rest.
+const enter = a => { if (!a.fold) return go(a); opened.add(a.parent.id); chosen = over = null; show(); };
 async function go(a) {
   if (FILE && !env("PH_BIN")) return tell("This list is from a file: there is no pane to go to");
   try { await run({ limit: 5000 }, PH, "focus", a.id); if (!FILE) ask(); } catch { tell("ph cannot go to " + a.name.slice(0, 60) + ". Is its pane still there?"); }
@@ -212,13 +216,13 @@ on("key", e => {
   const from = shown(), queue = [...(lead?.waits ? [lead] : []), ...waiting, ...broken];
   if (e.key === "q" || e.key === "Q") return quit(0);
   if (e.key === "PageDown" || e.key === "PageUp") { scroll += (H - 80) * (e.key === "PageDown" ? 1 : -1); return show(); }
-  if (e.key === "Enter") return from && go(from);
-  if (e.key === "Escape") { chosen = over = null; return show(); }
+  if (e.key === "Enter") return from && enter(from);
+  if (e.key === "Escape") { chosen = over = null; opened.clear(); return show(); }
   if (e.key === "Tab") {
     if (!queue.length) return;   // the line above the map says so already
     const i = queue.indexOf(from); chosen = queue[i < 0 ? 0 : (i + (e.shift ? -1 : 1) + queue.length) % queue.length].id;
   } else if (STEP[e.key]) {
-    const [dx, dy] = STEP[e.key], all = [...items.values()].map(i => i.p).filter(p => !p.group && !p.fold); let least = Infinity, to = from && items.has(from.id) ? null : queue[0] ?? lead ?? all[0];
+    const [dx, dy] = STEP[e.key], all = [...items.values()].map(i => i.p).filter(p => !p.group); let least = Infinity, to = from && items.has(from.id) ? null : queue[0] ?? lead ?? all[0];
     if (!to) for (const b of all) { const x = b.x - from.x, y = b.y - from.y, along = dx ? x * dx : y * dy, off = dx ? Math.abs(y) : Math.abs(x) * 3; if (along > 1 && along + off < least) { least = along + off; to = b; } }
     if (to) chosen = to.id;
   } else return;
