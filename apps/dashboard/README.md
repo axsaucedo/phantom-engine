@@ -12,7 +12,7 @@ The sessions of ph as a map, beside the talk with the phantom: who waits for you
 
 A session keeps its place. Only when somebody begins or ends to wait does the order change, in a glide of 200 ms.
 
-When the pane is full, first who rests becomes a slim line, then those of one parent fold into one line ("5 rest"), then all others become lines, then a question gets shorter. 40 sessions fit so at 105x61 and 84x49. Beyond that the wheel and Page Up and Page Down move the map. A family deeper than the pane is wide goes on below its parent.
+When the pane is full, first who rests becomes a slim line, then those of one parent fold into one line ("5 rest"), then all others become lines, then a question gets shorter. Room that is left after a step goes back to the first sessions from the top. 40 sessions fit so at 105x61 and 84x49. Beyond that the wheel and Page Up and Page Down move the map. A family deeper than the pane is wide goes on below its parent.
 
 ## Start it
 
