@@ -31,7 +31,7 @@ Each takes `id` (for tests), `off: true` (not usable), `style` and the options o
 |---|---|---|
 | `ui.label(text, …)` | `dim`, `bold` | `value` |
 | `ui.button(text, …)`, or `ui.button(text, f)` | `does(button)`, `key: "s"` is shown on it and works, `main` for the one that matters, `chosen` for one of several | `value` `chosen` `off` |
-| `ui.field(…)` | `label`, `value`, `hint` in an empty one, `onChange(value)` at each change by the hand or the keys, `onEnter(value)`, `onLeave(value)` | `value` `off`, `all()` marks all |
+| `ui.field(…)` | `label`, `value`, `hint` in an empty one, `onChange(value)` at each change by the hand or the keys, `onEnter(value)`, `onLeave(value)`. Enter does not leave the field: say `onEnter: () => ui.focus(null)` for that, and `onLeave` follows | `value` `off`, `all()` marks all |
 | `ui.list(…)` | `items` (texts, or objects with `of: item => text`), `columns: ["name", { name: "days", width: 70, align: "right", of: item => text }]` makes it a table, `at`, `empty` is said when there is nothing, `onSelect(item, i)`, `onChoose(item, i)` for a double click or Enter | `items` `at` (-1 is none) `value` (the item) `off` |
 | `ui.bar({ File: [items], Edit: () => [items] })` | a function is asked again each time | |
 | `ui.menu([items], place)` | opens at `{ x, y }` of the stage, such as an event, or under a component | `close()` |
