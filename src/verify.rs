@@ -59,6 +59,7 @@ impl Test {
     fn tell(&mut self) {
         // Each line by itself, so that none of them looks like something that the engine says.
         LOG.with(|l| l.borrow_mut().drain(..).for_each(|l| l.split('\n').for_each(|l| println!("log: {}", l.chars().filter(|c| !c.is_control() || *c == '\t').collect::<String>()))));
+        if let Some(c) = QUIT.take() { println!("quit: {c}") }
         let wrong = self.play.scene.wrong.clone();
         if !wrong.is_empty() && self.said != wrong { self.wrong(&wrong) }
         self.said = wrong;

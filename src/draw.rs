@@ -329,7 +329,7 @@ impl Draw {
         let (w, h) = (self.size.0 as f32, self.size.1 as f32);
         let k = (w / 1600.0).clamp(0.5, 1.5);
         let short: String = text.chars().take(1200).collect();
-        let l = lay(&short, 24.0 * k, 450.0, Some((w - 140.0 * k).max(50.0)), 0.0, 1.4, 0);
+        let l = lay(&short, 24.0 * k, 450.0, Some((w - 140.0 * k).max(50.0)), 0.0, 1.4, 0, false);
         let all = Rect::from_xywh(40.0 * k, 40.0 * k, w - 80.0 * k, (l.area.height() + 48.0 * k).min(h - 80.0 * k).max(20.0));
         let c = self.surface.canvas();
         c.reset_matrix();
@@ -427,8 +427,9 @@ pub struct Laid {
 struct Letters {
     fonts: FontCollection,
     provider: TypefaceFontProvider,
-    face: Option<Typeface>,
-    weights: Vec<u32>,
+    /// The rounded letters, and those of one width.
+    faces: [Option<Typeface>; 2],
+    weights: Vec<(u32, bool)>,
     kept: HashMap<u64, (Rc<Laid>, u64)>,
     turn: u64,
 }
@@ -436,24 +437,25 @@ struct Letters {
 thread_local!(static LETTERS: RefCell<Letters> = RefCell::new(Letters::new()));
 
 /// Lays text out. Without a width nothing is wrapped, and the lines stand round x by align: 0 to its right, 1 to its left.
-pub fn lay(text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize) -> Rc<Laid> {
-    LETTERS.with(|l| l.borrow_mut().lay(text, size, weight, width, align, tall, most))
+#[allow(clippy::too_many_arguments)]
+pub fn lay(text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
+    LETTERS.with(|l| l.borrow_mut().lay(text, size, weight, width, align, tall, most, mono))
 }
 
 impl Letters {
     fn new() -> Letters {
         // The system's rounded letters, and all fonts of the system behind them for other scripts.
         let system = FontMgr::new();
-        let face = std::fs::read("/System/Library/Fonts/SFNSRounded.ttf").ok().and_then(|mut b| {
+        let faces = ["Rounded", "Mono"].map(|f| std::fs::read(format!("/System/Library/Fonts/SFNS{f}.ttf")).ok().and_then(|mut b| {
             // The table for the space between letters by size: Skia would put in that for 12 points at every size. Under another name nobody finds it.
             if let Some(t) = b.get_mut(12..4096).and_then(|h| h.chunks_exact_mut(16).find(|t| t.starts_with(b"trak"))) { t[..4].copy_from_slice(b"none") }
             system.new_from_data(Data::new_copy(&b), None)
-        });
+        }));
         let provider = TypefaceFontProvider::new();
         let mut fonts = FontCollection::new();
         fonts.set_asset_font_manager(Some(provider.clone().into()));
         fonts.set_default_font_manager(system, None);
-        Letters { fonts, provider, face, weights: vec![], kept: HashMap::new(), turn: 0 }
+        Letters { fonts, provider, faces, weights: vec![], kept: HashMap::new(), turn: 0 }
     }
 
     fn tidy(&mut self) {
@@ -463,26 +465,26 @@ impl Letters {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn lay(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize) -> Rc<Laid> {
+    fn lay(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
         let mut key = DefaultHasher::new();
         text.hash(&mut key);
-        for v in [size, weight, width.unwrap_or(-1.0), align, tall, most as f32] { v.to_bits().hash(&mut key) }
+        for v in [size, weight, width.unwrap_or(-1.0), align, tall, most as f32, mono as u8 as f32] { v.to_bits().hash(&mut key) }
         let (key, turn) = (key.finish(), self.turn);
         if let Some(k) = self.kept.get_mut(&key) { k.1 = turn; return k.0.clone() }
-        let made = Rc::new(self.make(text, size.clamp(0.1, 1e5), weight, width, align, tall, most, key));
+        let made = Rc::new(self.make(text, size.clamp(0.1, 1e5), weight, width, align, tall, most, mono, key));
         self.kept.insert(key, (made.clone(), turn));
         made
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn make(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, key: u64) -> Laid {
+    fn make(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool, key: u64) -> Laid {
         let w = weight.clamp(100.0, 900.0) as u32;
-        let family = format!("e2d {w}");
-        if !self.weights.contains(&w) && let Some(f) = &self.face {
+        let family = format!("e2d {w} {mono}");
+        if !self.weights.contains(&(w, mono)) && let Some(f) = &self.faces[mono as usize] {
             let axis = [font_arguments::variation_position::Coordinate { axis: FourByteTag::from_chars('w', 'g', 'h', 't'), value: w as f32 }];
             let made = f.clone_with_arguments(&skia_safe::FontArguments::new().set_variation_design_position(font_arguments::VariationPosition { coordinates: &axis }));
             self.provider.register_typeface(made.unwrap_or(f.clone()), family.as_str());
-            self.weights.push(w);
+            self.weights.push((w, mono));
         }
         let mut line = StrutStyle::new();
         line.set_font_families(&[&family]).set_font_size(size).set_height(tall).set_height_override(true).set_strut_enabled(true).set_force_strut_height(true);
