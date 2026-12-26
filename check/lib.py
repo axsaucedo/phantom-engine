@@ -59,7 +59,7 @@ class Test:
         from PIL import Image
         f = name or str(TMP / f"shot-{os.getpid()}.png")
         self.ask("shot " + f)
-        return np.asarray(Image.open(f).convert("RGB")).astype(int)
+        return np.asarray(Image.open(f).convert("RGB")).astype(np.int32)
 
     def end(self):
         """Closes its input. Gives the code that it ends with."""

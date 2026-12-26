@@ -18,13 +18,11 @@ def drawn(s):
     return a, lit
 
 none = drawn("\U000105a0\U000105a1")[1]  # a script that this Mac has no font for, or one that shows as boxes
-pictures = {}
 for name, s in {"Latin": "Ab", "Japanese": "日本", "Arabic": "مرحبا", "Hindi": "नमस्ते", "Hebrew": "שלום", "Thai": "ไทย", "Korean": "한국", "emoji": "🙂🚀"}.items():
     a, lit = drawn(s)
-    pictures[name] = a
+    if name == "emoji": colours = {tuple(c // 32) for c in a.reshape(-1, 3)[::7]}
     ok(f"{name} is drawn", lit.sum() > 2000, lit.sum())
     ok(f"{name} is not the box for a missing letter", (lit != none).sum() > 2000, (lit != none).sum())
-colours = {tuple(c // 32) for c in pictures["emoji"].reshape(-1, 3)[::7]}
 ok("emoji have colours of their own", len(colours) > 12, len(colours))
 
 # Widths.
