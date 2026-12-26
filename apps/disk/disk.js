@@ -7,7 +7,7 @@ const BIG = 28, BODY = 24, SMALL = 21, ROW = 40, HEAD = 32, GLIDE = 200;
 const source = args[0] ?? ".";
 
 let root, cur, picked, all = [], problem = "", busy = false, since = 0;   // picked is a box of the map, or a child in the list that has none
-let map, spots = [], find = null, showPath = false, M = {};
+let clock, map, spots = [], find = null, showPath = false, M = {};
 
 // ---- words
 const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
@@ -28,7 +28,8 @@ const quoted = s => s.search(HIDDEN) >= 0 ? "$'" + s.replace(/[\\']/g, "\\$&").r
 async function scan() {
   if (busy) return;
   busy = true; problem = ""; since = Date.now();
-  const tick = setInterval(chrome, 1000);
+  // Only the number changes, or the ring would begin anew each second.
+  const tick = setInterval(() => { if (root) chrome(); else clock.text = "Scanning, " + Math.round((Date.now() - since) / 1000) + " s"; }, 1000);
   draw();
   let had;
   try {
@@ -202,7 +203,7 @@ function chrome() {
   const news = busy ? ["scanning, " + Math.round((Date.now() - since) / 1000) + " s", DIM] : problem ? ["the scan failed", RED] : null;
   let right = W - P;
   if (root) {
-    for (const [s, fill] of [[size(cur.s), INK], W >= 900 && [files(cur.f), DIM], cur.e && [count(cur.e) + " not readable", RED], news].filter(Boolean).reverse()) {
+    for (const [s, fill] of [[size(cur.s), INK], W >= 900 && [files(cur.f), DIM], cur.e && (W >= 900 || !news) && [count(cur.e) + " not readable", RED], news].filter(Boolean).reverse()) {
       right -= textWidth(s, BODY); add(text({ x: right, y: 20, text: s, fontSize: BODY, fill })); right -= 24;
     }
     const way = trail(cur), room = right - P;
@@ -219,7 +220,7 @@ function chrome() {
   }
   const [ats] = flow(hintWidths(), W - 2 * P, 30, 32);
   HINTS.forEach(([k, s, act], i) => {
-    if (!root && k !== "r") return;
+    if (!root && (busy || k !== "r")) return;
     const x = P + (root ? ats[i][0] : 0), y = bottom + 10 + (root ? ats[i][1] : 0), kw = textWidth(k, SMALL, 600);
     add(text({ x, y, text: k, fontSize: SMALL, fontWeight: 600, fill: PURPLE })); add(text({ x: x + kw + 8, y, text: s, fontSize: SMALL, fill: DIM }));
     if (act) spot(x - 8, y - 4, hintWidths()[i] + 16, 34, act);
@@ -250,8 +251,8 @@ function middle() {
   if (root) { say(0, "Nothing in here takes space", { fontSize: BIG, fill: INK }); say(46, files(cur.f)); return; }
   if (problem) { ui.add(circle({ x, y: y - 50, r: 12, fill: RED })); say(0, "This could not be scanned", { fontSize: BIG, fill: INK }); say(46, clean(problem)); return; }
   ui.add(circle({ x, y: y - 70, r: 34, stroke: "#2a1a48", strokeWidth: 6 }));
-  ui.add(circle({ x, y: y - 70, r: 34, stroke: PINK, strokeWidth: 6, dash: [60, 154], rotation: (Date.now() - since) / 1400 * 360 % 360, animate: { rotation: { from: 0, to: 360, duration: 1400, repeat: true, ease: "linear" } } }));
-  say(0, "Scanning, " + Math.round((Date.now() - since) / 1000) + " s", { fontSize: BIG, fill: INK }); say(46, clean(source));
+  ui.add(circle({ x, y: y - 70, r: 34, stroke: PINK, strokeWidth: 6, dash: [60, 154], animate: { rotation: { from: 0, to: 360, duration: 1400, repeat: true, ease: "linear" } } }));
+  clock = say(0, "Scanning, " + Math.round((Date.now() - since) / 1000) + " s", { fontSize: BIG, fill: INK }); say(46, clean(source));
 }
 
 // A path that is too long loses its beginning, since its end is what tells it from others.
@@ -367,7 +368,7 @@ on("click", e => {
   const s = spots.findLast(s => within(s, e.x, e.y));
   if (s) s.act(); else enter(under(e));
 });
-on("wheel", e => { if (find) { find.at += Math.sign(e.dy ?? 0); overlay(); } });
+on("wheel", e => { if (find) { find.at += Math.sign(e.deltaY); overlay(); } });
 const MOVES = { ArrowLeft: [-1, 0], h: [-1, 0], ArrowDown: [0, 1], j: [0, 1], ArrowUp: [0, -1], k: [0, -1], ArrowRight: [1, 0], l: [1, 0] };
 on("key", ({ key }) => {
   if (key === "Space") key = " ";
