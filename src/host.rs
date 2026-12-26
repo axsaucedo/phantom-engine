@@ -557,6 +557,11 @@ impl Script {
         Ok(Some(News::Some(moved, list.into_iter().filter_map(|p| match p { Value::Array(mut p) if p.len() == 2 => match (p.pop(), p.pop()) { (Some(Value::Object(o)), Some(i)) => Some((i.as_u64()? as usize, o)), _ => None }, _ => None }).collect())))
     }
 
+    /// A question of a test, or a change, as JavaScript. The answer is JSON.
+    pub fn ask(&mut self, code: &str) -> Result<String, String> {
+        self.js.run(&format!("__ask({})", json!(code)), "ask.js").map_err(|e| e.rsplit_once(" (ask.js").map_or(e.clone(), |w| w.0.into()))
+    }
+
     /// What it wants next.
     fn busy(&mut self, w: When) -> Result<(), String> {
         let b = self.js.run("__busy()", "frame.js")?;

@@ -176,6 +176,23 @@
     if (!changed.length) return many ? '{"moved":' + many + "}" : "";
     return JSON.stringify({ moved: many, set: changed.map(i => { const { children, ...own } = told[i].n; return [i, own]; }) });
   };
+  // A question of a test, in the words of the script. What JSON has no word for is named.
+  global.__ask = code => {
+    // What each thing lies in, as it is told and as it was, so that one that holds itself has an end.
+    const up = [], v = (0, eval)(code);
+    const s = JSON.stringify(v, function (k, x) {
+      if (typeof x === "function") return "(function " + x.name + ")";
+      if (typeof x === "number" && !Number.isFinite(x) || typeof x === "bigint" || typeof x === "symbol") return String(x);
+      if (typeof x !== "object" || x === null) return x;
+      if (x instanceof Promise) return "(a promise)";
+      while (up.length && up.at(-1)[0] !== this) up.pop();
+      if (up.some(u => u[1] === x)) return "(again)";
+      const told = x instanceof Map || x instanceof Set ? [...x] : x;
+      up.push([told, x]);
+      return told;
+    }) ?? "undefined";
+    return s.length > 5000 ? s.slice(0, 5000) + " ... and " + (s.length - 5000) + " more" : s;
+  };
   // Where a node was made, for a mistake that is only seen later.
   global.__where = id => find(stage, id)?.made?.stack ?? "";
   // What moves: numbers on their way, something in each frame, and in how many seconds the next timer is due, or -1.
