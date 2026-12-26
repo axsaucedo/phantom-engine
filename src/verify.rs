@@ -398,7 +398,7 @@ impl Test {
             }
             ["key", k] => {
                 let (k, shift) = k.strip_prefix("Shift+").map_or((k, false), |k| (k, true));
-                if k.chars().count() == 1 || NAMES.iter().any(|n| n.0 == k) { events = self.play.hand(&Event::Key(k.into(), shift || k.chars().any(char::is_uppercase)), now) }
+                if k.chars().count() == 1 || NAMES.iter().any(|n| n.0 == k) { events = self.play.hand(&Event::Key(k.into(), shift || k.chars().count() == 1 && k.chars().any(char::is_uppercase)), now) }
                 else { self.wrong(&format!("there is no key {k}. There are: letters, {}, and Shift+ before one", NAMES.map(|n| n.0).join(" "))) }
             }
             ["move", t] | ["click", t] | ["down", t] | ["up", t] | ["wheel", t, _] | ["drag", t, _] => {

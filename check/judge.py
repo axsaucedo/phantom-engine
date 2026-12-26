@@ -44,6 +44,9 @@ CARD = '''stage.add(rect({ x: 300, y: 300, width: 200, height: 60, fill: "#1f5f9
 stage.add(group({ x: 200, y: 200 }, [rect({ width: 900, height: 400, fill: "#1a0f30" }), text({ x: 120, y: 110, text: "a text on the card, over the block that the card hides", fontSize: 32 })]));'''
 out, _, _ = look(CARD)
 ok("a block that a card hides is no box for the text on the card", "hints: none" in out, out)
+TIP = 'stage.add(text({ x: 100, y: 100, text: "a long name in the list", fontSize: 32 })); stage.add(group({ x: 250, y: 90 }, [rect({ width: 300, height: 60, radius: 10, fill: "#211339" }), text({ x: 16, y: 10, text: "what it is", fontSize: 32 })]));'
+out, _, _ = look(TIP)
+ok("a tip that lies over half of a name is no text on a text", "hints: none" in out, out)
 LIST = 'const list = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); for (let i = 0; i < 9; i++) list.add(text({ y: 20 + i * 50, text: "line number " + i, fontSize: 30 })); stage.add(text({ x: 100, y: 320, text: "what stands below the list", fontSize: 30 }));'
 out, _, _ = look(LIST)
 ok("a list that is cut off below lies on nothing", "hints: none" in out, out)
@@ -68,6 +71,10 @@ on("resize", e => { n.y = e.cols; });'''
 at = folder()
 f = script(APP, at=at)
 (at / "data.json").write_text('{"list": [{"count": 3}], "other": 1}')
+t = Test(script("on('key', e => console.log(e.key, e.shift));"))
+said = [l for l in t.ask("key Enter", "key ArrowUp", "key a", "key A", "key Shift+Tab") if l.startswith("log")]
+ok("keys have shift only where it is held", said == ["log: Enter false", "log: ArrowUp false", "log: a false", "log: A true", "log: Tab true"], said)
+t.end()
 t = Test(f, cwd=at)
 def good(what, *commands):
     out = t.ask(*commands)
