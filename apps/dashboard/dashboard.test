@@ -315,3 +315,10 @@ js apart() && extent <= H && level === 0
 expect no hints
 wait 2000
 expect rest
+
+# A long name ends with dots above the map. Where two would look the same, they are cut in the middle, so that the end is seen.
+copy 27.json live.json
+wait 800
+js made(l => l.map(p => ["stations", "basket"].includes(p.pane) ? { ...p, pane: "migrate-billing-service-" + p.pane } : p.pane === "stock" ? { ...p, pane: "a-name-that-is-much-longer-than-the-line-has-room" } : p))
+wait 400
+js (n => n[0] !== n[1] && n[0].length <= 24 && n[0].includes("...") && n[0].endsWith("stations") && n[1].endsWith("basket") && n[2] === "a-name-that-is-much-l...")(who.kids.slice(1, 4).map(c => c.kids[0].value))

@@ -149,6 +149,8 @@ const whole = a => [a.words, a.message !== a.words ? a.message : "", a.about !==
 
 // ---- above the map: how many, in what state, and who waits
 
+// A long name ends with dots, and where two would look the same they are cut in the middle, so that the end is seen.
+const cut = (s, n) => s.length <= n ? s : s.slice(0, n - 3) + "...", middle = (s, n) => s.length <= n ? s : s.slice(0, n - 11) + "..." + s.slice(-8);
 const plain = { size: 24 }, title = ui.label("", { bold: true, style: { size: 40 } }), counts = ui.counts({}, { style: plain }), lone = ui.label("", { dim: true, style: plain }), who = ui.row([], { gap: 28 }), notice = ui.label("", { style: { ...plain, ink: "#ff5e87" } });
 function head() {
   const all = lead ? [lead, ...list] : list, by = {}, queue = [...(lead?.waits ? [lead] : []), ...waiting];
@@ -158,9 +160,10 @@ function head() {
   head.is = is; title.value = !heard ? "" : all.length ? all.length + (all.length > 1 ? " agents" : " agent") : "No sessions are open"; counts.value = by; lone.value = all.length && !lead ? "The phantom is not there" : "";
   // As many names as there is room for, the oldest first, and how many more.
   const first = ui.label(queue.length ? "Waiting for you" : all.length ? "Nobody waits for you" : "", { bold: true, dim: !queue.length, style: { ...plain, ...(queue.length && { ink: AMBER }) } }), parts = [first];
+  const ends = queue.map(a => cut(a.name, 24)), names = queue.map((a, i) => ends.indexOf(ends[i]) !== ends.lastIndexOf(ends[i]) ? middle(a.name, 24) : ends[i]);
   let room = stage.width - 2 * EDGE - first.wide(), n = 0;
   for (const a of queue) {
-    const pair = ui.row([ui.label(a.name.slice(0, 24), { bold: true, style: plain }), ui.label(age(a), { style: { ...plain, ink: AMBER } })], { gap: 10 });
+    const pair = ui.row([ui.label(names[n], { bold: true, style: plain }), ui.label(age(a), { style: { ...plain, ink: AMBER } })], { gap: 10 });
     if (pair.wide() + 28 + (n < queue.length - 1 ? 70 : 0) > room) break;
     room -= pair.wide() + 28; parts.push(pair); n++;
   }
