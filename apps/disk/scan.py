@@ -119,6 +119,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit("scan.py FOLDER, or - for an export on standard input")
     if sys.argv[1] == "-":
+        sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
         root = read(sys.stdin)
     else:
         folder = sys.argv[1]

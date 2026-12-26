@@ -55,6 +55,8 @@ try:
     ok("what is written otherwise is said to be no export", "no export of ncdu" in r.stderr, r.stderr)
     r = subprocess.run(SCAN + ["-"], input='[1,2,{"progname":"x"},\n[{"name":"/r","dsize":0},\n{"name":"progname","dsize":7},\n[{"name":"progname","dsize":0},\n{"name":"z.js","dsize":5}]]]\n', capture_output=True, text=True)
     ok("a file and a folder of the name progname count", r.returncode == 0 and (json.loads(r.stdout)["total"], json.loads(r.stdout)["files"]) == (12, 2), r.stdout + r.stderr)
+    r = subprocess.run(SCAN + ["-"], input=b'[1,2,{"progname":"x"},\n[{"name":"/r","dsize":0},\n{"name":"caf\xe9.txt","dsize":7}]]\n', capture_output=True)
+    ok("a name that is not UTF-8 comes through as its byte", r.returncode == 0 and os.fsencode(json.loads(r.stdout)["tree"]["c"][0]["n"]) == b"caf\xe9.txt", r.stderr)
     ok("an export that breaks off is said", "whole" in subprocess.run(SCAN + ["-"], input='[1,2,{"progname":"x"},\n[{"name":"/a","dsize":0},\n{"name":"b","dsize":1},\n', capture_output=True, text=True).stderr)
     real = scan(ROOT)
     ok("this repository is that of du", abs(real["total"] - du(ROOT)) <= 4096 * 64, (real["total"], du(ROOT)))  # it may change meanwhile
