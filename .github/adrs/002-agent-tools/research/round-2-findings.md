@@ -41,7 +41,7 @@ With pictures only, the agents simply read the code and were the fastest. So pla
 
 ### Nine faults that are in our projects today
 
-I tried each one on today's version. None is mended yet.
+I tried each one on the version of that day. All nine are mended since, each with a check that failed before.
 
 - **disk:** in a long find list, pointing at a row moves the list, and a click opens another file.
 - **disk:** a file or folder called `progname` in an export is left out, or stops the scan.

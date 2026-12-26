@@ -11,7 +11,7 @@ let clock, map, spots = [], find = null, showPath = false, M = {};
 
 // ---- words
 const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-function size(n) { let u = 0; while (n >= 1023.95 && u < 5) { n /= 1024; u++; } return (u ? n.toFixed(n < 99.95 ? 1 : 0) : n) + " " + units[u]; }
+function size(n) { let u = 0; while (n >= 1023.5 && u < 5) { n /= 1024; u++; } return (u ? n.toFixed(n < 99.95 ? 1 : 0) : n) + " " + units[u]; }
 const count = n => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 const files = n => count(n) + (n === 1 ? " file" : " files");
 const share = (n, of) => { const p = of ? 100 * n / of : 0; return (p > 0 && p < 0.1 ? "under 0.1" : p < 99.95 ? p.toFixed(1) : "100") + "%"; };
@@ -133,7 +133,10 @@ function go(to, pick) {
   cur = to; map = build(cur);
   picked = map.boxes.find(b => b.node === (pick ?? was)) ?? placeOf(map, pick ?? was) ?? map.boxes[0];
   if (pick && picked?.node !== pick) picked = { node: pick, s: pick.s, folder: pick.up };
-  const small = deeper ? placeOf(from, to) : placeOf(map, was);
+  // A very thin block would have to grow so much that the map round it lies beyond the 100,000 that the engine takes. The way then begins at a wider place round it.
+  const box = deeper ? placeOf(from, to) : placeOf(map, was), least = all => all * all / (90000 + all);
+  const wider = (at, size, all) => { const s = Math.max(size, least(all)); return [Math.max(0, Math.min(all - s, at + (size - s) / 2)), s]; };
+  const [x, w] = box ? wider(box.x, box.w, M.w) : [], [y, h] = box ? wider(box.y, box.h, M.h) : [], small = box && { x, y, w, h };
   empty(field);
   const [inner, outer] = deeper ? [map.g, from.g] : [from.g, map.g];
   field.add(outer); field.add(inner);
@@ -303,14 +306,15 @@ function overlay(fresh) {
   over = stage.add(group({}, [rect({ width: W, height: H, fill: "#0d0718", alpha: 0.72 })]));
   overSpots = [];
   if (showPath) {
-    const s = quoted(path(picked.node ?? picked.folder)), lines = Math.floor((H - 260) / (BODY * 1.3)), t = tail(s, w - 56, lines, BODY);
+    const s = quoted(path(picked.node ?? picked.folder)), lines = Math.max(1, Math.floor((H - 260) / (BODY * 1.3))), t = tail(s, w - 56, lines, BODY);
     const th = textHeight(t, BODY, w - 56);
     h = th + 118;
     kids.push(text({ x: 28, y: 22, text: "The path, as a shell takes it", fontSize: SMALL, fill: DIM }), text({ x: 28, y: 62, text: t, width: w - 56, fontSize: BODY, fill: INK }), text({ x: 28, y: 72 + th, text: "any key closes", fontSize: SMALL, fill: DIM }));
   } else {
     const plain = s => s.toLowerCase().normalize("NFC"), q = plain(find.q), hits = q ? all.filter(n => n.up && plain(name(n)).includes(q)) : [], rows = Math.max(1, Math.min(8, Math.floor((H - 260) / 70)));
     find.at = Math.max(0, Math.min(find.at, hits.length - 1));
-    const first = Math.max(0, Math.min(find.at - rows + 1, hits.length - rows)), shown = hits.slice(first, first + rows);
+    // Rows move only when the picked one would be out of sight, so that the pointer keeps the row it is on.
+    const first = find.top = Math.max(0, Math.min(Math.max(find.at - rows + 1, Math.min(find.at, find.top ?? 0)), hits.length - rows)), shown = hits.slice(first, first + rows);
     find.hits = hits;
     h = 76 + (shown.length ? shown.length * 70 : 0) + 48;
     const typed = tail(clean(find.q), w - 90, 1, BIG), tw = textWidth(typed.replace(/ $/, "\u{a0}"), BIG);
@@ -340,7 +344,9 @@ function enter(b) { if (!b) return; if (b.node?.d) go(b.node); else if (b.folder
 function out() { if (cur?.up) go(cur.up); }
 // The next block of the same level, or a whole one of a higher level, that begins where this one ends and lies most beside it.
 function step(dx, dy) {
-  const a = picked && (picked.w ? picked : placeOf(map, picked.node)); if (!a) return;
+  const a = picked && (picked.w ? picked : placeOf(map, picked.node));
+  // What has no block has no neighbour either, so an arrow begins at the largest.
+  if (!a) { if (map.boxes[0]) { picked = map.boxes[0]; light(); } return; }
   let best, least = Infinity;
   for (const b of map.boxes) {
     if (b === a || !(b.depth === a.depth || b.depth < a.depth && !map.boxes.some(k => k.up === b))) continue;

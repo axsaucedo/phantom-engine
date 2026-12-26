@@ -31,6 +31,11 @@ try:
 
     lane = lambda i, **k: dict(dict(id=str(i), project="/a", title=f"lane {i}", work=[[NOW - 900, NOW - 100]]), **k)
     holds("names that are the same have the time beside them", 'expect text "twin  13:45"\nexpect text "twin  13:30"\nexpect no text "lane 3  "\n', "--data", data("twins.json", [lane(1, title="twin"), lane(2, title="twin", work=[[NOW - 1800, NOW]]), lane(3)]))
+    # Which lane lies under the pointer is read from the scene itself, before the click.
+    many = data("many.json", [lane(i, asks=[[NOW - 500, f"asked in lane {i}"]]) for i in range(60)]); typed = "wait 300\nkey /\nkey l\nwait 100\nwheel 100,600 1\nwait 300\n"
+    _, out = test(typed + "find lane\n", "--data", many); y, name = next((int(y) + 10, n) for y, n in re.findall(r'^text \S+ from [\d.]+,(\d+) to \S+ on the stage "lane (\d+)"', out, re.M) if int(y) > 600)
+    holds("a click while words are typed for finding opens the lane under the pointer", typed + f'click 100,{y}\nwait 300\nexpect text "asked in lane {name}"\n', "--data", many)
+    holds("a step from mark to mark brings the lane into view", 'wait 300\nkey j\nwait 300\nexpect text "lane 0"\nwheel 100,600 9\nwait 300\nexpect no text "lane 0"\nkey a\nwait 300\nexpect text "lane 0"\n', "--data", data("far.json", [lane(f"{i} of far", title=f"lane {i}" + " of far" * (i > 0), asks=[[NOW - 500, "hello"]]) for i in range(100)]))
     asks = dict(waits=["Read"]); f = data("wait.json", [lane(1, running=[[NOW - 7200, 1]], work=[[NOW - 9000, NOW - 7200]])]); f.write_text(json.dumps({**json.loads(f.read_text()), **asks}))
     holds("who waits is here for as long as he waits", 'expect text "1 waiting for you"\n' + "key +\n" * 12 + 'wait 250\nexpect no text "‹"\nexpect no hints\n', "--data", f)
     few = [[NOW - 500 + i / 10, 0.1, 0, int(i == 50)] for i in range(100)]

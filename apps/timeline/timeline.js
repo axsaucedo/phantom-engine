@@ -359,11 +359,12 @@ function tell() {
   }
   storyTall = y + 20; bound(); if (!stop) view.s = goal.s;
 }
+// Where the lanes have to go for this one to be seen, if they have to.
+function sight(r) { const over = r.y - 60, deep = r.y + r.h + 20 - (bottom - top); return goal.y > over ? { y: over } : goal.y < deep ? { y: deep } : {}; }
 function choose(r, open) {
   if (!r) return;
   if (r.s.id !== chosen?.s.id) { goal.s = view.s = 0; probe = null; }
-  chosen = r; const to = {}, over = r.y - 60, deep = r.y + r.h + 20 - (bottom - top);
-  if (goal.y > over) to.y = over; else if (goal.y < deep) to.y = deep;
+  chosen = r; const to = sight(r);
   if (open) {
     to.p = 1; const a = r.s.work[0][0], b = until(r.s), wide = Math.max(600, (b - a) * 1.2);
     if (b < goal.a || a > goal.b) { to.a = (a + b - wide) / 2; to.b = to.a + wide; }
@@ -383,7 +384,7 @@ function step(by, asks) {
   const all = (asks ? [s.A] : [s.T, s.A]).map(l => by > 0 ? l[first(l, t + near)] : l[first(l, t - near) - 1]).filter(t => t !== undefined);
   if (!all.length) return;
   probe = { t: by > 0 ? Math.min(...all) : Math.max(...all) }; probe.ask = s.A.includes(probe.t);
-  const to = {}, wide = goal.b - goal.a, part = (probe.t - goal.a) / wide;
+  const to = sight(chosen), wide = goal.b - goal.a, part = (probe.t - goal.a) / wide;
   if (part < 0.03 || part > 0.97) { to.a = probe.t - wide / 2; to.b = to.a + wide; }
   if (probe.ask && goal.p) to.s = askAt[s.A.indexOf(probe.t)].y - 200;
   look(to);
@@ -392,9 +393,11 @@ function leaf(by) { if (goal.p) glide({ s: goal.s + by * story.height * 0.8 }); 
 function type(f) { f(); goal.y = view.y = 0; hint(); rebuild(); }
 function click(x, y) {
   if (x >= box.x && y < 62) return type(() => { typing = true; });
+  // The lane is looked for first, since the end of typing goes back to the top.
+  const id = y > top && y < bottom && laneRows().find(r => r.y <= y - top + view.y && r.y + r.h > y - top + view.y)?.s.id;
   if (typing) type(() => { typing = false; });
   if (goal.p && x > W - side && y > top - 66) return;
-  const r = y > top && y < bottom && laneRows().find(r => r.y <= y - top + view.y && r.y + r.h > y - top + view.y);
+  const r = id && laneRows().find(r => r.s.id === id);
   if (r && !(goal.p && r === chosen)) choose(r, true); else if (goal.p) shut();
 }
 for (const e of ["pointermove", "wheel", "key"]) on(e, () => { hand = performance.now(); });
