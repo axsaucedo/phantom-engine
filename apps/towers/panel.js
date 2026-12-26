@@ -89,7 +89,7 @@ function refresh(dt) {
   to(put.lives, { text: g.lives + (g.lives === 1 ? " life" : " lives") }); to(put.coins, { text: Math.round(coinsSeen) + " coins" });
   to(put.wave, { text: g.wave ? `Wave ${g.wave} of ${WAVES}` : WAVES + " waves" });
   const waits = g.wait !== null && !g.over;
-  to(put.news, { text: paused ? "paused, p goes on" : waits ? "next wave in " + Math.ceil(g.wait) : g.wave ? g.foes.length + g.queue.length + " to come" : "place your towers, then n", fill: paused || waits ? "#ffb020" : DIM });
+  to(put.news, { text: g.over ? "" : paused ? "paused, p goes on" : waits ? "next wave in " + Math.ceil(g.wait) : g.wave ? g.foes.length + g.queue.length + " to come" : "place your towers, then n", fill: paused || waits ? "#ffb020" : DIM });
   to(put["pause-word"], { text: paused ? "go on" : "pause" }); to(put["speed-word"], { text: speed === 1 ? "speed x1" : "speed x2" });
   state(buttons.pause, !!g.over, paused, "#ffb020"); state(buttons.speed, !!g.over, speed === 2, "#00b0ff");
   for (const id of KINDS) state(buttons["buy-" + id], g.coins < TOWERS[id].price, pick === id && !sel, TOWERS[id].color);
