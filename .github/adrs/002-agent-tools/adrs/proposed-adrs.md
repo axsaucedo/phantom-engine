@@ -28,6 +28,6 @@ The release of a key is not in it, since ph drops it. That would be a wish for p
 
 ## Beside the decisions
 
-**Nine faults in disk and timeline** wait to be mended. That needs no decision record, only your yes.
+**The nine faults in disk and timeline** are mended.
 
-**The order I would take:** the nine faults, speed, `js` and `hunt`, then the words, and a small real game at the end as the proof.
+**The order I would take:** speed, `js` and `hunt`, then the words, and a small real game at the end as the proof.
