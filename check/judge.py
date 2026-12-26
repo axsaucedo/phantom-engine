@@ -40,6 +40,9 @@ ok("a mistake is wrong, with its line, and does not end with 0", any(l.startswit
 VEIL = CLEAN + '''const layer = stage.add(group({}, [rect({ id: "veil", width: 1600, height: 1000, fill: "#0d0718cc" }), rect({ id: "big", x: 90, y: 90, width: 1300, height: 700, radius: 20, fill: "#211339" }), text({ id: "large", x: 150, y: 152, text: "The large view", fontSize: 60 })])); layer.on("click", () => {});'''
 out, _, _ = look(VEIL)
 ok("a large view over the rest has no hints for what it covers", "hints: none" in out, out)
+LIST = 'const list = stage.add(group({ x: 100, y: 100, width: 600, height: 200, clip: true })); for (let i = 0; i < 9; i++) list.add(text({ y: 20 + i * 50, text: "line number " + i, fontSize: 30 })); stage.add(text({ x: 100, y: 320, text: "what stands below the list", fontSize: 30 }));'
+out, _, _ = look(LIST)
+ok("a list that is cut off below lies on nothing", "hints: none" in out, out)
 r = subprocess.run([E2D, "look", script(CLEAN), "--out", "x.png"], capture_output=True, text=True, timeout=60)
 ok("--out behind the file is refused, and not passed by", r.returncode == 2 and "before the file" in r.stderr, r)
 
