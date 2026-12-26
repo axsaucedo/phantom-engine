@@ -1,7 +1,7 @@
 //! e2d test: the same hand and the same scenes as in a pane, without a screen, with a clock that only the commands move.
 use crate::host::*;
 use crate::judge;
-use crate::pane::Event;
+use crate::pane::{Event, NAMES};
 use crate::{Host, Play, gpu};
 use std::io::BufRead;
 use std::time::{Duration, Instant};
@@ -393,15 +393,11 @@ impl Test {
                 self.tell();
                 println!("time: {whole:.1} ms a frame, {own:.1} of them for the application and its scene");
             }
-            ["key", k] => match k {
-                "Enter" => events = self.play.hand(&Event::Key('\r'), now),
-                "Tab" => events = self.play.hand(&Event::Key('\t'), now),
-                "Space" => events = self.play.hand(&Event::Key(' '), now),
-                "Escape" => events = self.play.hand(&Event::Key('\x1b'), now),
-                "Backspace" => events = self.play.hand(&Event::Key('\x7f'), now),
-                k if k.chars().count() == 1 => events = self.play.hand(&Event::Key(k.chars().next().unwrap()), now),
-                k => self.wrong(&format!("there is no key {k}. There are: letters, Enter Tab Space Escape Backspace")),
-            },
+            ["key", k] => {
+                let (k, shift) = k.strip_prefix("Shift+").map_or((k, false), |k| (k, true));
+                if k.chars().count() == 1 || NAMES.iter().any(|n| n.0 == k) { events = self.play.hand(&Event::Key(k.into(), shift || k.chars().any(char::is_uppercase)), now) }
+                else { self.wrong(&format!("there is no key {k}. There are: letters, {}, and Shift+ before one", NAMES.map(|n| n.0).join(" "))) }
+            }
             ["move", t] | ["click", t] | ["down", t] | ["up", t] | ["wheel", t, _] | ["drag", t, _] => {
                 let Some(a) = self.at(t) else { return };
                 let (down, up) = (Event::Press(0, a.0, a.1), Event::Release(0, a.0, a.1));

@@ -59,7 +59,7 @@ told("a command that hangs", "exec('sleep', '20');", "3 seconds", "run(")
 told("run() of what is not there", "run('no-such-program').then(() => {});", "no-such-program", "app.js:1", commands=("wait 100",))
 told("run() of what fails", "(async () => {\n  await run('sh', '-c', 'echo why >&2; exit 3');\n})();", "why", "app.js:2", commands=("wait 100",))
 told("run() over its limit", "run({ limit: 200 }, 'sleep', '9').then(() => {});", "limit", "sleep", commands=("wait 100",))
-told("a command of the test that is none", "stage.add(rect({}));", "none of", commands=("jump 5",))
+told("a command of the test that is none", "stage.add(rect({}));", "is no command", commands=("jump 5",))
 told("an id that is not there", "stage.add(rect({}));", "no node has the id nobody", commands=("click nobody",))
 for name, text, says in [("a scene that is no JSON", "{oops", "not JSON"), ("one that is a list", "[1]", "object"), ("a wrong field", '{"children":[{"type":"rect","heigth":5}]}', 'Did you mean "height"'), ("nodes too deep", '{"children":[' * 80 + "]}" * 80, "too deep"), ("nothing but an end", "", "ended")]:
     t = Test("run", "sh", "-c", f"printf '%s\\n' '{text}'; echo and why >&2; sleep 0.3")
@@ -116,6 +116,14 @@ os.utime(d / "data.json")
 same = t.ask("wait 600")
 ok("onFile waits, tells a new content, also of a file that is replaced, and not the same one twice", any("no data.json yet" in l for l in first) and got == ["log: got 1"] and again == ["log: got 22"] and same == [], (first, got, again, same))
 t.end()
+
+# What is hidden moves by the clock: shown again it stands where one stands that was never hidden.
+spin = "const s = stage.add(rect({ x: 400, y: 400, width: 200, height: 100, animate: { rotation: { from: 0, to: 360, duration: 3000, repeat: true } } })); on('key', e => { s.visible = e.key === 'ArrowUp'; });"
+t, u = Test(script(spin)), Test(script(spin))
+t.ask("wait 200", "key ArrowDown", "wait 700", "key ArrowUp", "wait 100")
+u.ask("wait 1000")
+ok("what was hidden stands right when it is shown again", (t.shot() == u.shot()).all() and not t.wrong(), t.wrong())
+t.end(); u.end()
 
 # Only what changed is handed over. Its picture must be that of a whole scene.
 import numpy as np
