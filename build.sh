@@ -15,7 +15,7 @@ if [ "$verb" = setup ]; then
     [ "$(uname -sm)" = "Darwin arm64" ] || { echo "e2d needs a Mac with an Apple chip"; exit 1; }
     xcrun --show-sdk-path >/dev/null 2>&1 || { echo "Xcode's command line tools are missing: xcode-select --install"; exit 1; }
     command -v cargo >/dev/null || { echo "Rust is missing: https://rustup.rs"; exit 1; }
-    if [ ! -f "$got/downloads/skia/$skia" ] || ! cargo fetch -q --locked --offline --manifest-path "$root/Cargo.toml" 2>/dev/null; then
+    if [ ! -f "$got/downloads/skia/$skia" ] || ! cargo fetch -q --locked --offline --target aarch64-apple-darwin --manifest-path "$root/Cargo.toml" 2>/dev/null; then
         [ "$CARGO_NET_OFFLINE" != true ] || { echo "Parts are missing, and CARGO_NET_OFFLINE forbids to fetch them"; exit 1; }
         echo "Fetching Skia (16 MB, github.com/rust-skia) and the crates of Cargo.lock (crates.io) into $got"
         mkdir -p "$got/downloads/skia"
@@ -24,7 +24,7 @@ if [ "$verb" = setup ]; then
             echo "$sum  $got/downloads/skia/part" | shasum -a 256 -c - >/dev/null || { rm "$got/downloads/skia/part"; echo "Skia is not the file that was expected, and is thrown away"; exit 1; }
             mv "$got/downloads/skia/part" "$got/downloads/skia/$skia"
         fi
-        cargo fetch --locked --manifest-path "$root/Cargo.toml"
+        cargo fetch --locked --target aarch64-apple-darwin --manifest-path "$root/Cargo.toml"
     fi
     echo "all is there for make build"
     python3 -c 'import numpy, PIL' 2>/dev/null || echo "make test also needs numpy and Pillow: python3 -m pip install numpy pillow"
