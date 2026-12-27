@@ -41,6 +41,17 @@ ok(f"{len(seen) * 1.02:.0f},000 frames: {first:.0f} MB when all is full, then {l
 ok("and never more than 500 MB", max(seen) < 500, max(seen))
 t.end()
 
+# A program that writes to its standard error without an end of a line. 300 MB, and then it waits: what e2d keeps of it are the last words.
+f = folder() / "app.py"
+f.write_text("""import sys, time
+print('{"children": [{"type": "rect"}]}', flush=True)
+for _ in range(300): sys.stderr.write("x" * 1000000)
+sys.stderr.write("\\nthe last words\\n"); sys.stderr.flush(); time.sleep(3); sys.exit(1)""")
+t = Test("run", sys.executable, str(f), limit=120); t.ask("wait 100"); least = memory(t.p.pid); most, until = least, time.time() + 40
+while time.time() < until and not any("ended" in l for l in t.all): t.ask("wait 100"); most = max(most, memory(t.p.pid)); time.sleep(0.05)
+ok(f"300 MB of errors in one line take {most - least:.0f} MB", most - least < 60, (least, most))
+ok("  and its last words are told", any("the last words" in l for l in t.all), t.all[-2:]); t.end()
+
 # Words that are only measured, and what a script leaves behind while no picture is drawn.
 t = Test(script("const n = stage.add(text({ text: 'a' })); setInterval(() => { for (let i = 0; i < 20; i++) textWidth('abc' + Math.random(), 20); n.text = String(Math.random()); const g = stage.add(group({}, Array.from({ length: 50 }, () => rect({ data: 'x'.repeat(2000) })))); g.remove(); }, 100);"), limit=200)
 m = []

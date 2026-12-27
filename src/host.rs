@@ -707,8 +707,14 @@ impl Program {
         std::thread::spawn(move || told.iter().all(|e| writeln!(input, "{e}").is_ok()));
         std::thread::spawn(move || {
             let said = std::thread::spawn(move || {
-                let mut last: VecDeque<String> = VecDeque::new();
-                for l in BufReader::new(err).split(b'\n').map_while(Result::ok) { last.push_back(String::from_utf8_lossy(&l).into_owned()); if last.len() > 6 { last.pop_front(); } }
+                let (mut err, mut last): (_, VecDeque<String>) = (BufReader::new(err), VecDeque::new());
+                // A line may never end, so a long one is taken in pieces. Only the last six are told.
+                loop {
+                    let mut l = vec![];
+                    match err.by_ref().take(4096).read_until(b'\n', &mut l) { Ok(0) | Err(_) => break, _ => {} }
+                    last.push_back(String::from_utf8_lossy(&l).trim_end_matches('\n').into());
+                    if last.len() > 6 { last.pop_front(); }
+                }
                 Vec::from(last).join("\n")
             });
             let (mut out, mut n) = (BufReader::new(out), 0);

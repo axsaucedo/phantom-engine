@@ -225,6 +225,13 @@ fn main() {
     // Compiled code only looks whether it has to stop if JavaScriptCore is told so, which it reads when it begins.
     // SAFETY: there is no other thread yet.
     unsafe { std::env::set_var("JSC_usePollingTraps", "1") };
+    // A fault of ours, in whichever thread, ends the program: the terminal is given back first, and what was started ends too.
+    std::panic::set_hook(Box::new(|what| {
+        pane::leave();
+        end_all();
+        eprintln!("e2d has a fault and ends. {what}");
+        std::process::exit(101);
+    }));
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     // What stands behind the file is the application's.
     let own = args.iter().position(|a| a.ends_with(".js") || a == "run").unwrap_or(args.len());
