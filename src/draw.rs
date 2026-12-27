@@ -142,7 +142,10 @@ impl Draw {
             all.set_alpha_f(p.alpha).set_blend_mode(p.blend);
             c.save_layer(&canvas::SaveLayerRec::default().bounds(&b.with_outset((wide, wide))).paint(&all));
         }
-        if let Some(f) = &look.fill { put(c, shape, &paint(f, b, alpha, blend)) }
+        match shape {
+            Shape::Text(l) if !n.pieces.is_empty() => pieces(c, l, n, s.num(n, scene::FONT, now), &|ink| paint(ink, b, alpha, blend)),
+            _ => if let Some(f) = &look.fill { put(c, shape, &paint(f, b, alpha, blend)) }
+        }
         if let Some(l) = line { put(c, shape, &stroke(paint(l, b, alpha, blend), wide, look, s.num(n, scene::DASH, now))) }
         if both { c.restore(); }
     }
@@ -329,7 +332,7 @@ impl Draw {
         let (w, h) = (self.size.0 as f32, self.size.1 as f32);
         let k = (w / 1600.0).clamp(0.5, 1.5);
         let short: String = text.chars().take(1200).collect();
-        let l = lay(&short, 24.0 * k, 450.0, Some((w - 140.0 * k).max(50.0)), 0.0, 1.4, 0, false);
+        let l = lay(&short, &[], 24.0 * k, 450.0, Some((w - 140.0 * k).max(50.0)), 0.0, 1.4, 0, false);
         let all = Rect::from_xywh(40.0 * k, 40.0 * k, w - 80.0 * k, (l.area.height() + 48.0 * k).min(h - 80.0 * k).max(20.0));
         let c = self.surface.canvas();
         c.reset_matrix();
@@ -357,8 +360,24 @@ fn put(c: &Canvas, s: &Shape, p: &Paint) {
         // Large letters are drawn as the shapes that they are, since Skia makes pictures of letters only up to a size, and soft ones before that.
         Shape::Text(l) => match l.outline.as_ref().filter(|_| { let m = c.local_to_device_as_3x3(); l.size * m.scale_y().hypot(m.skew_x()) > 100.0 }) {
             Some(o) => { c.draw_path(o, p); }
-            None => l.runs.iter().for_each(|b| { c.draw_text_blob(b, (0, 0), p); }),
+            None => l.runs.iter().for_each(|b| { c.draw_text_blob(&b.0, (0, 0), p); }),
         },
+    }
+}
+
+/// A text of several styles: the grounds, the letters over them, and a thin line under each link.
+fn pieces(c: &Canvas, l: &Laid, n: &Node, size: f32, paint: &dyn Fn(&Ink) -> Paint) {
+    let ink = |i: usize| n.pieces[i].fill.as_ref().or(n.look.fill.as_ref());
+    for (r, i) in &l.boxes {
+        let Some(back) = &n.pieces[*i].back else { continue };
+        c.draw_round_rect(Rect::from_ltrb(r.left - PAD * size, r.top + 0.04 * size, r.right + PAD * size, r.bottom), 0.27 * size, 0.27 * size, &paint(back));
+    }
+    for (b, i) in &l.runs { if let Some(f) = ink(*i) { c.draw_text_blob(b, (0, 0), &paint(f)); } }
+    for (r, i) in l.boxes.iter().filter(|b| n.pieces[b.1].link.is_some()) {
+        let Some(f) = ink(*i) else { continue };
+        let mut p = paint(f);
+        p.set_alpha_f(p.alpha_f() * 0.5);
+        c.draw_rect(Rect::from_xywh(r.left, r.top + 1.2 * size, r.width(), 0.058 * size), &p);
     }
 }
 
@@ -418,9 +437,43 @@ impl Pic {
 
 // Letters.
 
+/// A part of a text with a look of its own. What it does not say is that of its node.
+#[derive(Clone, Default)]
+pub struct Piece {
+    text: String,
+    size: Option<f32>,
+    weight: Option<f32>,
+    mono: Option<bool>,
+    fill: Option<Ink>,
+    /// The colour of the ground behind it, as behind code.
+    back: Option<Ink>,
+    pub link: Option<String>,
+}
+
+/// How far a ground reaches out to both sides, in sizes of the letters.
+const PAD: f32 = 0.23;
+
+/// What "text" says: a text, or a list of texts and pieces. All the words, and the pieces if there are any.
+pub fn told(v: &Value) -> Result<(String, Vec<Piece>), String> {
+    const HAS: [&str; 7] = ["text", "fontSize", "fontWeight", "fontFamily", "fill", "back", "link"];
+    let list = match v { Value::String(s) => return Ok((s.clone(), vec![])), Value::Array(a) => a, _ => return Err("\"text\" must be a text, or a list of texts and pieces".into()) };
+    let all = list.iter().map(|v| {
+        let o = match v { Value::String(s) => return Ok(Piece { text: s.clone(), ..Piece::default() }), Value::Object(o) => o, _ => return Err(format!("a piece of a text is a text or an object such as {{ \"text\": \"bold\", \"fontWeight\": 700 }}, and this is {v}")) };
+        if let Some(k) = o.keys().find(|k| !HAS.contains(&k.as_str())) { return Err(format!("a piece of a text has no \"{k}\". It has: {}", HAS.join(" "))) }
+        let words = |k: &str| o.get(k).map(|v| v.as_str().map(String::from).ok_or(format!("\"{k}\" of a piece must be a text, and is {v}"))).transpose();
+        let number = |k: &str| o.get(k).map(|v| v.as_f64().filter(|n| *n > 0.0 && *n <= 1e5).map(|n| n as f32).ok_or(format!("\"{k}\" of a piece must be a number over 0, and is {v}"))).transpose();
+        let paint = |k: &str| o.get(k).map(|v| ink(v).map_err(|e| format!("\"{k}\" of a piece: {e}"))).transpose();
+        Ok(Piece { text: words("text")?.ok_or(format!("a piece needs \"text\", and this is {v}"))?, size: number("fontSize")?, weight: number("fontWeight")?, mono: words("fontFamily")?.map(|f| f == "mono"), fill: paint("fill")?, back: paint("back")?, link: words("link")?.filter(|l| !l.is_empty()) })
+    }).collect::<Result<Vec<Piece>, String>>()?;
+    Ok((all.iter().map(|p| p.text.as_str()).collect(), all))
+}
+
 /// Text that is laid out: its letters with their places, how wide its longest line is, and the box round all lines.
 pub struct Laid {
-    pub runs: Vec<TextBlob>,
+    /// Letters, and the piece that they belong to.
+    runs: Vec<(TextBlob, usize)>,
+    /// Where the pieces with a ground or a link stand, one box for each line that they are in.
+    pub boxes: Vec<(Rect, usize)>,
     pub width: f32,
     pub area: Rect,
     size: f32,
@@ -439,13 +492,26 @@ struct Letters {
     turn: u64,
 }
 
+impl Piece {
+    /// Where its last letter begins, which carries the room behind it, or its end if that letter may be made of several signs.
+    fn tail(&self) -> usize {
+        match self.text.chars().next_back() { Some(c) if c == ' ' || c.is_ascii_graphic() || ('\u{3000}'..'\u{fb00}').contains(&c) => self.text.len() - c.len_utf8(), _ => self.text.len() }
+    }
+}
+
+/// The room behind a piece, for its own ground and for that of the next one. As space behind a letter it falls away at the end of a line, so that code at the
+/// start of the next one stands where all lines begin.
+fn room(pieces: &[Piece], i: usize, size: f32) -> f32 {
+    pieces[i..].iter().take(2).filter(|p| p.back.is_some()).count() as f32 * PAD * size
+}
+
 thread_local!(static LETTERS: RefCell<Letters> = RefCell::new(Letters::new()));
 
 /// Lays text out. Without a width nothing is wrapped, and the lines stand round x by align: 0 to its right, 1 to its left.
 /// Where each letter of one line stands, in the order of the text: from which unit of JavaScript to which, its left edge, how wide it is, and whether it
 /// is read to the left. A letter is what a person sees as one.
 pub fn letters(text: &str, size: f32, weight: f32, mono: bool) -> Vec<(usize, usize, f32, f32, bool)> {
-    let mut p = LETTERS.with(|l| l.borrow_mut().paragraph(text, size.clamp(0.1, 1e5), weight, 0.0, 1.3, 0, mono));
+    let mut p = LETTERS.with(|l| l.borrow_mut().paragraph(text, &[], size.clamp(0.1, 1e5), weight, 0.0, 1.3, 0, mono));
     p.layout(f32::INFINITY);
     let (mut out, mut at, long) = (vec![], 0, text.encode_utf16().count());
     while at < long {
@@ -458,8 +524,8 @@ pub fn letters(text: &str, size: f32, weight: f32, mono: bool) -> Vec<(usize, us
 }
 
 /// Where a text breaks that is wrapped in a width: from which unit of JavaScript to which, without the sign that ends a line, and how wide each line is.
-pub fn lines(text: &str, size: f32, weight: f32, width: f32, mono: bool) -> Vec<(usize, usize, f32)> {
-    let mut p = LETTERS.with(|l| l.borrow_mut().paragraph(text, size.clamp(0.1, 1e5), weight, 0.0, 1.3, 0, mono));
+pub fn lines((text, pieces): &(String, Vec<Piece>), size: f32, weight: f32, width: f32, mono: bool) -> Vec<(usize, usize, f32)> {
+    let mut p = LETTERS.with(|l| l.borrow_mut().paragraph(text, pieces, size.clamp(0.1, 1e5), weight, 0.0, 1.3, 0, mono));
     p.layout(width.max(1.0));
     let units: Vec<u16> = text.encode_utf16().collect();
     let all: Vec<(usize, f32)> = p.get_line_metrics().iter().map(|l| (l.start_index.min(units.len()), l.width as f32)).collect();
@@ -470,8 +536,8 @@ pub fn lines(text: &str, size: f32, weight: f32, width: f32, mono: bool) -> Vec<
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn lay(text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
-    LETTERS.with(|l| l.borrow_mut().lay(text, size, weight, width, align, tall, most, mono))
+pub fn lay(text: &str, pieces: &[Piece], size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
+    LETTERS.with(|l| l.borrow_mut().lay(text, pieces, size, weight, width, align, tall, most, mono))
 }
 
 impl Letters {
@@ -497,22 +563,22 @@ impl Letters {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn lay(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
+    fn lay(&mut self, text: &str, pieces: &[Piece], size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
         let mut key = DefaultHasher::new();
         text.hash(&mut key);
         for v in [size, weight, width.unwrap_or(-1.0), align, tall, most as f32, mono as u8 as f32] { v.to_bits().hash(&mut key) }
+        for p in pieces { (&p.text, p.size.map(f32::to_bits), p.weight.map(f32::to_bits), p.mono, p.back.is_some(), p.link.is_some()).hash(&mut key) }
         let (key, turn) = (key.finish(), self.turn);
         if let Some(k) = self.kept.get_mut(&key) { k.1 = turn; return k.0.clone() }
-        let made = Rc::new(self.make(text, size.clamp(0.1, 1e5), weight, width, align, tall, most, mono, key));
+        let made = Rc::new(self.make(text, pieces, size.clamp(0.1, 1e5), weight, width, align, tall, most, mono, key));
         // Words that are only measured come without a frame that would tidy them away.
         if self.kept.len() > 3000 { self.kept.clear() }
         self.kept.insert(key, (made.clone(), turn));
         made
     }
 
-    /// The text with its fonts, before it has a width.
-    #[allow(clippy::too_many_arguments)]
-    fn paragraph(&mut self, text: &str, size: f32, weight: f32, align: f32, tall: f32, most: usize, mono: bool) -> Paragraph {
+    /// The name of the font of a weight.
+    fn family(&mut self, weight: f32, mono: bool) -> (u32, String) {
         let w = weight.clamp(100.0, 900.0) as u32;
         let family = format!("e2d {w} {mono}");
         if !self.weights.contains(&(w, mono)) && let Some(f) = &self.faces[mono as usize] {
@@ -521,21 +587,38 @@ impl Letters {
             self.provider.register_typeface(made.unwrap_or(f.clone()), family.as_str());
             self.weights.push((w, mono));
         }
+        (w, family)
+    }
+
+    /// The text with its fonts, before it has a width.
+    #[allow(clippy::too_many_arguments)]
+    fn paragraph(&mut self, text: &str, pieces: &[Piece], size: f32, weight: f32, align: f32, tall: f32, most: usize, mono: bool) -> Paragraph {
+        let (w, family) = self.family(weight, mono);
+        let own: Vec<(u32, String)> = pieces.iter().map(|p| self.family(p.weight.unwrap_or(weight), p.mono.unwrap_or(mono))).collect();
         let mut line = StrutStyle::new();
         line.set_font_families(&[&family]).set_font_size(size).set_height(tall).set_height_override(true).set_strut_enabled(true).set_force_strut_height(true);
         let mut all = ParagraphStyle::new();
         all.set_strut_style(line).set_text_align(match align { 0.0 => TextAlign::Left, 1.0 => TextAlign::Right, _ => TextAlign::Center }).turn_hinting_off().set_apply_rounding_hack(false).set_replace_tab_characters(true);
         if most > 0 { all.set_max_lines(most).set_ellipsis("…"); }
-        let mut style = TextStyle::new();
-        style.set_font_size(size).set_font_families(&[&family]).set_subpixel(true).set_font_style(FontStyle::new(font_style::Weight::from(w as i32), font_style::Width::NORMAL, font_style::Slant::Upright));
+        let style = |size: f32, (w, family): &(u32, String), room: f32| {
+            let mut style = TextStyle::new();
+            style.set_font_size(size).set_font_families(&[family]).set_subpixel(true).set_letter_spacing(room).set_font_style(FontStyle::new(font_style::Weight::from(*w as i32), font_style::Width::NORMAL, font_style::Slant::Upright));
+            style
+        };
         let mut b = ParagraphBuilder::new(&all, self.fonts.clone());
-        b.push_style(&style).add_text(text);
+        if pieces.is_empty() { b.push_style(&style(size, &(w, family), 0.0)).add_text(text); }
+        for (i, (p, f)) in pieces.iter().zip(&own).enumerate() {
+            let (cut, room) = (p.tail(), room(pieces, i, size));
+            let size = p.size.unwrap_or(size);
+            b.push_style(&style(size, f, 0.0)).add_text(&p.text[..cut]).pop();
+            if cut < p.text.len() { b.push_style(&style(size, f, room)).add_text(&p.text[cut..]).pop(); }
+        }
         b.build()
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn make(&mut self, text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool, key: u64) -> Laid {
-        let mut p = self.paragraph(text, size, weight, align, tall, most, mono);
+    fn make(&mut self, text: &str, pieces: &[Piece], size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool, key: u64) -> Laid {
+        let mut p = self.paragraph(text, pieces, size, weight, align, tall, most, mono);
         p.layout(width.unwrap_or(f32::INFINITY));
         let long = if width.is_some() { p.longest_line() } else { p.max_intrinsic_width() };
         if width.is_none() && align > 0.0 { p.layout(long.ceil() + 1.0) }
@@ -544,24 +627,54 @@ impl Letters {
         // The first line stands where a line of CSS with this font would, and the others by lineHeight under it.
         let dy = 0.98 * size - p.alphabetic_baseline();
         let (mut runs, mut outline) = (vec![], Some(PathBuilder::new()));
+        // Where each piece begins, in bytes.
+        let begins: Vec<usize> = pieces.iter().scan(0, |at, p| { let from = *at; *at += p.text.len(); Some(from) }).collect();
+        let of = |byte: u32| begins.partition_point(|b| *b <= byte as usize).saturating_sub(1);
         p.visit(|_, info| {
             let Some(i) = info.filter(|i| i.count() > 0) else { return };
-            let mut b = TextBlobBuilder::new();
             // With hinting macOS makes letters bolder than their outlines are.
             let mut font = i.font().clone();
             font.set_hinting(FontHinting::None).set_subpixel(true);
-            let (o, (glyphs, at)) = (i.origin(), b.alloc_run_pos(&font, i.count(), None));
-            glyphs.copy_from_slice(i.glyphs());
-            at.iter_mut().zip(i.positions()).for_each(|(a, p)| *a = Point::new(p.x + o.x + dx, p.y + o.y + dy));
-            for (g, p) in i.glyphs().iter().zip(at.iter()) {
+            let o = i.origin();
+            let places: Vec<Point> = i.positions().iter().map(|p| Point::new(p.x + o.x + dx, p.y + o.y + dy)).collect();
+            for (g, p) in i.glyphs().iter().zip(&places) {
                 match (font.get_path(*g), &mut outline) { (Some(g), Some(o)) => { o.add_path_with_offset(&g, *p, path::AddPathMode::Append); } _ => outline = None }
             }
-            runs.extend(b.make());
+            // Pieces that differ only in their colour come in one run.
+            let whose: Vec<usize> = i.utf8_starts()[..i.count()].iter().map(|b| of(*b)).collect();
+            let mut from = 0;
+            for part in whose.chunk_by(|a, b| a == b) {
+                let to = from + part.len();
+                let mut b = TextBlobBuilder::new();
+                let (glyphs, at) = b.alloc_run_pos(&font, part.len(), None);
+                glyphs.copy_from_slice(&i.glyphs()[from..to]);
+                at.copy_from_slice(&places[from..to]);
+                runs.extend(b.make().map(|b| (b, part[0])));
+                from = to;
+            }
         });
+        // The mark that ends a text that is cut off is no part of it, and looks as what it stands behind.
+        if p.did_exceed_max_lines() && let [.., before, mark] = &mut runs[..] { mark.1 = before.1 }
+        let (mut boxes, mut at) = (vec![], 0);
+        for (i, piece) in pieces.iter().enumerate() {
+            let (from, to) = (at, at + piece.text.encode_utf16().count());
+            at = to;
+            if piece.back.is_none() && piece.link.is_none() || from == to { continue }
+            for l in p.get_line_metrics() {
+                let (a, b) = (from.max(l.start_index), to.min(l.end_excluding_whitespaces));
+                if a >= b { continue }
+                let r = p.get_rects_for_range(a..b, RectHeightStyle::Tight, RectWidthStyle::Tight);
+                let (left, right) = r.iter().fold((f32::MAX, f32::MIN), |(a, b), t| (a.min(t.rect.left), b.max(t.rect.right)));
+                // The room behind its last letter is not its own.
+                let right = if b == to && piece.tail() < piece.text.len() { right - room(pieces, i, size) } else { right };
+                let top = l.baseline as f32 + dy - 0.98 * size;
+                if right > left { boxes.push((Rect::from_ltrb(left + dx, top, right + dx, top + 1.3 * size), i)) }
+            }
+        }
         let outline = outline.map(|mut o| o.detach());
         let lines = p.line_number().max(1) as f32;
         let left = dx + align * (room - long);
-        Laid { runs, width: long, area: Rect::from_xywh(left, 0.0, long, lines * tall * size), size, outline, key }
+        Laid { runs, boxes, width: long, area: Rect::from_xywh(left, 0.0, long, lines * tall * size), size, outline, key }
     }
 }
 

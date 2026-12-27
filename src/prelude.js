@@ -12,7 +12,7 @@
   const methods = {
     add(...kids) { for (const k of kids.flat()) { for (let a = this; a; a = a.parent) if (a === k) throw new Error("a node cannot be added to itself or to what is in it"); if (k === null || typeof k !== "object" || typeof k.type !== "string") fail("add() takes nodes, and this is " + (JSON.stringify(k) ?? String(k)) + ". A node comes from a function such as rect({ width: 10, height: 10 })"); if (k.parent) k.parent.remove(k); hidden(k, "parent", this); if (!Object.hasOwn(this, "children")) this.children = []; this.children.push(k); } return kids.length === 1 ? kids[0] : kids; },
     remove(...kids) { if (!kids.length) { this.parent?.remove(this); return this; } this.children = (this.children ?? []).filter(c => !kids.includes(c)); for (const k of kids) k.parent = null; return this; },
-    on(event, f) { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop"].includes(event)) fail('a node has no event "' + event + '". It has: click pointerdown pointerup wheel drag drop. Keys come to on("key", f)'); (this.handlers[event] ??= []).push(f); this.interactive = true; return this; },
+    on(event, f) { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "link"].includes(event)) fail('a node has no event "' + event + '". It has: click pointerdown pointerup wheel drag drop link. Keys come to on("key", f)'); (this.handlers[event] ??= []).push(f); if (event !== "link") this.interactive = true; return this; },
     set(props) { return Object.assign(this, props); },
     // Moves numbers there in time, and says when it is done.
     to(props, ms = 200, ease = "ease-out") {
@@ -47,7 +47,7 @@
   // Held here too, since a script may have something of its own by this name.
   const pointer = global.pointer = { x: 0, y: 0, down: false }, screen = global.screen = {};
   global.onFrame = f => { if (typeof f !== "function") fail("onFrame needs a function"); frames.add(f); return () => frames.delete(f); };
-  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key", "paste", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key paste resize'); (heard[event] ??= []).push(f); };
+  global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "link", "key", "paste", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop link key paste resize'); (heard[event] ??= []).push(f); };
   const timer = (f, ms, a, every) => { if (typeof f !== "function") fail("a timer needs a function"); timers.set(++count, { f: () => f(...a), at: clock + (+ms || 0) / 1000, every }); return count; };
   global.setTimeout = (f, ms = 0, ...a) => timer(f, ms, a);
   global.setInterval = (f, ms, ...a) => timer(f, ms, a, Math.max(+ms || 0, 1) / 1000);
@@ -73,18 +73,20 @@
   global.__file = json => { const [name, text] = JSON.parse(json); for (const f of files.get(name) ?? []) f(text); };
   global.__folder = json => { const [name, names] = JSON.parse(json); for (const f of folders.get(name) ?? []) f([...names]); };
   global.load = f => { call("load", f); };
-  global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", String(s), fontSize, width, fontWeight, family);
+  // A text of several styles is a list, and all else is what it reads as.
+  const words = s => Array.isArray(s) ? s : String(s);
+  global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", words(s), fontSize, width, fontWeight, family);
   global.copy = s => { call("copy", String(s)); };
   // Words from outside may be shown as a link, so nothing but an address of the web or of mail is ever opened.
   const openLink = global.openLink = to => { if (!/^(https?:\/\/|mailto:)\S+$/i.test(to)) fail("openLink opens https://, http:// and mailto:, and this is " + JSON.stringify(to)); call("open", to); };
   global.imageSize = file => { const [width, height] = call("size", String(file)); return { width, height }; };
   global.quit = (code = 0) => { call("quit", code); };
-  const textWidth = global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", String(s), fontSize, fontWeight, family);
+  const textWidth = global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", words(s), fontSize, fontWeight, family);
   // Each letter as it is seen: which part of the text it is, its place and width, and whether it is read to the left.
   global.textLetters = (s, fontSize = 24, fontWeight = 450, family = "") => call("letters", String(s), fontSize, fontWeight, family).map(([from, to, x, width, back]) => ({ from, to, x, width, back }));
 
   // Where a text breaks that is wrapped: each line as a part of it, without the sign that ends it, and its width.
-  global.textLines = (s, fontSize, width, fontWeight = 450, family = "") => call("lines", String(s), fontSize, width, fontWeight, family).map(([from, to, width]) => ({ from, to, width }));
+  global.textLines = (s, fontSize, width, fontWeight = 450, family = "") => call("lines", words(s), fontSize, width, fontWeight, family).map(([from, to, width]) => ({ from, to, width }));
 
   const eases = { linear: t => t, "ease-in": t => t ** 3, "ease-out": t => 1 - (1 - t) ** 3, "ease-in-out": t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2,
     bounce: t => { const [x, low] = t < 1 / 2.75 ? [t, 0] : t < 2 / 2.75 ? [t - 1.5 / 2.75, .75] : t < 2.5 / 2.75 ? [t - 2.25 / 2.75, .9375] : [t - 2.625 / 2.75, .984375]; return 7.5625 * x * x + low; },
@@ -144,6 +146,8 @@
     const n = e.id ? find(stage, e.id) : null;
     if (n) { e.target = n; if (e.type === "drag") { n.x = e.nodeX; n.y = e.nodeY; if (n.animate) { const { x, y, ...rest } = n.animate; n.animate = rest; } } if (e.on) e.on = find(stage, e.on); tell(n, e); }
     if (!e.stopped) for (const f of heard[e.type] ?? []) f(e);
+    // A link that nobody listens to opens by itself, if it is an address.
+    if (e.type === "link" && !heard.link) { for (let at = n; at; at = at.parent) if (at.handlers.link) return; if (/^(https?:|mailto:)/i.test(e.link)) openLink(e.link); else call("log", "nobody listens to the link " + e.link + ': on("link", e => e.link)'); }
   };
   // One moment. At rest only timers go on, which have a clock of their own.
   global.__frame = (t, dt, real, rest) => {

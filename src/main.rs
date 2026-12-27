@@ -46,6 +46,8 @@ struct Play {
     held: Option<Held>,
     /// What was pressed, if anything, and where.
     over: (Option<String>, f32, f32),
+    /// Where the link leads that was pressed.
+    link: Option<String>,
     told: f32,
     /// A mistake in a handler or a promise. The scene is good, so only a new file takes it away.
     fault: String,
@@ -65,7 +67,7 @@ impl Play {
             }
             _ => fail(USE.into(), 2),
         };
-        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), told: 0.0, fault: String::new(), half: false }
+        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), link: None, told: 0.0, fault: String::new(), half: false }
     }
 
     /// Of how many pixels of the pane one is drawn, each way.
@@ -161,6 +163,7 @@ impl Play {
                     Held { id: self.scene.nodes[i].id.clone(), grip: (p.0 - at.0, p.1 - at.1), from: (x, y), moved: false, home: at }
                 });
                 self.over = (id.clone(), x, y);
+                self.link = hit.and_then(|i| self.scene.link(i, x, y, now, size));
                 say(self, json!({"type": "pointerdown", "id": id, "x": round(w.0), "y": round(w.1)}));
             }
             Event::Move(_, x, y) => {
@@ -193,7 +196,11 @@ impl Play {
                         say(self, json!({"type": "drop", "id": h.id, "on": on, "x": round(w.0), "y": round(w.1), "nodeX": round(at.0), "nodeY": round(at.1)}));
                     },
                     // What was pressed is meant, also if it has moved on since.
-                    _ if (x - self.over.1).hypot(y - self.over.2) <= 6.0 => say(self, json!({"type": "click", "id": self.over.0.clone(), "x": round(w.0), "y": round(w.1)})),
+                    _ if (x - self.over.1).hypot(y - self.over.2) <= 6.0 => {
+                        let mut e = json!({"type": "click", "id": self.over.0.clone(), "x": round(w.0), "y": round(w.1)});
+                        if let Some(to) = self.link.take() { (e["type"], e["link"]) = ("link".into(), to.into()) }
+                        say(self, e)
+                    }
                     _ => {}
                 }
             }

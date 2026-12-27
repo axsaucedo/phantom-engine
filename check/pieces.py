@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""A text of several styles. Expected: placed by hand it gives the same picture, piece by piece with textWidth, which is how scripts did it before. What a link does is
+our own rule. Nothing is opened, since a test only says what it would open."""
+from lib import *
+
+def fresh(code="", **more): return Test(script("stage.background = '#000'; const put = (t, more) => { stage.children = []; return stage.add(text({ id: 't', x: 100, y: 100, fontSize: 40, fill: '#fff', text: t, ...more })); };\n" + code), **more)
+def js(t, code):
+    out = t.ask("js " + code)
+    try: return json.loads(out[-1][4:])
+    except (ValueError, IndexError): return out
+def same(a, b, most=40): return (abs(a - b).max(axis=2) > most).sum()
+def shot(t, code): t.ask("js " + code + "; 0"); return t.shot()
+
+t = fresh("""const row = (...all) => { stage.children = []; let x = 100; for (const p of all) { stage.add(text({ y: 100 + .98 * (40 - (p.fontSize ?? 40)), x, fontSize: 40, fill: "#fff", ...p })); x += textWidth(p.text, p.fontSize ?? 40, p.fontWeight ?? 450, p.fontFamily); } };""")
+a, b = shot(t, "put('one and two')"), shot(t, "put(['one ', 'and', { text: ' two' }])"); ok("pieces without a style are the plain text", same(a, b) == 0 and a.max() > 200, same(a, b))
+P = "{ text: 'plain ' }, { text: 'bold', fontWeight: 800 }, { text: ' red ', fill: '#ff0000' }, { text: 'mono', fontFamily: 'mono', fontSize: 34 }, { text: ' end' }"
+a, b = shot(t, f"row({P})"), shot(t, f"put([{P}])"); ok("weight, colour, size and one width, as placed by hand", same(a, b) < 60, same(a, b))
+red = (b[:, :, 0] > 200) & (b[:, :, 1] < 60); ok("the colour is that of its piece alone", red.sum() > 50 and red.any(axis=0).nonzero()[0].min() > 100 + js(t, "textWidth('plain ', 40)"), red.sum())
+ok("textWidth takes the list", abs(js(t, f"textWidth([{P}], 40)") - js(t, f"[{P}].reduce((w, p) => w + textWidth(p.text, p.fontSize ?? 40, p.fontWeight ?? 450, p.fontFamily), 0)")) < 1)
+
+# Wrapped: as the plain text where the letters are the same, and the height follows.
+W = "'The words go on to the next line ', { text: 'at the edge of the room', fill: '#ff0000' }, ' and the rest of them follows after that.'"
+plain = js(t, "textLines('The words go on to the next line at the edge of the room and the rest of them follows after that.', 40, 420)")
+ok("it breaks where the plain text does", js(t, f"textLines([{W}], 40, 420)") == plain and len(plain) > 3, plain)
+ok("textHeight takes the list", js(t, f"textHeight([{W}], 40, 420)") == len(plain) * 52, len(plain))
+b = shot(t, f"put([{W}], {{ width: 420 }})"); rows = (b.max(axis=2) > 100).any(axis=0).nonzero()[0]; red = ((b[:, :, 0] > 200) & (b[:, :, 1] < 60)).any(axis=1).nonzero()[0]
+ok("nothing stands beyond the edge", rows.max() <= 521, rows.max()); ok("a piece goes on in the next line", red.max() - red.min() > 52, (red.min(), red.max()))
+b = shot(t, f"put([{W}], {{ width: 420, maxLines: 2 }})"); lit = (b.max(axis=2) > 100).any(axis=1).nonzero()[0]; ok("maxLines cuts it", lit.max() < 100 + 104, lit.max())
+for align, at in (("center", 800), ("right", 1500)):
+    q = f"{{ align: '{align}', x: {at} }}"; a, b = shot(t, f"put('one and two', {q})"), shot(t, f"put(['one ', {{ text: 'and' }}, ' two'], {q})"); ok(f"align {align}", same(a, b) == 0, same(a, b))
+
+# The ground of a piece: round it and not under its neighbours, and at the start of a line it hangs out to the left.
+def ground(code):
+    b = shot(t, code); g = (b[:, :, 2] > 60) & (b[:, :, 0] < 60) & (b[:, :, 1] < 60); x = g.any(axis=0).nonzero()[0]; white = (b.min(axis=2) > 120).any(axis=0).nonzero()[0]
+    return x, white, b
+x, white, b = ground("put(['a ', { text: 'code', fontFamily: 'mono', back: '#000080' }, ' b'])")
+ok("a ground reaches out on both sides", len(x) and x.min() > 100 + js(t, "textWidth('a', 40)") and 15 < x.max() - x.min() - js(t, "textWidth('code', 40, 450, 'mono')") < 22, (x.min(), x.max()) if len(x) else 0)
+ok("  and the letters around it stand clear", white.min() < x.min() - 2 and white.max() > x.max() + 2, (white.min(), white.max()))
+x, white, b = ground("put([{ text: 'code', fontFamily: 'mono', back: '#000080' }, ' b'])"); ok("at the start its letters stand where the line begins", 88 <= x.min() <= 93 and white.min() >= 100, (x.min(), white.min()))
+ok("other scripts and signs of two units", js(t, "(put(['שלום ', { text: '👍🏽 é', back: '#000080' }, { text: ' 字', link: 'x' }, '', { text: '' }], { width: 300 }), 1)") == 1 and not t.wrong(), t.wrong())
+ok("expect text finds words over two pieces", not [l for l in t.ask("js put(['one ', { text: 'and', fontWeight: 700 }, ' two']); 0", "expect text and two") if l.startswith("wrong")])
+ok("nothing was wrong", not t.wrong(), t.wrong()); t.end()
+
+# Links.
+t = fresh("""const said = []; const row = stage.add(group({ id: "row" })); row.on("click", () => said.push("row"));
+row.add(text({ id: "t", x: 100, y: 100, width: 420, fontSize: 40, text: ["Read ", { text: "the plan of the night", link: "https://example.org/plan" }, " or ", { text: "the file", link: "plan.md" }] }));""")
+lines = js(t, "textLines(find('t').text, 40, 420)"); x1 = 100 + js(t, "textWidth('Read th', 40)")
+def click(x, y): return [l for l in t.ask(f"click {x},{y}", "wait 20") if not l.startswith("event")]
+out = click(x1, 126); ok("a click on a link opens it", out == ["log: opened: https://example.org/plan"] and js(t, "said") == [], out)
+out = click(110, 178); ok("also in its second line", out == ["log: opened: https://example.org/plan"], (out, lines))
+out = click(110, 126); ok("a click beside it is a click on what is round it", out == [] and js(t, "said") == ["row"], (out, js(t, "said")))
+at = js(t, "(() => { const s = 'Read the plan of the night or the file', l = textLines(find('t').text, 40, 420), i = l.findIndex(l => l.to >= s.length); return [100 + textWidth(s.slice(l[i].from, -2), 40), 126 + i * 52]; })()")
+out = click(*at); ok("what is no address is not opened, and it says so", len(out) == 1 and "nobody listens to the link plan.md" in out[0], out)
+t.ask("js row.on('link', e => said.push(e.link)); 0"); out = click(*at) + click(x1, 126); ok("who listens has it for itself", out == [] and js(t, "said") == ["row", "plan.md", "https://example.org/plan"], (out, js(t, "said")))
+ok("nothing was wrong with the links", not t.wrong(), t.wrong()); t.end()
+
+prog = raw("""import json, sys
+print(json.dumps({"width": 1600, "height": 1000, "children": [{"type": "text", "id": "t", "x": 100, "y": 100, "fontSize": 40, "text": [{"text": "a link", "link": "https://example.org"}, " and more"]}]}), flush=True)
+for l in sys.stdin: pass
+""", "app.py")
+t = Test("run", sys.executable, prog); e = [v for v in t.events("wait 100", "click 130,126") if v["type"] in ("click", "link")]
+ok("a program hears of a link", len(e) == 1 and e[0]["type"] == "link" and e[0]["id"] == "t" and e[0]["link"] == "https://example.org", e); t.end()
+
+for what, piece, *words in (("an unknown field", "{ text: 'a', color: 'red' }", 'no "color"', "back"), ("no text", "{ fill: '#fff' }", 'needs "text"'), ("a number", "5", "a piece of a text"), ("a wrong colour", "{ text: 'a', fill: 'tomatoe' }", "tomatoe"), ("a size of nothing", "{ text: 'a', fontSize: 0 }", '"fontSize"')):
+    out, code = test(f"stage.add(text({{ text: ['b', {piece}] }}));", "wait 20"); ok(f"told: {what}", code == 1 and any(all(w in l for w in (*words, "app.js:1")) for l in out), out)
+end()

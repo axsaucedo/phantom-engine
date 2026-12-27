@@ -340,6 +340,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
     let s = |i: usize| a.get(i).and_then(Value::as_str).unwrap_or("").to_string();
     let num = |i: usize, or: f64| a.get(i).and_then(Value::as_f64).unwrap_or(or);
     let list = |i: usize| a.get(i).and_then(Value::as_array).into_iter().flatten().filter_map(|w| w.as_str().map(String::from)).collect::<Vec<String>>();
+    let words_of = |a: &[Value]| crate::draw::told(a.first().unwrap_or(&Value::Null));
     let read = |f: String| std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{f}: {e}"));
     let done: Result<Value, String> = match name.as_str() {
         "log" => { LOG.with(|l| l.borrow_mut().push(s(0))); Ok(Value::Null) }
@@ -370,10 +371,10 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         }
         // It is known then, so that it does not come back, but what a script says itself is no news.
         "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); own(&s(0)); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
-        "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
+        "width" => words_of(&a).map(|(t, p)| crate::draw::lay(&t, &p, num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
         "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
-        "lines" => Ok(json!(crate::draw::lines(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, num(2, 1e5) as f32, s(4) == "mono"))),
-        "tall" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
+        "lines" => words_of(&a).map(|t| json!(crate::draw::lines(&t, num(1, 24.0) as f32, num(3, 450.0) as f32, num(2, 1e5) as f32, s(4) == "mono"))),
+        "tall" => words_of(&a).map(|(t, p)| crate::draw::lay(&t, &p, num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
         "copy" => { if !crate::pane::copy(&s(0)) { LOG.with(|l| l.borrow_mut().push(format!("copied: {}", s(0)))) } Ok(Value::Null) }
         // A test only says what it would have opened.
         "open" => { if crate::pane::shown() { JOBS.with(|j| j.borrow_mut().add((0, vec!["open".into(), s(0)], Duration::from_secs(10)))) } else { LOG.with(|l| l.borrow_mut().push(format!("opened: {}", s(0)))) } Ok(Value::Null) }

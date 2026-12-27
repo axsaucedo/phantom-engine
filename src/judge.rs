@@ -33,7 +33,7 @@ pub fn seen(s: &Scene, now: f32, size: (i32, i32)) -> Vec<Seen> {
         let area = all[i].at.bounds(own);
         // What is wholly cut away is not seen.
         if clip.is_some_and(|c| !c.intersects(area)) { continue }
-        out.push(Seen { i, id: n.id.clone(), kind: n.kind(), area, alpha: all[i].alpha, text: if n.kind() == "text" { n.str("text").into() } else { String::new() }, clip });
+        out.push(Seen { i, id: n.id.clone(), kind: n.kind(), area, alpha: all[i].alpha, text: if n.kind() == "text" { n.words().into() } else { String::new() }, clip });
     }
     out
 }
