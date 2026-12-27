@@ -23,4 +23,8 @@ make -C engine-2d monitor    # a run of make as it happens
 - `apps/` has the projects, each with a README, `lib/widgets.js` has cards, links and boards, and `check/` has the checks: `make test`.
 - `.github/adrs/001-engine-2d/` says why it is as it is, and `STATUS.md` where it stands.
 
-The build is offline and takes its parts from `tmp/`, where the approved downloads lie. A fresh copy of the repository has none of them: `make setup` says what is missing.
+## What the build needs
+
+A Mac with an Apple chip, Xcode's command line tools and Rust. It is built with Rust 1.95, and older ones are untried. ninja and the source of Skia are not needed: the build takes a Skia that rust-skia has built, 16 MB.
+
+Here the build is offline and takes its parts from `tmp/`, where the approved downloads lie. A fresh copy of the repository has none of them: `make setup` says what is missing.

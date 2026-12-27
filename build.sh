@@ -12,7 +12,8 @@ done
 for f in bl/oc/block2 ob/jc; do
     [ -e "$CARGO_HOME/registry/index/$index/.cache/$f" ] || { mkdir -p "$(dirname "$CARGO_HOME/registry/index/$index/.cache/$f")"; cp -R "$HOME/.cargo/registry/index/$index/.cache/$f" "$CARGO_HOME/registry/index/$index/.cache/$f"; }
 done
-export SKIA_BINARIES_URL=file://$(ls $got/downloads/skia/skia-binaries-*.tar.gz)
+# With the key left open the build has to ask for just the file that rust-skia offers, or it fails here as it would for a stranger.
+export SKIA_BINARIES_URL="file://$got/downloads/skia/skia-binaries-{key}.tar.gz"
 verb=${1:-build}
 [ $# -gt 0 ] && shift
 cargo "$verb" -q -j2 --release --offline --manifest-path "$root/Cargo.toml" --target-dir "$root/tmp/target" "$@"
