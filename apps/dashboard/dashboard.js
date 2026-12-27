@@ -5,6 +5,8 @@ const flag = args.indexOf("--data"), FILE = flag < 0 ? null : args[flag + 1], PH
 const list_ = () => run({ limit: 5000 }, PH, "ls", "--json"), early = FILE ? null : list_();
 load("ui.js"); load("map.js");
 const { glide, clamp } = ui.kit, AMBER = "#ffb020";
+// The cards are the same tone as those of the board, which takes turns with the map in this pane.
+ui.theme.tone = "#a870ff14";
 const SAYS = { __proto__: null, working: "works", blocked: "waits for you", done: "is done", error: "broke", idle: "rests", unknown: "has not said a word yet" };
 const ASKS = { __proto__: null, permission: "Asks for your permission", question: "Asks you something", auth: "Asks you to sign in" };
 

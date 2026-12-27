@@ -10,7 +10,7 @@ The sessions of ph as a map, beside the talk with the phantom: who waits for you
 - **Red** broke. **Green** is done and not looked at yet. Who works has a ring that turns. Who rests steps back. Small dots on a card are its own subagents.
 - **What the phantom did not start** stands below it, the roots of one project under the name of that project. Two projects of the same folder name say the folder above as well: acme/web, globex/web.
 
-The map paints no ground of its own, so the terminal's ground and its wallpaper show as in the pane beside it. The cards are solid, so that their words can be read on any wallpaper.
+The map paints no ground of its own, so the terminal's ground and its wallpaper show as in the pane beside it. The cards are a purple tone of 8 percent over it, as on the board. Frames, signs and words are solid, and nothing shines through a card from behind.
 
 A session keeps its place. Only when somebody begins or ends to wait does the order change, in a glide of 200 ms.
 

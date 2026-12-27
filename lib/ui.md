@@ -49,7 +49,7 @@ An item of a menu is `"-"` or `{ text, does, key, off, chosen }`. Keys of a bar 
 
 ## The look
 
-`ui.theme` holds all of it: `main` (purple), `hot` (the cursor), `ink`, `dim`, `fill`, `line`, `ground`, `glass` (two colours, above and below, of a panel), `size` (24, of the letters, and all heights follow), `radius`, `gap`, and `zoom` (1), which makes all of it larger as if it were held nearer. The rim of panels, menus, dialogs, the main button and the focus runs from blue over pink to purple and follows `main`; `rim: [three colours]` sets it by hand. Colours are written `#rrggbb`. Set it before you make the first component, or call `ui.layout()` after it. `style` takes the same names for one component:
+`ui.theme` holds all of it: `main` (purple), `hot` (the cursor), `ink`, `dim`, `fill`, `line`, `ground`, `glass` (two colours, above and below, of a panel), `tone` (none; one colour with alpha, such as `"#a870ff14"`, makes the sessions of `map.js` a tone over the terminal's ground, for a stage whose `background` is not solid), `size` (24, of the letters, and all heights follow), `radius`, `gap`, and `zoom` (1), which makes all of it larger as if it were held nearer. The rim of panels, menus, dialogs, the main button and the focus runs from blue over pink to purple and follows `main`; `rim: [three colours]` sets it by hand. Colours are written `#rrggbb`. Set it before you make the first component, or call `ui.layout()` after it. `style` takes the same names for one component:
 
 ```js
 ui.theme.main = "#00b0ff";
