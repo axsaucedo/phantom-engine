@@ -748,7 +748,7 @@ impl Reader {
         // One part of the condition must be enough by itself: one name that counts, and numbers. Less than the smaller of two is less than each.
         let mut parts: Vec<Vec<Tok>> = split(ends, "&&").iter().map(|p| p.to_vec()).collect();
         for p in parts.clone() {
-            if let Some(m) = p.iter().position(|t| t.is(&["min"])).filter(|m| *m > 0 && p[m - 1].is(&["<", "<="]) && close(&p, m + 1) == Some(p.len() - 1)) {
+            if let Some(m) = p.iter().position(|t| t.is(&["min"])).filter(|m| *m > 0 && p[m - 1].is(&["<", "<="]) && p.get(m + 1).is_some_and(|t| t.is(&["("])) && close(&p, m + 1) == Some(p.len() - 1)) {
                 parts.extend(split(&p[m + 2..p.len() - 1], ",").into_iter().map(|a| [&p[..m], a].concat()));
             }
         }
