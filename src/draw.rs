@@ -502,7 +502,7 @@ impl Piece {
 
 /// The room behind a piece, for its own ground and for that of the next one. As space behind a letter it falls away at the end of a line, so that code at the
 /// start of the next one stands where all lines begin.
-fn room(pieces: &[Piece], i: usize, size: f32) -> f32 {
+fn behind(pieces: &[Piece], i: usize, size: f32) -> f32 {
     pieces[i..].iter().take(2).filter(|p| p.back.is_some()).count() as f32 * PAD * size
 }
 
@@ -609,7 +609,7 @@ impl Letters {
         let mut b = ParagraphBuilder::new(&all, self.fonts.clone());
         if pieces.is_empty() { b.push_style(&style(size, &(w, family), 0.0)).add_text(text); }
         for (i, (p, f)) in pieces.iter().zip(&own).enumerate() {
-            let (cut, room) = (p.tail(), room(pieces, i, size));
+            let (cut, room) = (p.tail(), behind(pieces, i, size));
             let size = p.size.unwrap_or(size);
             b.push_style(&style(size, f, 0.0)).add_text(&p.text[..cut]).pop();
             if cut < p.text.len() { b.push_style(&style(size, f, room)).add_text(&p.text[cut..]).pop(); }
@@ -667,7 +667,7 @@ impl Letters {
                 let r = p.get_rects_for_range(a..b, RectHeightStyle::Tight, RectWidthStyle::Tight);
                 let (left, right) = r.iter().fold((f32::MAX, f32::MIN), |(a, b), t| (a.min(t.rect.left), b.max(t.rect.right)));
                 // The room behind its last letter is not its own.
-                let right = if b == to && piece.tail() < piece.text.len() { right - room(pieces, i, size) } else { right };
+                let right = if b == to && piece.tail() < piece.text.len() { right - behind(pieces, i, size) } else { right };
                 let top = l.baseline as f32 + dy - 0.98 * size;
                 if right > left { boxes.push((Rect::from_ltrb(left + dx, top, right + dx, top + 1.3 * size), i)) }
             }

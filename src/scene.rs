@@ -2,7 +2,7 @@
 use crate::draw::{self, Draw, Ink, Laid, Look, Pic, Piece};
 use crate::spin;
 use serde_json::{Map, Value};
-use skia_safe::{BlendMode, PaintCap, Path, PathBuilder, RRect, Rect};
+use skia_safe::{BlendMode, Contains, PaintCap, Path, PathBuilder, RRect, Rect};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -621,7 +621,7 @@ impl Scene {
             if !all[i].seen || all[i].alpha <= 0.0 || but.is_some_and(|b| (b..self.ends[b]).contains(&i)) { continue }
             // A link hears the hand where it stands, and the rest of its text only if somebody listens.
             let link = !self.nodes[i].pieces.is_empty() && local(i).is_some_and(|p| self.link_in(i, p, now).is_some());
-            let Some(h) = if link { Some(i) } else { self.round(i).find(|i| self.nodes[*i].hears) } else { continue };
+            let Some(h) = (if link { Some(i) } else { self.round(i).find(|i| self.nodes[*i].hears) }) else { continue };
             let (Some(p), n) = (local(i), &self.nodes[i]) else { continue };
             let inside = link || match n.kind() {
                 "group" | "image" | "shader" | "particles" => within(n, p),
@@ -649,7 +649,7 @@ impl Scene {
         let n = &self.nodes[i];
         if n.pieces.iter().all(|p| p.link.is_none()) { return None }
         let Some(Shape::Text(l)) = self.shape(n, now) else { return None };
-        l.boxes.iter().filter(|b| b.0.contains(p)).find_map(|b| n.pieces[b.1].link.clone())
+        l.boxes.iter().filter(|b| b.0.contains(skia_safe::Point::from(p))).find_map(|b| n.pieces[b.1].link.clone())
     }
 
     /// Where the link leads that a node has at a pixel.
