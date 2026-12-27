@@ -79,7 +79,7 @@ impl Play {
         if let Err(e) = self.draw.resize((w / by, h / by)) { self.scene.wrong = e }
         self.scene.paned(w as f32, h as f32);
         match &mut self.host {
-            Host::Script(s) => if let Err(e) = s.sized([w, h, cols, rows]) { (self.fault, self.scene.wrong) = (e.clone(), e) },
+            Host::Script(s) => if let Err(e) = s.sized([w, h, cols, rows], now) { (self.fault, self.scene.wrong) = (e.clone(), e) },
             Host::Program(p) => p.sized([w, h, cols, rows]),
         }
         self.told = self.told.min(now);
@@ -91,7 +91,7 @@ impl Play {
         if let Host::Program(_) = self.host && !w.rest && self.scene.fps > 0.0 && w.now - self.told >= 1.0 / self.scene.fps - 0.002 {
             let e = json!({"type": "frame", "t": w.now, "dt": w.now - self.told});
             self.told = w.now;
-            self.tell(&e);
+            self.tell(&e, w.now);
         }
         for _ in 0..4 {
             let got = match &mut self.host { Host::Script(s) => s.next(w), Host::Program(p) => p.next().map(|v| v.map(News::All)) };
@@ -131,8 +131,8 @@ impl Play {
         }
     }
 
-    fn tell(&mut self, e: &Value) {
-        let done = match &mut self.host { Host::Script(s) => s.tell(e), Host::Program(p) => p.tell(e) };
+    fn tell(&mut self, e: &Value, now: f32) {
+        let done = match &mut self.host { Host::Script(s) => s.tell(e, now), Host::Program(p) => p.tell(e) };
         if let Err(e) = done { (self.fault, self.scene.wrong) = (e.clone(), e) }
     }
 
@@ -143,7 +143,7 @@ impl Play {
     /// What the hand did at a pixel, told to the application. Gives back what was told, for the tests.
     fn hand(&mut self, e: &Event, now: f32) -> Vec<Value> {
         let mut out = vec![];
-        let mut say = |s: &mut Play, v: Value| { s.tell(&v); out.push(v) };
+        let mut say = |s: &mut Play, v: Value| { s.tell(&v, now); out.push(v) };
         let round = |v: f32| (v * 10.0).round() / 10.0;
         let size = self.draw.size;
         let id = |s: &Scene, x, y| s.hit(x, y, now, size).map(|i| s.nodes[i].id.clone());

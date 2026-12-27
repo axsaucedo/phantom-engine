@@ -121,6 +121,8 @@
     return c;
   };
 
+  // The time of what comes next. At rest the last frame is long ago, and a glide that begins with a key begins at the key.
+  global.__at = t => { now = t; };
   const tell = (n, e) => { for (let at = n; at; at = at.parent) { for (const f of at.handlers[e.type] ?? []) f(e, at); if (e.stopped) return; } };
   global.__event = json => {
     const e = JSON.parse(json);

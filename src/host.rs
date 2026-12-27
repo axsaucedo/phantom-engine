@@ -485,9 +485,14 @@ impl Script {
     }
 
     /// The pane has this size now. A script that runs hears of it if it is another one.
-    pub fn sized(&mut self, s: [u32; 4]) -> Result<(), String> {
+    pub fn sized(&mut self, s: [u32; 4], now: f32) -> Result<(), String> {
         if std::mem::replace(&mut self.screen, s) == s || self.began.is_none() || self.broken { return Ok(()) }
-        self.js.run(&format!("__screen({}, {}, {}, {})", s[0], s[1], s[2], s[3]), "resize.js").map(|_| ())
+        self.js.run(&format!("{}__screen({}, {}, {}, {})", self.at(now), s[0], s[1], s[2], s[3]), "resize.js").map(|_| ())
+    }
+
+    /// Says what time it is, before something that happened is told.
+    fn at(&self, now: f32) -> String {
+        format!("__at({});", now - self.began.map_or(now, |b| b.0))
     }
 
     /// Whether there is a reason to ask it although nothing moves and nothing happened: its file, one that it waits for, a command that ended, a timer.
@@ -526,7 +531,7 @@ impl Script {
         }
         if self.broken { return Ok(None) }
         let (began, start) = self.began.unwrap();
-        while let Some((id, what, said)) = JOBS.with(|j| j.borrow_mut().next(false)) { self.ended(id, what, said)? }
+        while let Some((id, what, said)) = JOBS.with(|j| j.borrow_mut().next(false)) { self.ended(id, what, said, w.now)? }
         if w.clock >= self.look {
             // Half a second is soon enough for an eye, and costs nothing.
             self.look = w.clock + 0.5;
@@ -548,7 +553,7 @@ impl Script {
                 let text = String::from_utf8_lossy(&text).into_owned();
                 if !heard(name.clone(), &text) { continue }
                 NEWS.set(true);
-                if wants { self.js.run(&format!("__file({})", json!(json!([name, text]).to_string())), "file.js")?; }
+                if wants { self.js.run(&format!("{}__file({})", self.at(w.now), json!(json!([name, text]).to_string())), "file.js")?; }
             }
         }
         self.js.run(&format!("__frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
@@ -578,21 +583,21 @@ impl Script {
         Ok(())
     }
 
-    fn ended(&mut self, id: u64, what: String, said: Result<String, String>) -> Result<(), String> {
+    fn ended(&mut self, id: u64, what: String, said: Result<String, String>, now: f32) -> Result<(), String> {
         let (ok, said) = match said { Ok(s) => (true, s), Err(e) => (false, e) };
         heard(what, &said);
-        self.js.run(&format!("__ran({})", json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
+        self.js.run(&format!("{}__ran({})", self.at(now), json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
     }
 
     /// Waits for the commands that run, which a test does before its clock goes on. Whether there were any.
     pub fn wait(&mut self) -> Result<bool, String> {
         let Some((id, what, said)) = JOBS.with(|j| j.borrow_mut().next(true)) else { return Ok(false) };
-        self.ended(id, what, said).inspect_err(|_| self.stop()).map(|_| true)
+        self.ended(id, what, said, self.seen).inspect_err(|_| self.stop()).map(|_| true)
     }
 
-    pub fn tell(&mut self, e: &Value) -> Result<(), String> {
+    pub fn tell(&mut self, e: &Value, now: f32) -> Result<(), String> {
         if self.broken { return Ok(()) }
-        let done = self.js.run(&format!("__event({})", json!(e.to_string())), "event.js").map(|_| ());
+        let done = self.js.run(&format!("{}__event({})", self.at(now), json!(e.to_string())), "event.js").map(|_| ());
         if STOPPED.get().is_some() { self.stop() }
         done
     }
