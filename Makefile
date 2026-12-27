@@ -16,8 +16,8 @@ setup: ## look whether all is there that the build needs. The build itself fetch
 build: ## build e2d into tmp/target/release
 	@sh $(CURDIR)/build.sh build
 
-run: build ## run an application in this pane: make run A=/path/of/app.js, F="--fps 30" for flags. Without A it is the board of the library
-	@$(E2D) $(F) $(or $(A),$(SPIKES)/play/show/board.js)
+run: build ## run an application in this pane: make run A=/path/of/app.js, F="--fps 30" for flags. Without A it is the gallery of the components
+	@$(E2D) $(F) $(or $(A),$(CURDIR)/apps/gallery/gallery.js)
 
 # Two at a time, but for those that measure time.
 home: build ## the orb and the map of your agents, in this pane. make tab opens it in a tab of its own, beside an agent

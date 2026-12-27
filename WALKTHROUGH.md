@@ -62,7 +62,7 @@ These are the decisions that shape everything else.
 
 ## 3. The interface
 
-**Did we build a JavaScript SDK?** No, if you mean a package that you install and import into a program of yours. It is the other way round: your file does not call e2d, e2d runs your file. About forty words are simply there in that file, such as `stage`, `circle`, `text` and `onFile`, as `document` is there in a web page. All of them are explained on **one page** of 127 lines, and that page is what an agent reads before it builds. It is the whole interface:
+**Did we build a JavaScript SDK?** No, if you mean a package that you install and import into a program of yours. It is the other way round: your file does not call e2d, e2d runs your file. About forty words are simply there in that file, such as `stage`, `circle`, `text` and `onFile`, as `document` is there in a web page. All of them are explained on **one page** of 130 lines, and that page is what an agent reads before it builds. It is the whole interface:
 
 ```sh
 tmp/target/release/e2d page
@@ -316,7 +316,7 @@ wrong: Error: a node has no event "clik". It has: click pointerdown pointerup wh
 There are two kinds.
 
 - **Tests of a project,** such as disk.test above. The agent that builds the project writes them.
-- **The 25 checks of the engine and the applications.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
+- **The 33 checks of the engine and the applications.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
 
 ### What is strong, and what is thin
 
@@ -391,7 +391,7 @@ The mark of who works turns. Hold and drag to move the map, and `Escape` brings 
 
 An ordinary morning of work has a change about every 30 seconds.
 
-Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The marks turn without a single new picture: their steps are sent once, and then only letters change. It has about 250 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
+Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The marks turn without a single new picture: their steps are sent once, and then only letters change. It has about 270 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
 
 ### Towers: can it carry a game?
 
@@ -405,7 +405,7 @@ make towers
 
 A tower defence game with three levels, a saved game and a table of results. A picture in the largest wave takes 5 to 6 milliseconds, so there is room.
 
-**Taught:** even a game is nearly half user interface. Buttons, lists, a text field and a table took about 315 of its 660 lines, and 10 of its 15 faults were there. That led to the components of part 10. [What it taught](.github/adrs/002-agent-tools/learnings/game-learnings.md).
+**Taught:** even a game is nearly half user interface. Buttons, lists, a text field and a table took about 315 of the 660 lines that it had then, and 10 of its 15 faults were there. That led to the components of part 10. [What it taught](.github/adrs/002-agent-tools/learnings/game-learnings.md).
 
 ### Home: is it good enough to be always on?
 
@@ -522,7 +522,7 @@ const save = ui.button("Save", { main: true, does: () => ui.dialog({ title: "Sav
 ui.app(ui.column([name, save], { pad: 20 }));
 ```
 
-They are 389 lines of JavaScript on top of the engine, and 72 lines in it. A second file has the parts of a map: a session, a link with lights, the orb, a board, the waiting mark and the counts. [All of them in pictures](.github/adrs/002-agent-tools/learnings/components.md), or by hand:
+They are about 390 lines of JavaScript on top of the engine. A second file has the parts of a map: a session, a link with lights, the orb, a board, the waiting mark and the counts. [All of them in pictures](.github/adrs/002-agent-tools/learnings/components.md), or by hand:
 
 ```sh
 make gallery
