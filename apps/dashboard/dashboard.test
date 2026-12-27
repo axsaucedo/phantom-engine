@@ -66,13 +66,20 @@ js made(l => l)
 wait 2500
 expect rest
 
-# What changes has a light that runs for a moment, one at a time however much changes, and then all rests.
-js but("grammar", { message: "Another word" })
-wait 100
-expect picture moves 900
-js (() => { const b = busy; but("wind", { message: "And another" }); return b === busy && b > performance.now(); })()
-wait 1500
+# Another word only fades in. Another state has a light that swells once, one at a time however much changes, and then all rests but the rings.
+js globalThis.light = id => node(id).skin.children.at(-1).children[0].children[0].glow.strength, globalThis.dull = light("grammar"), globalThis.b0 = busy, but("grammar", { message: "Another word" })
+wait 300
+js busy === b0 && light("grammar") === dull
+js but("grammar", { state: "done", waiting_since: 1798299990 })
+wait 500
+js busy > b0 && light("grammar") > dull + 0.3
+js (() => { const b = busy; but("wind", { state: "done", waiting_since: 1798299990 }); return b === busy && b > performance.now(); })()
+wait 1700
+js Math.abs(light("grammar") - dull) < 0.02
 expect rest
+expect picture moves 300
+# Nothing else that looks like motion stands on the map: a link that rests has no lights.
+js [...items.values()].every(i => !i.link || i.link.children.slice(1).every(d => !d.visible))
 js made(l => l)
 wait 2500
 
@@ -93,6 +100,42 @@ wait 300
 expect text "there is no pane to go to"
 wait 4500
 expect no text "there is no pane to go to"
+
+# Held and moved, the map goes with the hand, both ways and at once, and stays there. It opens and goes to nothing.
+js globalThis.home = [world.x, world.y], globalThis.went0 = notice.value, true
+down 700,1200
+move 703,1203
+js world.x === home[0] && world.y === home[1]
+move 900,1300
+js world.x === home[0] + 200 && world.y === home[1] + 100
+wait 400
+js chosen === null && over === null
+move 500,1000
+up 500,1000
+wait 2500
+js world.x === home[0] - 200 && world.y === home[1] - 200 && chosen === null && over === null && notice.value === went0
+# News leaves it there. What it shows can be opened there, and stays in the pane.
+js but("wind", { message: "Round 8" })
+wait 400
+js world.x === home[0] - 200 && world.y === home[1] - 200
+move session-grammar
+wait 500
+js node("grammar").chosen && world.y + node("grammar").y >= 0
+# However far it is pulled, a part of it stays.
+drag 1500,1950 20,300
+drag 1500,1950 20,300
+drag 1500,1950 20,300
+js [...items.values()].some(i => world.x + i.node.x + i.node.w >= 160) && [...items.values()].some(i => world.y + i.node.y + i.node.h >= 100)
+key Escape
+wait 400
+js world.x === home[0] && world.y === home[1]
+drag 700,1200 900,1300
+key n
+wait 400
+js world.x === home[0] && world.y === home[1] && chosen === "stations"
+key Escape
+move 1500,1950
+wait 500
 
 # n goes round those that wait, the longest first, then what broke. Escape lets go.
 key n

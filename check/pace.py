@@ -105,6 +105,18 @@ took.sort()
 ok(f"from the hand to the picture: half within {took[15]:.0f} ms, 95% within {took[28]:.0f}", took[15] < 40, took)
 p.type("\x03"); p.gone(); p.kill()
 
+# A key is answered at once, also while something glides, and does not wait for the next of 60 beats a second. The line below the picture tells which key a
+# picture knows of. Keys that come together are one picture. The quickest half counts, since a busy Mac is slower and never faster.
+p = Pane(script("const r = stage.add(rect({})); r.to({ x: 1000 }, 600000); let n = 0; on('key', () => { console.log('key' + ++n + '.'); });"))
+p.go(8, b"\x1b_Ga=T"); p.go(1)
+took = []
+for i in range(60):
+    p.go(0.05 + i % 16 / 1000); p.got, p.seen = b"", 0; t = time.time(); p.type("k"); p.go(1, b"key%d." % (i + 1)); took.append((time.time() - t) * 1000)
+took.sort()
+ok(f"from a key to its picture while something glides: a quarter within {took[15]:.1f} ms, half {took[30]:.1f}, 95% {took[57]:.1f}", took[30] < 9, took)
+p.go(0.5); p.got, p.seen = b"", 0; n = len(p.times); t = time.time(); p.type("k" * 60); p.go(3, b"key120."); ok(f"60 keys at once are {len(p.times) - n} pictures and take {(time.time() - t) * 1000:.0f} ms", len(p.times) - n <= 6 and time.time() - t < 0.2, len(p.times) - n)
+p.type("\x03"); p.gone(); p.kill()
+
 # A terminal that reads no picture holds up the pictures, and not what the hand does.
 f = folder() / "heard"
 p = Pane(script("stage.fps = 60; const r = stage.add(rect({})); onFrame(t => { r.x = t; }); on('key', e => writeText(args[0], e.key));"), str(f), blind=True)

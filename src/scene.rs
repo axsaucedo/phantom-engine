@@ -1,5 +1,6 @@
 //! A scene is a tree of nodes as JSON. This reads and checks it, and knows where each node is at a time and what lies under the pointer.
 use crate::draw::{self, Draw, Ink, Laid, Look, Pic};
+use crate::spin;
 use serde_json::{Map, Value};
 use skia_safe::{BlendMode, PaintCap, Path, PathBuilder, RRect, Rect};
 use std::collections::HashMap;
@@ -7,7 +8,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::SystemTime;
 
-const COMMON: &str = "id type x y rotation scale pivot alpha visible blend children interactive draggable glow animate transition data";
+const COMMON: &str = "id type x y rotation scale pivot alpha visible blend children interactive draggable glow animate transition spin data";
 const SHAPE: &str = "fill stroke strokeWidth dash dashOffset lineCap";
 const TYPES: [(&str, &str); 13] = [
     ("group", "width height clip"),
@@ -134,6 +135,8 @@ pub struct Node {
     hears: bool,
     drags: bool,
     pub clips: bool,
+    /// It turns round its pivot for ever, a twelfth of a round in a tenth of a second.
+    spins: bool,
     pub look: Look,
     /// A shape that no number of "animate" can change.
     path: Option<Path>,
@@ -170,6 +173,8 @@ pub struct Scene {
     images: HashMap<String, (Option<SystemTime>, Rc<Pic>)>,
     pub mouse: (f32, f32),
     pub wrong: String,
+    /// How many tenths of a second have passed, for what spins. It goes on when all else rests.
+    pub step: u32,
 }
 
 fn near<'a>(word: &str, all: &'a str) -> &'a str {
@@ -201,7 +206,7 @@ fn short(v: &Value) -> String {
 
 impl Scene {
     pub fn new() -> Scene {
-        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, soft: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new() }
+        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, soft: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new(), step: 0 }
     }
 
     /// Takes a new scene. One with a mistake is not taken, and what is wrong is said.
@@ -332,7 +337,7 @@ impl Scene {
                 "id" | "type" | "text" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" => ("a text", x.is_string()),
                 "children" | "points" => ("a list", x.is_array()),
                 "dash" => ("a list of numbers from 0 to 100000, such as [12, 8], and not all 0", numbers(x, 0, 1000) && x.as_array().unwrap().iter().all(|v| v.as_f64() >= Some(0.0)) && (x.as_array().unwrap().is_empty() || x.as_array().unwrap().iter().any(|v| v.as_f64() > Some(0.0)))),
-                "visible" | "interactive" | "draggable" | "clip" | "soft" => ("true or false", x.is_boolean()),
+                "visible" | "interactive" | "draggable" | "clip" | "soft" | "spin" => ("true or false", x.is_boolean()),
                 "fill" | "stroke" | "background" => ("a colour or a gradient", x.is_string() || x.is_object() || x.is_number()),
                 "color" | "colorEnd" => ("a colour, since sparks have no gradient", x.is_string() || x.is_number()),
                 "scale" => ("a number or [x, y], up to 100000", x.is_number() || numbers(x, 2, 2)),
@@ -432,7 +437,7 @@ impl Scene {
         Ok(Node {
             id: text("id").unwrap_or("").into(), v, kind, n, anims, glides: vec![], since: 0.0, path, pic, values,
             pivot: o.get("pivot").and_then(Value::as_array).map_or((0.0, 0.0), |a| (a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32)),
-            visible: is("visible").unwrap_or(true), drags: is("draggable").unwrap_or(false), hears: is("interactive").unwrap_or(false) || is("draggable").unwrap_or(false), clips: is("clip").unwrap_or(false),
+            visible: is("visible").unwrap_or(true), drags: is("draggable").unwrap_or(false), hears: is("interactive").unwrap_or(false) || is("draggable").unwrap_or(false), clips: is("clip").unwrap_or(false), spins: is("spin").unwrap_or(false),
             look: Look { fill, stroke, glow, dash, cap, blend: text("blend").map(draw::blend).transpose().map_err(say)? },
         })
     }
@@ -537,7 +542,8 @@ impl Scene {
 
     fn own(&self, n: &Node, now: f32) -> At {
         let f = |k: usize| self.num(n, k, now);
-        let (sin, cos) = f(TURN).to_radians().sin_cos();
+        let spun = if n.spins { (self.step % spin::STEPS) as f32 * 360.0 / spin::STEPS as f32 } else { 0.0 };
+        let (sin, cos) = (f(TURN) + spun).to_radians().sin_cos();
         let (sx, sy, (px, py)) = (f(SCALE), f(SCALE_Y), n.pivot);
         let (a, b, c, d) = if sin == 0.0 { (sx * cos, 0.0, 0.0, sy * cos) } else { (sx * cos, sx * sin, -sy * sin, sy * cos) };
         At { a, b, c, d, x: f(X) - a * px - c * py, y: f(Y) - b * px - d * py }
@@ -554,6 +560,21 @@ impl Scene {
             out.push(Place { at, alpha: alpha * self.num(n, ALPHA, now).clamp(0.0, 1.0), seen: seen && n.visible, blend: n.look.blend.unwrap_or(blend) });
         }
         out
+    }
+
+    /// The boxes in the picture in which something that is seen spins, with its light.
+    pub fn spins(&self, now: f32, size: (i32, i32)) -> Vec<Rect> {
+        if !self.nodes.iter().any(|n| n.spins) { return vec![] }
+        let all = self.places(now, size);
+        (0..self.nodes.len()).filter(|i| self.nodes[*i].spins && all[*i].seen && all[*i].alpha > 0.0).map(|i| {
+            let (x, y) = all[i].at.map(self.nodes[i].pivot.0, self.nodes[i].pivot.1);
+            let far = (i..self.ends[i]).filter_map(|j| {
+                let (n, at) = (&self.nodes[j], &all[j].at);
+                let (b, wide) = (self.shape(n, now)?.bounds(), n.look.glow.as_ref().map_or(0.0, |g| g.1) + if n.look.stroke.is_some() { self.num(n, STROKE, now) } else { 0.0 });
+                Some([(b.left, b.top), (b.right, b.top), (b.left, b.bottom), (b.right, b.bottom)].iter().map(|c| { let p = at.map(c.0, c.1); (p.0 - x).hypot(p.1 - y) }).fold(0.0, f32::max) + wide * at.grow() + 1.0)
+            }).fold(0.0, f32::max);
+            Rect::from_ltrb(x - far, y - far, x + far, y + far)
+        }).collect()
     }
 
     /// Whether something moves by itself, and whether something glides to an end, which is seen better.

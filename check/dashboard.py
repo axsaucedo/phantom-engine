@@ -49,7 +49,8 @@ ok("at rest nothing is drawn in 20 s", n == 0, n)
 for i in range(5):
     put(changed(lambda q: q.update(session=f"other{i}", tab=q["tab"] + i, waiting_since=q["waiting_since"] and q["waiting_since"] + i % 2)))
     n = drawn(p, 1); ok(f"a change that nobody sees, {i + 1}, draws nothing", n == 0, n)
-# A change is a glide of 200 ms and a light that runs for about a second and a half, and then nothing.
+# A change is a glide of 200 ms, and for another state a light that swells for about a second and a half. Then the rings of who works are drawn for one round of 1.2 s,
+# and from then on they turn without a picture (check/spin.py).
 def burst(seconds):
     n = len(p.times); p.go(seconds); t = p.times[n:]
     return len(t), (t[-1] - t[0] if t else 0)
@@ -57,12 +58,12 @@ a = changed(lambda q: None); a[2]["message"] = "Runs the last ten"; put(a)
 n, span = burst(3.5); ok(f"other words draw {n} pictures in {span:.1f} s", n >= 3 and span < 2.6, (n, span))
 n = drawn(p, 3); ok("  and then it rests", n == 0, n)
 a[6].update(state="blocked", waiting_since=NOW, kind="question", message="Which of the two?"); put(a)
-n, span = burst(3.5); ok(f"one that begins to wait draws {n} pictures in {span:.1f} s", n >= 3 and span < 2.6, (n, span))
+n, span = burst(5); ok(f"one that begins to wait draws {n} pictures in {span:.1f} s", n >= 3 and span < 3.9, (n, span))
 n = drawn(p, 3); ok("  and then it rests", n == 0, n)
 n, span = burst(max(1, began + 66 - time.time()))
-ok(f"the minute is one glide of the ages: {n} pictures in {span * 1000:.0f} ms", 1 <= n and span < 0.5, (n, span))
+ok(f"the minute is one glide of the ages: {n} pictures in {span * 1000:.0f} ms", 1 <= n and span < 1.8, (n, span))
 for size in [(40, 20), (211, 64), (60, 40), (41, 21), (105, 61)]: p.size(*size); p.go(0.15)
-p.go(1.5); ok("sizes that follow each other end in the right one", p.picture()[:2] == (105 * 16, 60 * 33), p.picture()[:2])
+p.go(2.5); ok("sizes that follow each other end in the right one", p.picture()[:2] == (105 * 16, 60 * 33), p.picture()[:2])
 n = drawn(p, 2); ok("  and it rests again", n == 0, n)
 # The hand: nothing over empty ground or within one session, and never more than 20 pictures a second, whatever it passes over.
 def hand(p, seconds, where):
@@ -73,9 +74,14 @@ hand(p, 0.5, lambda i: (1200, 60)); p.go(0.5)
 n = hand(p, 2, lambda i: (1100 + i % 100, 40 + i % 60)); ok("a pointer over empty ground draws nothing", n == 0, n)
 n = hand(p, 2, lambda i: (1300 + i % 100, 1820 + i % 60)); ok("  nor on the empty ground of the map", n == 0, n)
 n = len(p.times); hand(p, 2, lambda i: (60 + i % 100, 1000 + i % 10)); t = p.times[n:]
-ok(f"within one session its card opens once: {len(t)} pictures in {(t[-1] - t[0]) * 1000 if t else 0:.0f} ms", t and t[-1] - t[0] < 0.5, t)
-n = len(p.times); p.mouse("move", 1200, 60); p.go(1); t = p.times[n:]
-ok(f"  and when it rests on empty ground the card closes: {len(t)} pictures in {(t[-1] - t[0]) * 1000 if t else 0:.0f} ms", t and t[-1] - t[0] < 0.5, t)
+ok(f"within one session its card opens once: {len(t)} pictures in {(t[-1] - t[0]) * 1000 if t else 0:.0f} ms", t and t[-1] - t[0] < 1.8, t)
+n = len(p.times); p.mouse("move", 1200, 60); p.go(2.5); t = p.times[n:]
+ok(f"  and when it rests on empty ground the card closes: {len(t)} pictures in {(t[-1] - t[0]) * 1000 if t else 0:.0f} ms", t and t[-1] - t[0] < 1.8, t)
+# A hand that holds the map takes it along: a picture for nearly each move, and the last one is where it was let go.
+n = len(p.times); p.mouse("down", 1300, 1820)
+for i in range(30): p.mouse("drag", 1300 - i * 8, 1820 - i * 5); p.go(1 / 60)
+n = len(p.times) - n; p.mouse("up", 1300 - 232, 1820 - 145); ok(f"30 moves of a hand that holds the map draw {n} pictures", n >= 10, n)
+p.type("\x1b"); p.go(3)
 # It is looked at after 50 ms and again after 100: by then this one is 540 pixels further down, on another card or on none.
 n = hand(p, 2, lambda i: (500, 300 + i % 16 * 90)); ok("a pointer that passes over the sessions draws nothing", n == 0, n)
 p.type("q"); ok("q ends it", p.gone() and p.code == 0, p.code); p.kill()
@@ -112,7 +118,7 @@ try:
     tell("beta", "blocked:kind=question", "Which one?"); t, n = time.time(), len(p.times)
     while len(p.times) == n and time.time() < t + 5: p.go(0.02)
     ok(f"one that asks is seen after {time.time() - t:.1f} s", len(p.times) > n and time.time() - t < 2.6)
-    p.go(3); n = drawn(p, 12); ok("  and nothing is drawn after its light has run, though ph says the second anew", n == 0, n)
+    p.go(5); n = drawn(p, 12); ok("  and nothing is drawn after its light has run, though ph says the second anew", n == 0, n)
     ph("focus", "gamma"); p.go(0.5); p.type("n"); p.go(0.5); p.type("\r"); p.go(1.5)
     ok("n and Enter go to who waits", front() == ["beta"], front())
     p.type("\x03"); ok("ctrl-c ends it", p.gone()); p.kill()

@@ -33,6 +33,8 @@ pub struct Pane {
     pub cell: (u32, u32),
     /// Whether the terminal told us the size of a cell, or it is a guess.
     pub cell_known: bool,
+    /// The pane in pixels, as it was said last.
+    pixels: (u16, u16),
     pub sent: usize,
     heard: Receiver<(Vec<u8>, Instant)>,
     held: Vec<u8>,
@@ -134,12 +136,12 @@ impl Pane {
         std::fs::create_dir_all(&folder).expect("a folder for the pictures");
         let folder = folder.canonicalize().unwrap();
         let _ = BEFORE.set((before, folder.clone()));
-        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, sent: 0, heard, held: vec![], looked: 0, ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), open_files: HashMap::new(), tells: false };
+        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, pixels: (0, 0), sent: 0, heard, held: vec![], looked: 0, ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), open_files: HashMap::new(), tells: false };
         let probe = p.folder.join("probe");
         let _ = std::fs::write(&probe, "x");
         send_off(&probe);
         p.tells = !was_read(&probe) && std::fs::read(&probe).is_ok() && was_read(&probe);
-        (p.cols, p.rows) = size();
+        ((p.cols, p.rows), p.pixels) = size();
         p.write(ON);
         p.write("\x1b[16t");
         // The answer comes in the first moments or not at all. It is no event, so next() waits on after it: a longer wait here is lost at each start.
@@ -167,8 +169,9 @@ impl Pane {
     pub fn places(id: u32, x: u32, y: u32, c: u32, r: u32) -> String {
         let mut s = format!("\x1b[38;2;{};{};{}m", id >> 16 & 255, id >> 8 & 255, id & 255);
         for row in 0..r {
-            s += &format!("\x1b[{};{}H\u{10eeee}{}{}", y + row + 1, x + 1, mark(row), mark(0));
-            s.extend(std::iter::repeat_n('\u{10eeee}', c as usize - 1));
+            s += &format!("\x1b[{};{}H", y + row + 1, x + 1);
+            // Each cell says its own place, since what spins takes some out of the middle of a row. Beyond the marks it follows the one before.
+            for col in 0..c { if col < 297 { cell(&mut s, row, col) } else { s.push('\u{10eeee}') } }
         }
         s + "\x1b[0m"
     }
@@ -191,6 +194,13 @@ impl Pane {
         }
         let path = (0..most).map(|n| self.folder.join(format!("{id}-{n}.rgba"))).find(|p| sent.iter().all(|s| s.0 != *p));
         path.map(|p| self.open_files.insert(id, p)).is_some()
+    }
+
+    pub fn heard_all(&self) -> bool { self.ready.is_empty() }
+
+    /// Whether the terminal has read the last picture, as far as anybody can tell. After a second it is taken for read.
+    pub fn taken(&self, id: u32) -> bool {
+        self.sent_files.get(&id).and_then(|s| s.back()).is_none_or(|s| self.tells && was_read(&s.0) || s.1.elapsed() > Duration::from_secs(1))
     }
 
     /// The file of the next picture itself, as memory that starts at a page, for who writes it in place. free() has said that there is one.
@@ -256,7 +266,9 @@ impl Pane {
             if self.cell_known && !self.ready.is_empty() {
                 return Some(self.ready.remove(0));
             }
-            let now = size();
+            let (now, pixels) = size();
+            // The letters can get another size while their number stays, as when another terminal looks at the same ph. The answer says whether it is so.
+            if std::mem::replace(&mut self.pixels, pixels) != pixels && now == (self.cols, self.rows) { self.write("\x1b[16t") }
             if now != (self.cols, self.rows) && now.0 > 0 {
                 (self.cols, self.rows) = now;
                 // Another size of the letters gives another number of cells.
@@ -379,13 +391,19 @@ fn was_read(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.atime() > 0)
 }
 
-fn size() -> (u32, u32) {
+/// Columns and rows, and all of it in pixels, which is 0 where a terminal does not say.
+fn size() -> ((u32, u32), (u16, u16)) {
     // SAFETY: the call fills a struct of its own.
     unsafe {
         let mut w: libc::winsize = std::mem::zeroed();
         libc::ioctl(1, libc::TIOCGWINSZ, &mut w);
-        (w.ws_col as u32, w.ws_row as u32)
+        ((w.ws_col as u32, w.ws_row as u32), (w.ws_xpixel, w.ws_ypixel))
     }
+}
+
+/// A character that stands for one cell of a picture.
+pub fn cell(out: &mut String, row: u32, col: u32) {
+    out.extend(['\u{10eeee}', mark(row), mark(col)]);
 }
 
 /// The protocol's marks for a row or a column: all 297. A picture of more rows has no way to say so.
