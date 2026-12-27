@@ -1,26 +1,112 @@
-# engine-2d
+<!-- banner -->
+# phantom-engine
 
-`e2d` draws a living 2D scene in a pane of a terminal: smooth shapes, letters and light on the graphics card, with a hand that can point, click, drag and scroll. The engine is written in Rust and draws with Skia. What you write for it is one JavaScript file, which the engine runs inside itself, or a program in any language that prints its scene as lines of JSON. It is made for ph in Ghostty on a Mac with an Apple chip.
+A 2D engine that draws a living scene in a pane of a terminal: smooth shapes, text of every script, light and shaders on the graphics card, with a hand that can point, click, drag and scroll. The engine is one program, `e2d`, written in Rust on Skia. What you write for it is one JavaScript file, or a program in any language that prints its scene as lines of JSON.
+
+![Three applications: disk glides into a folder and out, timeline zooms into two days of sessions, and the dashboard shows 26 sessions as a map that is dragged and brought back.](docs/apps.webp)
 
 ```js
 const ball = stage.add(circle({ x: 800, y: 400, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
 ball.on("click", () => ball.to({ scale: 1.4 }, 200));
 ```
 
-**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md).**
+## What you need
 
-Four projects stand on it. In a pane of ph:
+- A Mac with an Apple chip. The engine speaks to Metal and to the JavaScript that macOS has built in, so it builds nowhere else. That is a choice.
+- [Rust](https://rustup.rs). It was built with 1.95.
+- A terminal that shows pictures by the graphics protocol of kitty, with its placeholder characters, and tells the mouse to the pixel. **It was tried only in ph, a terminal multiplexer for agent sessions, inside [Ghostty](https://ghostty.org).** Ghostty alone should work, and nobody has tried it.
+- Python 3 for the applications disk, timeline and monitor. The checks and the films also need numpy and Pillow.
+
+`e2d look` and `e2d test` draw without a screen, so they work in any terminal.
+
+## Install and try
 
 ```sh
-make -C engine-2d tab        # an agent at the left, and at the right the orb and the map of all agents
-make -C engine-2d timeline   # what the agents did over hours and days
-make -C engine-2d disk       # where the space of a folder goes
-make -C engine-2d monitor    # a run of make as it happens
+git clone https://github.com/axsaucedo/phantom-engine
+cd phantom-engine
+make setup     # once: fetches what the build needs into tmp/
+make build     # tmp/target/release/e2d
 ```
 
-- `docs/PAGE.md`, or `e2d page`, is all that a person or an agent needs to write for it.
-- `e2d look app.js` gives one picture with moments, sizes and hints, and `e2d test app.js` tries it by commands. So an agent sees what it made.
-- `apps/` has the projects, each with a README, `lib/widgets.js` has cards, links and boards, and `check/` has the checks: `make test`.
-- `.github/adrs/001-engine-2d/` says why it is as it is, and `STATUS.md` where it stands.
+In any terminal, a picture of a scene at several moments and sizes, with hints at what is wrong:
 
-The build is offline and takes its parts from `tmp/`, where the approved downloads lie. A fresh copy of the repository has none of them: `make setup` says what is missing.
+```sh
+tmp/target/release/e2d --out tmp/look.png look docs/ball.js
+```
+
+In a pane of ph in Ghostty, the real thing. Ctrl-c ends each:
+
+```sh
+make run A=docs/ball.js                             # a ball that bounces. Save the file, and it starts anew
+make gallery                                        # every component, page by page
+make towers                                         # a tower defence game
+make home A="--data apps/home/agents/12.json"       # the orb and the map, with twelve made-up agents
+make disk A=apps/disk/made.json                     # where the space of a folder goes, with a made-up folder
+make timeline A="--data apps/timeline/sample.json"  # what agents did over two days, made up
+make monitor                                        # a made build as it happens
+```
+
+[WALKTHROUGH.md](WALKTHROUGH.md) explains the idea, the interface and each application, with pictures. [docs/PAGE.md](docs/PAGE.md) is the whole interface on one page, and `e2d page` prints it.
+
+## What is built on it
+
+![A tower defence game: three towers are placed beside the road, and two waves come at double speed.](docs/towers.webp)
+
+Every picture of these films was drawn by the engine itself, without a screen, from the keys and clicks in [docs/film.py](docs/film.py). `make film` draws them again. All names and numbers in them are made up.
+
+| Application | What it is | Needs |
+|---|---|---|
+| [home](apps/home/README.md) | the agents of ph as an orb and a map | ph, or a made list |
+| [dashboard](apps/dashboard/README.md) | the sessions of ph as a map, and who waits | ph, or a made list |
+| [timeline](apps/timeline/README.md) | the sessions of Claude Code over hours and days | session files under `~/.claude/projects`, or a made file |
+| [disk](apps/disk/README.md) | where the space of a folder goes | the scanner [disk-usage](https://github.com/axsaucedo/phootprint), or a saved export of ncdu |
+| [monitor](apps/monitor/README.md) | a run of make as it happens | make |
+| [towers](apps/towers/README.md) | a tower defence game with three levels | nothing |
+
+## What works
+
+- Shapes with the words of SVG and CSS: rectangles, circles, arcs, lines, polygons, any path, gradients, dashes, glow and blend modes
+- Text of all scripts, wrapped and measured, images, particles, and a canvas as in a browser
+- Shaders written as on Shadertoy, read before they run so that one without an end cannot stop the screen
+- Events on any node: click, drag and drop, wheel, keys, paste. A node with `draggable: true` follows the hand by itself
+- Motion by `to`, by `animate` without code, or in each frame. Nothing is drawn and nothing is spent while nothing moves
+- Files that are watched, programs that are run, and a second door for any language: print the scene as JSON
+- Components in JavaScript on top: buttons, fields, lists, menus, dialogs, cards, links and boards
+- `e2d look` and `e2d test`, with which an author, or an agent, sees and tries its own work without a screen
+
+## What is missing on purpose
+
+- Any system but macOS on an Apple chip
+- Sound, physics and 3D
+- A fence round scripts. See the next part
+- Copying or selecting text in a scene. Paste works
+- A library for Python. A program in another language prints JSON and gets less than a script: no `onFrame`, and it cannot ask how wide a word is
+
+Not there yet: it does not know when a key is let go, tmux is not supported, and no terminal but ph in Ghostty was tried.
+
+## Take care: an application is a program
+
+A JavaScript file that e2d runs has all the rights of whoever runs it: it can start any program, read and write any file, and read the environment, and it is read again each time the file changes. So run somebody else's application as you would run their shell script, and read it first. A program behind `e2d run` has the same rights. Only the scene that it prints is data.
+
+## How it is checked
+
+`make test` runs 33 checks in `check/`. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
+
+The last full run on record is of 27 December 2026, at commit `385a545`: all passed, with `pace`, `tears` and `timeline` run on their own.
+
+- Some checks are timed. `pace`, `tears` and `timeline` can fail on a busy machine, so run them alone then.
+- `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and say "skip" without it. `disk_scan` needs disk-usage.
+- Whether a scene looks right and whether dragging feels right, no check can say.
+- The tests of an application find what its author thought of. So each application was also tried with odd data by a reader who had not built it.
+
+```sh
+make test            # about ten minutes
+make test C=guard    # one check
+make lint            # clippy
+```
+
+[adrs/](adrs/README.md) has the architecture as it is today, and [.github/adrs/](.github/adrs/README.md) the notebook of how it came to be.
+
+## License
+
+[Apache-2.0](LICENSE). The engine draws with [Skia](https://skia.org) and runs scripts in JavaScriptCore, and is not part of either project. [NOTICE](NOTICE) says what comes from where.
