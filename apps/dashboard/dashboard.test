@@ -67,7 +67,7 @@ wait 2500
 expect rest
 
 # Another word only fades in. Another state has a light that swells once, one at a time however much changes, and then all rests but the rings.
-js globalThis.light = id => node(id).skin.children.at(-1).children[0].children[0].glow.strength, globalThis.dull = light("grammar"), globalThis.b0 = busy, but("grammar", { message: "Another word" })
+js globalThis.light = id => node(id).skin.children.at(-1).children[0].glow.strength, globalThis.dull = light("grammar"), globalThis.b0 = busy, but("grammar", { message: "Another word" })
 wait 300
 js busy === b0 && light("grammar") === dull
 js but("grammar", { state: "done", waiting_since: 1798299990 })
