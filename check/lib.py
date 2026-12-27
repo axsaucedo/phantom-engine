@@ -162,13 +162,14 @@ class Pane:
         if self.code is None:
             try:
                 os.kill(self.pid, signal.SIGKILL)
-                os.waitpid(self.pid, 0)
             except ProcessLookupError:
                 pass
+        # Closed before the wait: a program is not gone on macOS while its last words to the terminal are unread, and nobody reads them any more.
         try:
             os.close(self.fd)
         except OSError:
             pass
+        if self.code is None: os.waitpid(self.pid, 0)
 
 def there(pid):
     """Whether a process is there and is not a dead one that nobody took away."""

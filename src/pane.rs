@@ -85,6 +85,20 @@ pub fn leave() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
+/// Whether there is a terminal, and not a test.
+pub fn shown() -> bool {
+    BEFORE.get().is_some()
+}
+
+/// Hands a text to the clipboard of the terminal, which works from another machine too. Says whether there is a terminal.
+pub fn copy(text: &str) -> bool {
+    if shown() {
+        let mut out = std::io::stdout().lock();
+        let _ = write!(out, "\x1b]52;c;{}\x1b\\", base64(text.as_bytes())).and_then(|_| out.flush());
+    }
+    shown()
+}
+
 /// A folder for the pictures of this program.
 fn folder() -> PathBuf {
     let tmp = std::env::temp_dir().join("e2d");
