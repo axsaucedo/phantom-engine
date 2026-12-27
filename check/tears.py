@@ -8,20 +8,23 @@ Where the expected answers come from:
 - Whole: stamp.js paints its own number into each row of the left half, and the number of the row into the right. So a picture has one number, and
   row y says y more than the first. That is our own rule. For any other program: a file reads the same before and after the terminal has read it.
 - In place: the kitty graphics protocol. A placeholder cell says its row and column of the picture by marks from the protocol's list (here
-  read from ph's own copy of it), so cell x, y of a picture that begins at x0, y0 has to say y - y0 and x - x0, and s by v pixels have
+  read from the table in src/pane.rs), so cell x, y of a picture that begins at x0, y0 has to say y - y0 and x - x0, and s by v pixels have
   to be c by r cells of the size that the terminal gave.
 - Never far behind: our own rule. What is shown is at most a few pictures older than what the program has made.
 """
-import fcntl, os, pathlib, re, struct, sys, termios, threading, time
+import fcntl, os, pathlib, re, shutil, struct, sys, termios, threading, time
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".github/adrs/001-engine-2d/research/spikes/shared"))
 import measure
+# The checks that import this file need a real ph too. Without one they say so and count as passed, since there is nothing they could try.
+measure.PH = pathlib.Path(shutil.which("ph") or measure.PH)
+if not measure.PH.exists(): print("skip  there is no ph on this machine"); sys.exit(0)
 
 PLAY = sys.argv[1] if len(sys.argv) > 1 else ROOT / "tmp/target/release/e2d"
 SKIA = sys.argv[2] if len(sys.argv) > 2 else ROOT / "tmp/skia-target/release/skia"
 PLACE = "\U0010eeee"
-LIST = pathlib.Path.home() / "Programming/agentic/agentic-multiplexer/src/pictures.rs"
-RANGES = re.search(r"MARKS: .*?= \[(.*?)\n\];", LIST.read_text(), re.S)[1]
+LIST = ROOT / "src/pane.rs"
+RANGES = re.search(r"RANGES: .*?= \[(.*?)\n    \];", LIST.read_text(), re.S)[1]
 MARKS = {chr(c): i for i, c in enumerate(c for a, b in re.findall(r"\((0x\w+), (0x\w+)\)", RANGES) for c in range(int(a, 16), int(b, 16) + 1))}
 assert len(MARKS) == 297, "the protocol has 297 marks"
 TOKEN = re.compile(rb"\x1b_G([^;\x1b]*);?([^\x1b]*)\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[([?<>=]?)([\d;:]*)[ ]?([@-~])|\x1b[^\[\]_P]|\x1bP[^\x1b]*\x1b\\|[^\x1b]+", re.S)

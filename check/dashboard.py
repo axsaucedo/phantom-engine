@@ -97,7 +97,7 @@ n = drawn(p, 5); ok("without a ph it says so once and rests", n == 0 and p.times
 p.type("\t"); ok("  and Tab ends it, for ph to show its list of tasks in the same pane", p.gone() and p.code == 0, p.code); p.kill()
 
 # A real ph, our own: its socket, its folder and its home are in tmp.
-PH = pathlib.Path.home() / ".local/bin/ph"
+PH = pathlib.Path(shutil.which("ph") or pathlib.Path.home() / ".local/bin/ph")
 if not PH.exists(): print("skip  there is no ph on this machine"); end()
 h = ROOT / f"tmp/d{os.getpid()}"; (h / "stores").mkdir(parents=True)
 del os.environ["DASHBOARD_NOW"]
