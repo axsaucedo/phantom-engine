@@ -1,5 +1,7 @@
 // Says of itself where each pixel belongs. Left of the middle: one colour for the whole picture, made from its number. Right: the number of the row.
 // It is larger than any window, so that no edge of the stage is seen.
+// The size is that of a photo in a frame, since the places below are made for it.
+stage.width = 1600; stage.height = 1000;
 let n = 0;
 // As often as it goes, since the terminal has to fall behind.
 stage.fps = 60;
