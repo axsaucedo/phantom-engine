@@ -15,13 +15,13 @@
 In a large ph pane. `ctrl-c` ends each, and `q` the last.
 
 ```sh
-make -C engine-2d spike-play A=orb/orb
-make -C engine-2d spike-play A=script/storm
-make -C engine-2d spike-play A=script/bricks
-make -C engine-2d spike-play A=canvas/panel
-make -C engine-2d spike-play A=show/board
-make -C engine-2d spike-play A=show/neon F=--neon
-make -C engine-2d spike-skia A=waves
+make -C . spike-play A=orb/orb
+make -C . spike-play A=script/storm
+make -C . spike-play A=script/bricks
+make -C . spike-play A=canvas/panel
+make -C . spike-play A=show/board
+make -C . spike-play A=show/neon F=--neon
+make -C . spike-skia A=waves
 ```
 
 Change `state` in `tmp/play/orb/mood.json` while the orb runs: `idle`, `working`, `blocked`, `done` or `error`.
@@ -147,8 +147,8 @@ One window of our own, about the size of yours, behind it, with its own ph and c
 - **What helps is fewer and smaller pictures.** The orb at 20 a second and half the size costs Ghostty 19% in place of 49. Clouds and light lose little by that, and letters do. Whether it looks good enough is for you to say:
 
 ```sh
-make -C engine-2d spike-play A=orb/orb F="--fps 20"
-make -C engine-2d spike-play A=orb/orb F="--fps 20 --half"
+make -C . spike-play A=orb/orb F="--fps 20"
+make -C . spike-play A=orb/orb F="--fps 20 --half"
 ```
 
 ## What a fresh worker found

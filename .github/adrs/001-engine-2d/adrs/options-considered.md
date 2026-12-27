@@ -5,10 +5,10 @@
 Look at these first, in a large ph pane. `ctrl-c` ends each, and `q` the last.
 
 ```sh
-make -C engine-2d spike-play A=orb/orb
-make -C engine-2d spike-play A=script/storm
-make -C engine-2d spike-play A=show/board
-make -C engine-2d spike-skia A=waves
+make -C . spike-play A=orb/orb
+make -C . spike-play A=script/storm
+make -C . spike-play A=show/board
+make -C . spike-skia A=waves
 ```
 
 ## ADR-001: what the engine is

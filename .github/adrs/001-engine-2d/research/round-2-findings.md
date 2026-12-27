@@ -97,10 +97,10 @@ A fresh worker tried to break `stage` for 12 minutes and found a fault in every 
 In a large ph pane, and `ctrl-c` ends each. They run on copies in `tmp/apps`.
 
 ```sh
-make -C engine-2d spike-app A=both
-make -C engine-2d spike-app A=ask
-make -C engine-2d spike-app A=map
-make -C engine-2d spike S=cost
+make -C . spike-app A=both
+make -C . spike-app A=ask
+make -C . spike-app A=map
+make -C . spike S=cost
 ```
 
 Save `tmp/apps/both.py` with a change while it runs, and the picture follows. The page that the workers got is `.github/adrs/001-engine-2d/research/spikes/stage/B.md`.

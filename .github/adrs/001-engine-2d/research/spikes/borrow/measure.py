@@ -5,7 +5,7 @@ Each program prints {"ms", "p95", "cpu"} for a frame. The start is a run of one 
 import json, os, pathlib, re, statistics, subprocess, sys, time
 
 HERE, OUT = pathlib.Path(__file__).resolve().parent, pathlib.Path(sys.argv[1])
-LOCK = pathlib.Path("tmp/measure.lock")
+LOCK = pathlib.Path(__file__).resolve().parents[6] / "tmp/measure.lock"
 LOOP = HERE.parent / "loop"
 if sys.argv[2] == "scene":
     # A name may carry words for the program after a colon: skia:gpu. WHAT is 0 the cards, 1 with the effect, 2 the waves.

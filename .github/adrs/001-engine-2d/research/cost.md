@@ -69,8 +69,8 @@ What does not:
 `cost/measure.py` starts one ph of its own, plays Ghostty and runs each way in turns, each time from a fresh start. The first row of each group is the same scene built with the drawing code from before this spike. "cost check" draws 180 frames with a card dragged over others, things that come and go, and lights. What the parts make together is at most 1 of 255 off from the whole picture. A check against the code from before was needed too: it found six empty rows that both new ways shared.
 
 ```sh
-make -C engine-2d spike S=cost
-make -C engine-2d spike S=cost A=check
+make -C . spike S=cost
+make -C . spike S=cost A=check
 ```
 
 ## What was not measured

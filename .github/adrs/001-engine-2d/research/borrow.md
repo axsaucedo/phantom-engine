@@ -133,8 +133,8 @@ In their place come about 250 lines, which is my estimate from the 230 of this s
 In a large pane of ph, `q` ends it. The program is built already, and works as long as this worktree stands:
 
 ```sh
-tmp/borrow/skia pane waves
-tmp/borrow/skia pane cards
+.github/worktrees/borrow/tmp/borrow/skia pane waves
+.github/worktrees/borrow/tmp/borrow/skia pane cards
 ```
 
 `build.sh` in `spikes/borrow` builds all, offline. `measure.py OUTDIR scene NAME...` times both scenes, `inpane.py TURNS SECONDS PROGRAM:ARG...` measures in a ph of its own, and `skia probe` tries shaders and an SVG, and `skia mix 20` compares the pixels of the mixed frame.

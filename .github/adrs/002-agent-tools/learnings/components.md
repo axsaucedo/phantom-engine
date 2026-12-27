@@ -2,7 +2,7 @@
 
 **Open the gallery.** It shows every component in all its states, and one of each that you can click and type into:
 
-    make -C engine-2d gallery
+    make -C . gallery
 
 Arrows or a click go from page to page. `q` ends it.
 

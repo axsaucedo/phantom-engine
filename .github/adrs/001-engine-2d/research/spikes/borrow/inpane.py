@@ -5,7 +5,7 @@ spec = importlib.util.spec_from_file_location("cost_measure", pathlib.Path(__fil
 cost = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cost)
 
-LOCK = pathlib.Path("tmp/measure.lock")
+LOCK = pathlib.Path(__file__).resolve().parents[6] / "tmp/measure.lock"
 until = time.time() + 900
 while True:
     try:

@@ -3,7 +3,7 @@
 set -e
 here=$(dirname "$(realpath "$0")")
 root=$(git -C "$here" rev-parse --show-toplevel)
-got=tmp
+got=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/tmp
 # Metal's bindings are in the cargo of this Mac and not among what was fetched, so a home of our own holds both.
 home=$root/tmp/home index=index.crates.io-1949cf8c6b5b557f
 if [ ! -d "$home" ]; then

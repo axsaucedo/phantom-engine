@@ -17,7 +17,7 @@ What each must do. They are written by fresh agents from the page alone.
 
 `apps/disk/disk.js`: the disk usage of a folder as nested blocks, as large as what they hold.
 
-- It asks `target/release/disk-usage --json FOLDER` (`DISK_USAGE` names another), which prints the export format of ncdu 1.2, and shows that it scans meanwhile. That repository is read only. `dsize` is the space on disk. A hard link counts once, as in ncdu.
+- It asks `disk-usage --json FOLDER` (`DISK_USAGE` names another), which prints the export format of ncdu 1.2, and shows that it scans meanwhile. That repository is read only. `dsize` is the space on disk. A hard link counts once, as in ncdu.
 - A folder can have millions of files and an export of hundreds of MB. So a small program of ours between (`apps/disk/scan.py`, Python's standard library, streaming) makes a tree of at most about 20,000 nodes of it: what is too small to see is summed up as "N smaller". The sums must be right to the byte.
 - Blocks are laid out as a squarified treemap, folders with their name and size on top, at least three levels deep, so that sizes can be compared by eye. The colour says the kind of file by a few quiet hues, and never amber, green or red.
 - A click or Enter glides into a folder, Escape or Backspace out of it, with the path above that can be clicked. The pointer shows the full path, size, share and number of files. Arrows go to the neighbour in that direction. `/` finds by name. `c` copies nothing and deletes nothing: it shows the path to copy.

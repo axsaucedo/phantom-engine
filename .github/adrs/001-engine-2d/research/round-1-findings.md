@@ -5,12 +5,12 @@ All five spikes run, on 2026-12-25, with no download. The short answer: **a smoo
 Try them in a ph pane, best with the pane as large as the window. Every one ends with `q`.
 
 ```sh
-make -C engine-2d spike S=feel
-make -C engine-2d spike S=agents
-make -C engine-2d spike S=agents A=fake
-make -C engine-2d spike S=vector
-make -C engine-2d spike S=ways
-make -C engine-2d spike S=mouse
+make -C . spike S=feel
+make -C . spike S=agents
+make -C . spike S=agents A=fake
+make -C . spike S=vector
+make -C . spike S=ways
+make -C . spike S=mouse
 ```
 
 ## How it is measured

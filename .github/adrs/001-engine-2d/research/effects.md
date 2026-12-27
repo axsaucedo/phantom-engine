@@ -92,9 +92,9 @@ I looked at shots of all routes side by side. The effects are the same to the ey
 `effects bench 30` takes turns between the routes for each effect, 3 times. The pane was measured with `cost/measure.py`, now with the share of the card from `ioreg`, as phactory's perf-100x-a does it. The load on 10 cores was 13 to 68, from other work on this Mac, so read differences under a tenth as none.
 
 ```sh
-make -C engine-2d spike S=effects A="3 g 30"
-make -C engine-2d spike S=effects A="bench 30"
-make -C engine-2d spike S=effects A=words
+make -C . spike S=effects A="3 g 30"
+make -C . spike S=effects A="bench 30"
+make -C . spike S=effects A=words
 ```
 
 These work once the branch is merged. Keys: 1 to 3 the route, 4 one core or four, `n g b p w l c m s` the effect, r rest, q ends. The mouse drags a card.

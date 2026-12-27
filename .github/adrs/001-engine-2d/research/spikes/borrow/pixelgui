@@ -4,4 +4,4 @@
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 export WRAP=${3-tmux} TERMINAL_BROWSER_FRAMES=${2:-inline} XDG_STATE_HOME="$root/tmp/pixelgui/state"
-exec ~/.pixi/bin/node "$here/pixelgui.js" "$root/tmp/pixelgui/node_modules" "$1"
+exec node "$here/pixelgui.js" "$root/tmp/pixelgui/node_modules" "$1"

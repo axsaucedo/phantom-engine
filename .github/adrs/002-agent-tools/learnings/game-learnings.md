@@ -8,7 +8,7 @@
 
 To play it, in a large pane:
 
-    make -C engine-2d towers
+    make -C . towers
 
 ## Your question
 

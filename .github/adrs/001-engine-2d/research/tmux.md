@@ -30,4 +30,4 @@ Tried with tmux 3.4 on a socket of its own with no config, behind a terminal tha
 - A picture that stands still is sent once a second, so it no longer costs nothing. What it costs Ghostty is not measured.
 - Over ssh it cannot work, since pictures go by file. That is by design and was not tried.
 
-Run it again: `python3 .github/adrs/001-engine-2d/research/spikes/tmux/tmux.py tmp/target/release/e2d`
+Run it again: `python3 .github/worktrees/tmux/.github/adrs/001-engine-2d/research/spikes/tmux/tmux.py .github/worktrees/tmux/tmp/target/release/e2d`

@@ -52,5 +52,5 @@ Findings with commands to run, rewritten ADRs and a rewritten `WHAT-IT-COULD-BE.
 3. When you have a minute, run this in a pane, since how it feels is still open and the interface builds on it:
 
 ```sh
-make -C engine-2d spike S=feel
+make -C . spike S=feel
 ```
