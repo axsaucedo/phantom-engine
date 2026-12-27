@@ -44,7 +44,8 @@
   for (const t of ["group", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "arc", "text", "image", "shader", "particles"]) global[t] = (p, k) => node(t, p, k);
   const stage = node("group", { id: "stage", width: 1600, height: 1000, background: "#0d0718" });
   global.stage = stage;
-  global.pointer = { x: 0, y: 0, down: false };
+  // Held here too, since a script may have something of its own by this name.
+  const pointer = global.pointer = { x: 0, y: 0, down: false }, screen = global.screen = {};
   global.onFrame = f => { if (typeof f !== "function") fail("onFrame needs a function"); frames.add(f); return () => frames.delete(f); };
   global.on = (event, f) => { if (typeof f !== "function") fail('on("' + event + '", f) needs a function'); if (!["click", "pointerdown", "pointerup", "pointermove", "wheel", "drag", "drop", "key", "paste", "resize"].includes(event)) fail('there is no event "' + event + '". There are: click pointerdown pointerup pointermove wheel drag drop key paste resize'); (heard[event] ??= []).push(f); };
   const timer = (f, ms, a, every) => { if (typeof f !== "function") fail("a timer needs a function"); timers.set(++count, { f: () => f(...a), at: clock + (+ms || 0) / 1000, every }); return count; };
@@ -72,7 +73,7 @@
   global.load = f => { call("load", f); };
   global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", String(s), fontSize, width, fontWeight, family);
   global.quit = (code = 0) => { call("quit", code); };
-  global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", String(s), fontSize, fontWeight, family);
+  const textWidth = global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", String(s), fontSize, fontWeight, family);
   // Each letter as it is seen: which part of the text it is, its place and width, and whether it is read to the left.
   global.textLetters = (s, fontSize = 24, fontWeight = 450, family = "") => call("letters", String(s), fontSize, fontWeight, family).map(([from, to, x, width, back]) => ({ from, to, x, width, back }));
 
