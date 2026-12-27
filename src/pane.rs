@@ -85,6 +85,24 @@ pub fn leave() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
+/// A folder for the pictures of this program.
+fn folder() -> PathBuf {
+    let tmp = std::env::temp_dir().join("e2d");
+    // Folders of programs that were killed and could not tidy up.
+    for f in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
+        let pid = f.file_name().to_str().and_then(|n| n.strip_prefix("pictures-")?.parse::<i32>().ok());
+        // SAFETY: signal 0 only asks whether the process is there.
+        if pid.is_some_and(|p| unsafe { libc::kill(p, 0) } != 0) {
+            let _ = std::fs::remove_dir_all(f.path());
+        }
+    }
+    let folder = tmp.join(format!("pictures-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).and_then(|()| folder.canonicalize()).unwrap_or_else(|e| {
+        eprintln!("no folder for the pictures at {}: {e}", folder.display());
+        std::process::exit(1)
+    })
+}
+
 impl Pane {
     pub fn open() -> Pane {
         // SAFETY: plain calls on our own standard input, with a struct that tcgetattr fills.
@@ -94,11 +112,16 @@ impl Pane {
                 eprintln!("this needs a terminal");
                 std::process::exit(1);
             }
-            let mut raw = t;
-            libc::cfmakeraw(&mut raw);
-            libc::tcsetattr(0, libc::TCSANOW, &raw);
             t
         };
+        let folder = folder();
+        let _ = BEFORE.set((before, folder.clone()));
+        // SAFETY: as above. Only now, when leave() knows how to give it back.
+        unsafe {
+            let mut raw = before;
+            libc::cfmakeraw(&mut raw);
+            libc::tcsetattr(0, libc::TCSANOW, &raw);
+        }
         // When the pane is closed the files of the pictures are taken away first. ph gives a program a second for that.
         extern "C" fn over(_: libc::c_int) {
             OVER.store(true, Ordering::Relaxed);
@@ -123,19 +146,6 @@ impl Pane {
                 }
             }
         });
-        let tmp = std::env::temp_dir().join("e2d");
-        // Folders of programs that were killed and could not tidy up.
-        for f in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
-            let pid = f.file_name().to_str().and_then(|n| n.strip_prefix("pictures-")?.parse::<i32>().ok());
-            // SAFETY: signal 0 only asks whether the process is there.
-            if pid.is_some_and(|p| unsafe { libc::kill(p, 0) } != 0) {
-                let _ = std::fs::remove_dir_all(f.path());
-            }
-        }
-        let folder = tmp.join(format!("pictures-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).expect("a folder for the pictures");
-        let folder = folder.canonicalize().unwrap();
-        let _ = BEFORE.set((before, folder.clone()));
         let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, pixels: (0, 0), sent: 0, heard, held: vec![], looked: 0, ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), open_files: HashMap::new(), tells: false };
         let probe = p.folder.join("probe");
         let _ = std::fs::write(&probe, "x");
