@@ -194,6 +194,11 @@ impl Pane {
         path.map(|p| self.open_files.insert(id, p)).is_some()
     }
 
+    /// Whether the terminal has read the last picture, as far as anybody can tell. After a second it is taken for read.
+    pub fn taken(&self, id: u32) -> bool {
+        self.sent_files.get(&id).and_then(|s| s.back()).is_none_or(|s| self.tells && was_read(&s.0) || s.1.elapsed() > Duration::from_secs(1))
+    }
+
     /// The file of the next picture itself, as memory that starts at a page, for who writes it in place. free() has said that there is one.
     pub fn room(&mut self, id: u32, long: usize) -> &mut [u8] {
         let path = self.open_files[&id].clone();

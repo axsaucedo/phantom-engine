@@ -298,8 +298,9 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 owed.get_or_insert(t);
                 owes = changed;
             } else if draw {
+                // A step follows the one before and not the clock, or a slow Mac would leave out the same ones again and again.
+                if tenth(t) != spun { play.scene.step += 1 }
                 (owed, owes, spun) = (None, false, tenth(t));
-                play.scene.step = spun;
                 let back = if changed { round.take().map(|r| r.back()) } else { None };
                 if changed { spins = !play.scene.spins(now, play.draw.size).is_empty() }
                 if spins && still && round.is_none() { round = spin::Round::new(&play.scene.spins(now, play.draw.size), (w, h), (cols, rows)) }
@@ -307,7 +308,7 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 // It lands in the file that the terminal reads.
                 let picture = p.room(1, (w * h * 4) as usize);
                 play.paint(now, picture);
-                if let Some(r) = &mut round { r.keep(spun, picture, w) }
+                if let Some(r) = &mut round { r.keep(play.scene.step, picture, w) }
                 let mut out = p.place(1, w, h, cols, rows) + &back.unwrap_or_default();
                 if std::mem::take(&mut fresh) {
                     out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows));
@@ -316,6 +317,7 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 spent += (began.elapsed().as_secs_f32() * 1000.0 - spent) * 0.1;
                 let log: String = LOG.with(|l| { let mut l = l.borrow_mut(); let keep = l.len().saturating_sub(1); l.drain(..keep); l.last().cloned().unwrap_or_default() }).chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
                 out += &p.line(&format!("{said} {spent:.1} ms a frame   ctrl-c ends   {log}"));
+                if let Some(s) = round.as_mut().and_then(|r| r.send(&mut p)) { out += &s }
                 p.frame(&out);
             }
             // When to go on: 60 times a second for a hand and what glides, 20 for what moves by itself or what the application asks for, and else
@@ -332,7 +334,7 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 if due.is_some_and(|d| t >= d) { break }
                 if spins && owed.is_none() && tenth(t) != spun {
                     let Some(r) = round.as_mut().filter(|r| r.whole()) else { break };
-                    if let Some(s) = r.letters(tenth(t), &mut p) { p.frame(&s) }
+                    if let Some(s) = r.letters(play.scene.step + 1, &mut p) { p.frame(&s); play.scene.step += 1 }
                     spun = tenth(t);
                 }
                 let rest = resting.is_some();

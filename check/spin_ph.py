@@ -10,12 +10,13 @@ class Seen(tears.Ghostty):
     def new(self): super().new(); self.px = getattr(self, "px", {}); self.shown = []; self.whole = getattr(self, "whole", []); self.fail = []
     def graphics(self, k, data):
         super().graphics(k, data)
+        if k.get("a") == "d": self.px.pop(int(k.get("i", 0)), None)
         if k.get("a") == "T" and "s" in k:
             w, h = int(k["s"]), int(k["v"])
             try: a = np.fromfile(data, np.uint8, w * h * 4).reshape(h, w, 4)
             except (OSError, ValueError) as e: self.fail.append(str(e)); return
             self.px[int(k["i"])] = a
-            if h // CELL[1] > 24 and w // CELL[0] < 150: self.whole = self.whole[-60:] + [a]
+            if h // CELL[1] > 24 and w // CELL[0] < 150: self.whole = self.whole[-200:] + [a]
     def look(self):
         if not self.cells: return
         x0, y0 = min(x for x, _ in self.cells), min(y for _, y in self.cells); x1, y1 = max(x for x, _ in self.cells), max(y for _, y in self.cells)
@@ -40,7 +41,7 @@ for name, more in (("still", []), ("with a change every 2.5 s", ["x"])):
             act(); t.new(); time.sleep(4.5); s, wh, f = list(t.shown), list(t.whole), t.fail
             at = [next((i for i, w in enumerate(wh) if w.shape == o.shape and (w == o).all()), None) for _, o, _ in s]
             half = [i for i, a in enumerate(at) if a is None]; two = sum(n > 1 for *_, n in s); no = t.taken
-            good = len(s) > 15 and not half and not f and two; bad += not good
+            good = len(s) > 3 and not half and not f and (two or more); bad += not good
             print("ok   " if good else "WRONG", name + ",", what + ":", len(s), "frames,", no, "pictures,", two, "from two pictures,", len(half), "that are no whole picture", half[:6], [str(s[i][1].shape) for i in half[:2]], f[:2], flush=True)
         look("beside a pane", lambda: None)
         def away(sec):

@@ -58,16 +58,19 @@ impl Round {
     }
     pub fn whole(&self) -> bool { self.have == (1 << STEPS) - 1 }
 
-    /// The letters of a step, and before the first ones the small picture. None while the terminal has not read the one before.
+    /// The small picture, once the round is whole and the terminal has read the one before.
+    pub fn send(&mut self, p: &mut Pane) -> Option<String> {
+        if self.sent || !self.whole() || !p.free(ID) { return None }
+        let (across, high) = (self.across(), self.high());
+        p.room(ID, self.kept.len()).copy_from_slice(&self.kept);
+        (self.sent, self.kept) = (true, vec![]);
+        Some(p.place(ID, (across * self.cell.0) as u32, (high * self.cell.1) as u32, across as u32, high as u32))
+    }
+    /// The letters of a step. None until the terminal has read the small picture: a busy one is shown the letters first, and with them a piece of the round before.
     pub fn letters(&mut self, step: u32, p: &mut Pane) -> Option<String> {
+        if !self.sent { return self.send(p) }
+        if !p.taken(ID) { return None }
         let mut out = String::new();
-        if !self.sent {
-            if !p.free(ID) { return None }
-            let (across, high) = (self.across(), self.high());
-            p.room(ID, self.kept.len()).copy_from_slice(&self.kept);
-            out = p.place(ID, (across * self.cell.0) as u32, (high * self.cell.1) as u32, across as u32, high as u32);
-            (self.sent, self.kept) = (true, vec![]);
-        }
         self.name(&mut out, ID, |i| { let (row, col) = self.at(i, step); (row as u32, col as u32) });
         Some(out)
     }
