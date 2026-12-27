@@ -365,6 +365,7 @@ fn put(c: &Canvas, s: &Shape, p: &Paint) {
     }
 }
 
+/// Unlike a plain text it has no shapes for very large letters, so those over 100 pixels are a little softer.
 /// A text of several styles: the grounds, the letters over them, and a thin line under each link.
 fn pieces(c: &Canvas, l: &Laid, n: &Node, size: f32, paint: &dyn Fn(&Ink) -> Paint) {
     let ink = |i: usize| n.pieces[i].fill.as_ref().or(n.look.fill.as_ref());

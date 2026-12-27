@@ -25,7 +25,7 @@ Branch `gaps`, worktree `.github/worktrees/gaps`. Session `e2d-gaps`. Brief: `~/
 
 ## Not done
 
-Marking text with the mouse, italic letters, a finished field of several lines in `ui.js`, and the hint for a node that lies outside a cut-off part.
+Marking text with the mouse, italic letters, a finished field of several lines in `ui.js`, and the hint for a node that lies outside a cut-off part. A text of several styles over 100 pixels large is drawn a little softer than a plain one.
 
 ## Instructions that hold
 
