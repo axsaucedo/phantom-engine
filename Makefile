@@ -40,7 +40,7 @@ monitor: build ## a made build as it happens. For yours: python3 <this folder>/a
 
 test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
 	@bad=0; printf '%s\n' $(or $(C),guard hit text letters paste told size moves ask judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers ui map spin gallery) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
-	for c in $(if $(C),,pace tears projects timeline dashboard); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
+	for c in $(if $(C),,pace tears spin_ph projects timeline dashboard); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
 
 lint: ## clippy, and every warning is a mistake
 	@sh $(CURDIR)/build.sh clippy -- -D warnings
