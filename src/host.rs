@@ -372,6 +372,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); own(&s(0)); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
         "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
         "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
+        "lines" => Ok(json!(crate::draw::lines(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, num(2, 1e5) as f32, s(4) == "mono"))),
         "tall" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
         "copy" => { if !crate::pane::copy(&s(0)) { LOG.with(|l| l.borrow_mut().push(format!("copied: {}", s(0)))) } Ok(Value::Null) }
         // A test only says what it would have opened.

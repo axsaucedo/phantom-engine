@@ -457,6 +457,18 @@ pub fn letters(text: &str, size: f32, weight: f32, mono: bool) -> Vec<(usize, us
     out
 }
 
+/// Where a text breaks that is wrapped in a width: from which unit of JavaScript to which, without the sign that ends a line, and how wide each line is.
+pub fn lines(text: &str, size: f32, weight: f32, width: f32, mono: bool) -> Vec<(usize, usize, f32)> {
+    let mut p = LETTERS.with(|l| l.borrow_mut().paragraph(text, size.clamp(0.1, 1e5), weight, 0.0, 1.3, 0, mono));
+    p.layout(width.max(1.0));
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let all: Vec<(usize, f32)> = p.get_line_metrics().iter().map(|l| (l.start_index.min(units.len()), l.width as f32)).collect();
+    if all.is_empty() { return vec![(0, units.len(), 0.0)] }
+    let ends = all.iter().skip(1).map(|l| l.0).chain([units.len()]).enumerate();
+    // The last line has no sign at its end, or there would be one more.
+    all.iter().zip(ends).map(|(l, (i, end))| (l.0, if i + 1 < all.len() && end > l.0 && units[end - 1] == b'\n' as u16 { end - 1 } else { end }, l.1)).collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn lay(text: &str, size: f32, weight: f32, width: Option<f32>, align: f32, tall: f32, most: usize, mono: bool) -> Rc<Laid> {
     LETTERS.with(|l| l.borrow_mut().lay(text, size, weight, width, align, tall, most, mono))

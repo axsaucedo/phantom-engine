@@ -83,6 +83,9 @@
   // Each letter as it is seen: which part of the text it is, its place and width, and whether it is read to the left.
   global.textLetters = (s, fontSize = 24, fontWeight = 450, family = "") => call("letters", String(s), fontSize, fontWeight, family).map(([from, to, x, width, back]) => ({ from, to, x, width, back }));
 
+  // Where a text breaks that is wrapped: each line as a part of it, without the sign that ends it, and its width.
+  global.textLines = (s, fontSize, width, fontWeight = 450, family = "") => call("lines", String(s), fontSize, width, fontWeight, family).map(([from, to, width]) => ({ from, to, width }));
+
   const eases = { linear: t => t, "ease-in": t => t ** 3, "ease-out": t => 1 - (1 - t) ** 3, "ease-in-out": t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2,
     bounce: t => { const [x, low] = t < 1 / 2.75 ? [t, 0] : t < 2 / 2.75 ? [t - 1.5 / 2.75, .75] : t < 2.5 / 2.75 ? [t - 2.25 / 2.75, .9375] : [t - 2.625 / 2.75, .984375]; return 7.5625 * x * x + low; },
     elastic: t => t === 0 || t === 1 ? t : 2 ** (-10 * t) * Math.sin((t * 10 - .75) * 2.0944) + 1 };
