@@ -76,6 +76,8 @@ BAD = {  # the text, and a word that the message must have, and the line
  "do": (W % "do { s += 0.1; } while (s < 1.0);", "do loop", 1),
  "do in the third line": ("// a\n// b\n" + W % "do { } while (true);", "do loop", 3),
  "for without anything": (W % "for (;;) { s += 0.1; }", "end of this loop", 1),
+ "the smaller of two without a bracket": (W % "for (int i = 0; i < min 3; i++) { s += 0.1; }", "end of this loop", 1),
+ "the smaller of two without an end": (W % "for (int i = 0; i < min; i++) { s += 0.1; }", "end of this loop", 1),
  "for without an end": (W % "for (int i = 0; ; i++) { s += 0.1; }", "end of this loop", 1),
  "true as the end": (W % "for (int i = 0; true; i++) { s += 0.1; }", "end of this loop", 1),
  "without a step": (W % "for (int i = 0; i < 10; ) { s += 0.1; }", "move the counter", 1),

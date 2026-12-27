@@ -10,8 +10,8 @@ help: ## list the targets
 
 E2D := $(CURDIR)/tmp/target/release/e2d
 
-setup: ## look whether all is there that the build needs. The build itself fetches the crates and Skia, unless E2D_VENDOR names a folder that has them
-	@cargo --version && python3 -c 'import numpy, PIL' && { [ -z "$(E2D_VENDOR)" ] || ls $(E2D_VENDOR)/downloads/skia/skia-binaries-*.tar.gz $(E2D_VENDOR)/resolve/home >/dev/null; } && echo "all is there"
+setup: ## look whether all is there that the build needs, and fetch once what is not: Skia, 16 MB, and the crates
+	@sh $(CURDIR)/build.sh setup
 
 build: ## build e2d into tmp/target/release
 	@sh $(CURDIR)/build.sh build
@@ -45,8 +45,8 @@ monitor: build ## a made build as it happens. For yours: python3 <this folder>/a
 	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/apps/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/apps/monitor/demo.mk) || :
 
 test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
-	@bad=0; printf '%s\n' $(or $(C),guard hit text letters paste told size moves ask judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers ui map spin gallery) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
-	for c in $(if $(C),,pace tears spin_ph projects timeline dashboard); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
+	@bad=0; printf '%s\n' $(or $(C),guard hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers ui map spin gallery) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
+	for c in $(if $(C),,pace glide tears spin_ph projects timeline dashboard); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
 
 lint: ## clippy, and every warning is a mistake
 	@sh $(CURDIR)/build.sh clippy -- -D warnings

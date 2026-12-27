@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """After every way to end: the terminal is as it was, the pictures are gone, and nothing that was started runs on. Expected: what a terminal program owes."""
-import re
+import re, shutil
 from lib import *
 
 OFF = [b"\x1b[?1049l", b"\x1b[?25h", b"\x1b[?1003l", b"\x1b[?1006l", b"\x1b[?1016l"]
@@ -63,6 +63,17 @@ p.kill()
 time.sleep(1)
 ok("e2d in a script ends with its pane", len(before) == 1 and not mine(), (before, mine()))
 for k in mine(): os.kill(k, signal.SIGKILL)
+
+# A fault in the engine itself. Somebody takes the folder of the pictures away, so it cannot write the next one, which is a panic. The terminal is not its to keep.
+# It keeps up to eight files open and would go on in those, so the pane gets larger than they are and it needs a new one.
+look("a panic", lambda p: (shutil.rmtree(pictures(p.pid)), p.size(300, 200), p.go(1.5)), seconds=8)
+# And before the first picture: a folder that cannot be made is said, and the terminal was never touched.
+no = folder() / "file"; no.write_text(""); keep = os.environ.get("TMPDIR"); os.environ["TMPDIR"] = str(no)
+p = Pane(script("stage.add(rect({}));"))
+if keep is None: del os.environ["TMPDIR"]
+else: os.environ["TMPDIR"] = keep
+ok("no folder for the pictures: it ends and says so", p.gone(8) and b"folder" in p.got and p.code != 0, p.got[-300:])
+ok("  and the terminal is as it was", termios.tcgetattr(p.fd) == p.before and b"\x1b[?1049h" not in p.got, p.got[-200:]); p.kill()
 
 # Pictures of one that was killed go with the next start.
 p = Pane(script("stage.add(rect({}));"))

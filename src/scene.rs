@@ -1,8 +1,8 @@
 //! A scene is a tree of nodes as JSON. This reads and checks it, and knows where each node is at a time and what lies under the pointer.
-use crate::draw::{self, Draw, Ink, Laid, Look, Pic};
+use crate::draw::{self, Draw, Ink, Laid, Look, Pic, Piece};
 use crate::spin;
 use serde_json::{Map, Value};
-use skia_safe::{BlendMode, PaintCap, Path, PathBuilder, RRect, Rect};
+use skia_safe::{BlendMode, Contains, PaintCap, Path, PathBuilder, RRect, Rect};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -43,7 +43,7 @@ const RX: usize = 9;
 const RY: usize = 10;
 pub const STROKE: usize = 11;
 pub const DASH: usize = 12;
-const FONT: usize = 13;
+pub const FONT: usize = 13;
 const LINE: usize = 14;
 const START: usize = 18;
 const END: usize = 19;
@@ -142,11 +142,17 @@ pub struct Node {
     path: Option<Path>,
     pub pic: Option<Rc<Pic>>,
     pub values: Vec<(String, f32)>,
+    /// A text of several styles, and all its words.
+    pub pieces: Rc<Vec<Piece>>,
+    words: Rc<str>,
 }
 
 impl Node {
     pub fn str(&self, k: &str) -> &str {
         self.v.get(k).and_then(Value::as_str).unwrap_or("")
+    }
+    pub fn words(&self) -> &str {
+        &self.words
     }
     pub fn kind(&self) -> &'static str {
         TYPES[self.kind].0
@@ -334,7 +340,8 @@ impl Scene {
             }
             let numbers = |x: &Value, least: usize, most: usize| x.as_array().is_some_and(|a| (least..=most).contains(&a.len()) && a.iter().all(|v| v.as_f64().is_some_and(|v| v.abs() <= MOST)));
             let want = match k.as_str() {
-                "id" | "type" | "text" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" => ("a text", x.is_string()),
+                "text" => ("a text, or a list of texts and pieces", x.is_string() || x.is_array()),
+                "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" => ("a text", x.is_string()),
                 "children" | "points" => ("a list", x.is_array()),
                 "dash" => ("a list of numbers from 0 to 100000, such as [12, 8], and not all 0", numbers(x, 0, 1000) && x.as_array().unwrap().iter().all(|v| v.as_f64() >= Some(0.0)) && (x.as_array().unwrap().is_empty() || x.as_array().unwrap().iter().any(|v| v.as_f64() > Some(0.0)))),
                 "visible" | "interactive" | "draggable" | "clip" | "soft" | "spin" => ("true or false", x.is_boolean()),
@@ -420,7 +427,7 @@ impl Scene {
             "polyline" | "polygon" => Some(points(o, name == "polygon").map_err(say)?),
             _ => None,
         };
-        if name == "text" && !o.contains_key("text") { return Err(say("it needs \"text\"".into())) }
+        let (words, pieces) = if name == "text" { draw::told(o.get("text").ok_or(say("it needs \"text\"".into()))?).map_err(say)? } else { Default::default() };
         let pic = if name == "image" { Some(self.pic(text("src").ok_or(say("it needs \"src\", the name of a file".into()))?).map_err(say)?) } else { None };
         if let Some(p) = &pic {
             let (w, h) = p.size();
@@ -435,7 +442,7 @@ impl Scene {
         let mut v = o.clone();
         v.remove("children");
         Ok(Node {
-            id: text("id").unwrap_or("").into(), v, kind, n, anims, glides: vec![], since: 0.0, path, pic, values,
+            id: text("id").unwrap_or("").into(), v, kind, n, anims, glides: vec![], since: 0.0, path, pic, values, pieces: Rc::new(pieces), words: words.into(),
             pivot: o.get("pivot").and_then(Value::as_array).map_or((0.0, 0.0), |a| (a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32)),
             visible: is("visible").unwrap_or(true), drags: is("draggable").unwrap_or(false), hears: is("interactive").unwrap_or(false) || is("draggable").unwrap_or(false), clips: is("clip").unwrap_or(false), spins: is("spin").unwrap_or(false),
             look: Look { fill, stroke, glow, dash, cap, blend: text("blend").map(draw::blend).transpose().map_err(say)? },
@@ -444,7 +451,7 @@ impl Scene {
 
     /// A picture by its file, read again when the file is another one.
     fn pic(&mut self, src: &str) -> Result<Rc<Pic>, String> {
-        let file = if src.starts_with('/') { src.into() } else { format!("{}/{src}", crate::host::here()) };
+        let file = crate::host::beside(src);
         let time = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
         if let Some(p) = self.images.get(src).filter(|p| p.0 == time && time.is_some()) { return Ok(p.1.clone()) }
         let p = Rc::new(Pic::read(&file)?);
@@ -487,7 +494,7 @@ impl Scene {
             "text" => {
                 let raw = |k: &str, or: f32| n.v.get(k).and_then(Value::as_f64).map_or(or, |v| v as f32);
                 let w = f(W);
-                Shape::Text(draw::lay(n.str("text"), f(FONT), raw("fontWeight", 450.0), (!w.is_nan()).then_some(w.max(1.0)), match n.str("align") { "center" | "middle" => 0.5, "right" | "end" => 1.0, _ => 0.0 }, raw("lineHeight", 1.3), raw("maxLines", 0.0) as usize, n.str("fontFamily") == "mono"))
+                Shape::Text(draw::lay(n.words(), &n.pieces, f(FONT), raw("fontWeight", 450.0), (!w.is_nan()).then_some(w.max(1.0)), match n.str("align") { "center" | "middle" => 0.5, "right" | "end" => 1.0, _ => 0.0 }, raw("lineHeight", 1.3), raw("maxLines", 0.0) as usize, n.str("fontFamily") == "mono"))
             }
             _ => Shape::Path(n.path.clone()?),
         })
@@ -612,9 +619,11 @@ impl Scene {
         let within = |n: &Node, (x, y): (f32, f32)| { let (w, h) = (self.num(n, W, now), self.num(n, H, now)); w > 0.0 && h > 0.0 && (0.0..=w).contains(&x) && (0.0..=h).contains(&y) };
         for i in (0..self.nodes.len()).rev() {
             if !all[i].seen || all[i].alpha <= 0.0 || but.is_some_and(|b| (b..self.ends[b]).contains(&i)) { continue }
-            let Some(h) = self.round(i).find(|i| self.nodes[*i].hears) else { continue };
+            // A link hears the hand where it stands, and the rest of its text only if somebody listens.
+            let link = !self.nodes[i].pieces.is_empty() && local(i).is_some_and(|p| self.link_in(i, p, now).is_some());
+            let Some(h) = (if link { Some(i) } else { self.round(i).find(|i| self.nodes[*i].hears) }) else { continue };
             let (Some(p), n) = (local(i), &self.nodes[i]) else { continue };
-            let inside = match n.kind() {
+            let inside = link || match n.kind() {
                 "group" | "image" | "shader" | "particles" => within(n, p),
                 kind => self.shape(n, now).is_some_and(|s| {
                     // A thin line is hard to hit, so it has a few pixels more on each side.
@@ -634,6 +643,18 @@ impl Scene {
             if inside && self.round(i).skip(1).filter(|u| self.nodes[*u].clips).all(|u| local(u).is_some_and(|p| within(&self.nodes[u], p))) { return Some(h) }
         }
         None
+    }
+
+    fn link_in(&self, i: usize, p: (f32, f32), now: f32) -> Option<String> {
+        let n = &self.nodes[i];
+        if n.pieces.iter().all(|p| p.link.is_none()) { return None }
+        let Some(Shape::Text(l)) = self.shape(n, now) else { return None };
+        l.boxes.iter().filter(|b| b.0.contains(skia_safe::Point::from(p))).find_map(|b| n.pieces[b.1].link.clone())
+    }
+
+    /// Where the link leads that a node has at a pixel.
+    pub fn link(&self, i: usize, x: f32, y: f32, now: f32, size: (i32, i32)) -> Option<String> {
+        self.link_in(i, self.places(now, size)[i].at.back()?.map(x, y), now)
     }
 
     /// The middle of a node in pixels, for the tests.

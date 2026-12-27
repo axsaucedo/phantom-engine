@@ -46,6 +46,8 @@ struct Play {
     held: Option<Held>,
     /// What was pressed, if anything, and where.
     over: (Option<String>, f32, f32),
+    /// Where the link leads that was pressed.
+    link: Option<String>,
     told: f32,
     /// A mistake in a handler or a promise. The scene is good, so only a new file takes it away.
     fault: String,
@@ -65,7 +67,7 @@ impl Play {
             }
             _ => fail(USE.into(), 2),
         };
-        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), told: 0.0, fault: String::new(), half: false }
+        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), link: None, told: 0.0, fault: String::new(), half: false }
     }
 
     /// Of how many pixels of the pane one is drawn, each way.
@@ -79,7 +81,7 @@ impl Play {
         if let Err(e) = self.draw.resize((w / by, h / by)) { self.scene.wrong = e }
         self.scene.paned(w as f32, h as f32);
         match &mut self.host {
-            Host::Script(s) => if let Err(e) = s.sized([w, h, cols, rows]) { (self.fault, self.scene.wrong) = (e.clone(), e) },
+            Host::Script(s) => if let Err(e) = s.sized([w, h, cols, rows], now) { (self.fault, self.scene.wrong) = (e.clone(), e) },
             Host::Program(p) => p.sized([w, h, cols, rows]),
         }
         self.told = self.told.min(now);
@@ -91,7 +93,7 @@ impl Play {
         if let Host::Program(_) = self.host && !w.rest && self.scene.fps > 0.0 && w.now - self.told >= 1.0 / self.scene.fps - 0.002 {
             let e = json!({"type": "frame", "t": w.now, "dt": w.now - self.told});
             self.told = w.now;
-            self.tell(&e);
+            self.tell(&e, w.now);
         }
         for _ in 0..4 {
             let got = match &mut self.host { Host::Script(s) => s.next(w), Host::Program(p) => p.next().map(|v| v.map(News::All)) };
@@ -131,8 +133,8 @@ impl Play {
         }
     }
 
-    fn tell(&mut self, e: &Value) {
-        let done = match &mut self.host { Host::Script(s) => s.tell(e), Host::Program(p) => p.tell(e) };
+    fn tell(&mut self, e: &Value, now: f32) {
+        let done = match &mut self.host { Host::Script(s) => s.tell(e, now), Host::Program(p) => p.tell(e) };
         if let Err(e) = done { (self.fault, self.scene.wrong) = (e.clone(), e) }
     }
 
@@ -143,7 +145,7 @@ impl Play {
     /// What the hand did at a pixel, told to the application. Gives back what was told, for the tests.
     fn hand(&mut self, e: &Event, now: f32) -> Vec<Value> {
         let mut out = vec![];
-        let mut say = |s: &mut Play, v: Value| { s.tell(&v); out.push(v) };
+        let mut say = |s: &mut Play, v: Value| { s.tell(&v, now); out.push(v) };
         let round = |v: f32| (v * 10.0).round() / 10.0;
         let size = self.draw.size;
         let id = |s: &Scene, x, y| s.hit(x, y, now, size).map(|i| s.nodes[i].id.clone());
@@ -161,6 +163,7 @@ impl Play {
                     Held { id: self.scene.nodes[i].id.clone(), grip: (p.0 - at.0, p.1 - at.1), from: (x, y), moved: false, home: at }
                 });
                 self.over = (id.clone(), x, y);
+                self.link = hit.and_then(|i| self.scene.link(i, x, y, now, size));
                 say(self, json!({"type": "pointerdown", "id": id, "x": round(w.0), "y": round(w.1)}));
             }
             Event::Move(_, x, y) => {
@@ -193,7 +196,11 @@ impl Play {
                         say(self, json!({"type": "drop", "id": h.id, "on": on, "x": round(w.0), "y": round(w.1), "nodeX": round(at.0), "nodeY": round(at.1)}));
                     },
                     // What was pressed is meant, also if it has moved on since.
-                    _ if (x - self.over.1).hypot(y - self.over.2) <= 6.0 => say(self, json!({"type": "click", "id": self.over.0.clone(), "x": round(w.0), "y": round(w.1)})),
+                    _ if (x - self.over.1).hypot(y - self.over.2) <= 6.0 => {
+                        let mut e = json!({"type": "click", "id": self.over.0.clone(), "x": round(w.0), "y": round(w.1)});
+                        if let Some(to) = self.link.take() { (e["type"], e["link"]) = ("link".into(), to.into()) }
+                        say(self, e)
+                    }
                     _ => {}
                 }
             }
@@ -218,6 +225,13 @@ fn main() {
     // Compiled code only looks whether it has to stop if JavaScriptCore is told so, which it reads when it begins.
     // SAFETY: there is no other thread yet.
     unsafe { std::env::set_var("JSC_usePollingTraps", "1") };
+    // A fault of ours, in whichever thread, ends the program: the terminal is given back first, and what was started ends too.
+    std::panic::set_hook(Box::new(|what| {
+        pane::leave();
+        end_all();
+        eprintln!("e2d has a fault and ends. {what}");
+        std::process::exit(101);
+    }));
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     // What stands behind the file is the application's.
     let own = args.iter().position(|a| a.ends_with(".js") || a == "run").unwrap_or(args.len());

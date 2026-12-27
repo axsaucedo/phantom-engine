@@ -89,6 +89,11 @@ pub fn here() -> &'static str {
     HERE.get_or_init(|| std::env::current_dir().map_or(".".into(), |d| d.display().to_string()))
 }
 
+/// A file as a scene and load() name it: from the folder of the script.
+pub fn beside(file: &str) -> String {
+    if file.starts_with('/') { file.into() } else { format!("{}/{file}", here()) }
+}
+
 thread_local! {
     static LOST: RefCell<Option<String>> = const { RefCell::new(None) };
     /// The code that the application wants to end with.
@@ -102,6 +107,8 @@ thread_local! {
     static NEWS: Cell<bool> = const { Cell::new(false) };
     /// Files that the script looks at: how each was, and whether it waits for it with onFile.
     static FILES: RefCell<HashMap<String, (Stamp, bool)>> = RefCell::new(HashMap::new());
+    /// Folders that the script waits for, each with what was in it.
+    static FOLDERS: RefCell<HashMap<String, Option<Names>>> = RefCell::new(HashMap::new());
     static JOBS: RefCell<Jobs> = RefCell::new(Jobs::new());
     static ARGS: RefCell<Vec<String>> = const { RefCell::new(vec![]) };
 }
@@ -109,6 +116,26 @@ thread_local! {
 type Stamp = Option<(i64, i64, u64, u64)>;
 fn stamp(file: &str) -> Stamp {
     std::fs::metadata(file).ok().map(|m| (m.mtime(), m.mtime_nsec(), m.size(), m.ino()))
+}
+
+/// What is in a folder, by name, but for what is hidden. None if there is no such folder.
+type Names = Vec<(String, Stamp)>;
+fn names(folder: &str) -> Option<Names> {
+    let mut all: Names = std::fs::read_dir(folder).ok()?.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).map(|n| { let s = stamp(&format!("{folder}/{n}")); (n, s) }).collect();
+    all.sort();
+    Some(all)
+}
+
+/// The script wrote this file itself, which is no news to it.
+fn own(file: &str) {
+    let Ok(full) = std::fs::canonicalize(file) else { return };
+    let Some(name) = full.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')) else { return };
+    FOLDERS.with(|f| for (folder, all) in f.borrow_mut().iter_mut() {
+        let Some(all) = all.as_mut().filter(|_| std::fs::canonicalize(folder).is_ok_and(|f| Some(f.as_path()) == full.parent())) else { continue };
+        all.retain(|n| n.0 != name);
+        all.push((name.clone(), stamp(file)));
+        all.sort();
+    });
 }
 
 /// A mistake in a promise that nobody looked after.
@@ -313,6 +340,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
     let s = |i: usize| a.get(i).and_then(Value::as_str).unwrap_or("").to_string();
     let num = |i: usize, or: f64| a.get(i).and_then(Value::as_f64).unwrap_or(or);
     let list = |i: usize| a.get(i).and_then(Value::as_array).into_iter().flatten().filter_map(|w| w.as_str().map(String::from)).collect::<Vec<String>>();
+    let words_of = |a: &[Value]| crate::draw::told(a.first().unwrap_or(&Value::Null));
     let read = |f: String| std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{f}: {e}"));
     let done: Result<Value, String> = match name.as_str() {
         "log" => { LOG.with(|l| l.borrow_mut().push(s(0))); Ok(Value::Null) }
@@ -325,9 +353,16 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
                 Err(_) => { LOG.with(|l| l.borrow_mut().push(format!("onFile: there is no {} yet, so its function waits for it", s(0)))); Ok(Value::Null) }
             }
         }
+        "folder" => {
+            let all = names(&s(0));
+            let said = all.as_ref().map_or(Value::Null, |a| a.iter().map(|n| n.0.as_str()).collect::<Vec<_>>().into());
+            if all.is_none() { LOG.with(|l| l.borrow_mut().push(format!("onFolder: there is no {} yet, so its function waits for it", s(0)))) }
+            FOLDERS.with(|f| f.borrow_mut().insert(s(0), all));
+            Ok(said)
+        }
         // As a script of its own and not by eval, which would keep its names to itself.
         "load" => {
-            let file = if s(0).starts_with('/') { s(0) } else { format!("{}/{}", here(), s(0)) };
+            let file = beside(&s(0));
             let library = match s(0).as_str() { "widgets.js" => include_str!("../lib/widgets.js"), "ui.js" => include_str!("../lib/ui.js"), "map.js" => include_str!("../lib/map.js"), _ => "" };
             // A script that has the name of a part of the library means that part and not itself.
             let there = std::fs::canonicalize(&file).is_ok_and(|f| f.to_str() != OWN.get().map(String::as_str));
@@ -335,10 +370,15 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
             code.and_then(|code| std::mem::ManuallyDrop::new(Js(c)).eval(&code, &s(0)).map(|_| Value::Null))
         }
         // It is known then, so that it does not come back, but what a script says itself is no news.
-        "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
-        "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
+        "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); own(&s(0)); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
+        "width" => words_of(&a).map(|(t, p)| crate::draw::lay(&t, &p, num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
         "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
-        "tall" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
+        "lines" => words_of(&a).map(|t| json!(crate::draw::lines(&t, num(1, 24.0) as f32, num(3, 450.0) as f32, num(2, 1e5) as f32, s(4) == "mono"))),
+        "tall" => words_of(&a).map(|(t, p)| crate::draw::lay(&t, &p, num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
+        "copy" => { if !crate::pane::copy(&s(0)) { LOG.with(|l| l.borrow_mut().push(format!("copied: {}", s(0)))) } Ok(Value::Null) }
+        // A test only says what it would have opened.
+        "open" => { if crate::pane::shown() { JOBS.with(|j| j.borrow_mut().add((0, vec!["open".into(), s(0)], Duration::from_secs(10)))) } else { LOG.with(|l| l.borrow_mut().push(format!("opened: {}", s(0)))) } Ok(Value::Null) }
+        "size" => crate::draw::Pic::measure(&beside(&s(0))).map(|(w, h)| json!([w, h])),
         "exec" => { let w = list(0); if w.is_empty() { Err("exec needs the words of a command".into()) } else { let t = command(&w, Duration::from_secs(3)); if let Ok(t) = &t { heard(w.join("\0"), t); } t.map(Value::from) } }
         "run" => { let w = list(1); if w.is_empty() { Err("run needs the words of a command".into()) } else { JOBS.with(|j| j.borrow_mut().add((num(0, 0.0) as u64, w, Duration::from_millis(num(2, 60000.0).max(1.0) as u64)))); Ok(Value::Null) } }
         "quit" => { QUIT.set(Some(num(0, 0.0) as i32)); Ok(Value::Null) }
@@ -485,9 +525,14 @@ impl Script {
     }
 
     /// The pane has this size now. A script that runs hears of it if it is another one.
-    pub fn sized(&mut self, s: [u32; 4]) -> Result<(), String> {
+    pub fn sized(&mut self, s: [u32; 4], now: f32) -> Result<(), String> {
         if std::mem::replace(&mut self.screen, s) == s || self.began.is_none() || self.broken { return Ok(()) }
-        self.js.run(&format!("__screen({}, {}, {}, {})", s[0], s[1], s[2], s[3]), "resize.js").map(|_| ())
+        self.js.run(&format!("{}__screen({}, {}, {}, {})", self.at(now), s[0], s[1], s[2], s[3]), "resize.js").map(|_| ())
+    }
+
+    /// Says what time it is, before something that happened is told.
+    fn at(&self, now: f32) -> String {
+        format!("__at({});", now - self.began.map_or(now, |b| b.0))
     }
 
     /// Whether there is a reason to ask it although nothing moves and nothing happened: its file, one that it waits for, a command that ended, a timer.
@@ -515,10 +560,11 @@ impl Script {
         if self.began.is_none() || now_stamp.is_some() && now_stamp != self.stamp {
             JOBS.with(|j| j.borrow_mut().forget());
             FILES.with(|f| f.borrow_mut().clear());
+            FOLDERS.with(|f| f.borrow_mut().clear());
             (self.stamp, self.js, self.began, self.seen, self.broken, self.fresh) = (now_stamp, Js::new(), Some((w.now, w.clock)), w.now, false, true);
             self.js.run(include_str!("prelude.js"), "prelude.js")?;
             let [width, height, cols, rows] = self.screen;
-            self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; globalThis.screen = {}; stage.width = screen.width; stage.height = screen.height;", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
+            self.js.run(&format!("globalThis.args = {}; globalThis.here = {}; Object.assign(screen, {}); stage.width = screen.width; stage.height = screen.height;", json!(ARGS.with(|a| a.borrow().clone())), json!(here()), json!({"width": width, "height": height, "cols": cols, "rows": rows})), "start.js")?;
             let code = std::fs::read(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
             let code = String::from_utf8(code).map_err(|_| format!("{}: this file is not text in UTF-8", self.file))?;
             self.js.run(&code, &self.file)?;
@@ -526,7 +572,7 @@ impl Script {
         }
         if self.broken { return Ok(None) }
         let (began, start) = self.began.unwrap();
-        while let Some((id, what, said)) = JOBS.with(|j| j.borrow_mut().next(false)) { self.ended(id, what, said)? }
+        while let Some((id, what, said)) = JOBS.with(|j| j.borrow_mut().next(false)) { self.ended(id, what, said, w.now)? }
         if w.clock >= self.look {
             // Half a second is soon enough for an eye, and costs nothing.
             self.look = w.clock + 0.5;
@@ -548,7 +594,16 @@ impl Script {
                 let text = String::from_utf8_lossy(&text).into_owned();
                 if !heard(name.clone(), &text) { continue }
                 NEWS.set(true);
-                if wants { self.js.run(&format!("__file({})", json!(json!([name, text]).to_string())), "file.js")?; }
+                if wants { self.js.run(&format!("{}__file({})", self.at(w.now), json!(json!([name, text]).to_string())), "file.js")?; }
+            }
+            for folder in FOLDERS.with(|f| f.borrow().keys().cloned().collect::<Vec<_>>()) {
+                let is = names(&folder);
+                let said = is.as_ref().map(|a| a.iter().map(|n| n.0.clone()).collect::<Vec<_>>());
+                let was = FOLDERS.with(|f| f.borrow_mut().insert(folder.clone(), is.clone()));
+                if was == Some(is) { continue }
+                let Some(said) = said else { continue };
+                NEWS.set(true);
+                self.js.run(&format!("{}__folder({})", self.at(w.now), json!(json!([folder, said]).to_string())), "file.js")?;
             }
         }
         self.js.run(&format!("__frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
@@ -578,21 +633,21 @@ impl Script {
         Ok(())
     }
 
-    fn ended(&mut self, id: u64, what: String, said: Result<String, String>) -> Result<(), String> {
+    fn ended(&mut self, id: u64, what: String, said: Result<String, String>, now: f32) -> Result<(), String> {
         let (ok, said) = match said { Ok(s) => (true, s), Err(e) => (false, e) };
         heard(what, &said);
-        self.js.run(&format!("__ran({})", json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
+        self.js.run(&format!("{}__ran({})", self.at(now), json!(json!([id, ok, said]).to_string())), "run.js").map(|_| ())
     }
 
     /// Waits for the commands that run, which a test does before its clock goes on. Whether there were any.
     pub fn wait(&mut self) -> Result<bool, String> {
         let Some((id, what, said)) = JOBS.with(|j| j.borrow_mut().next(true)) else { return Ok(false) };
-        self.ended(id, what, said).inspect_err(|_| self.stop()).map(|_| true)
+        self.ended(id, what, said, self.seen).inspect_err(|_| self.stop()).map(|_| true)
     }
 
-    pub fn tell(&mut self, e: &Value) -> Result<(), String> {
+    pub fn tell(&mut self, e: &Value, now: f32) -> Result<(), String> {
         if self.broken { return Ok(()) }
-        let done = self.js.run(&format!("__event({})", json!(e.to_string())), "event.js").map(|_| ());
+        let done = self.js.run(&format!("{}__event({})", self.at(now), json!(e.to_string())), "event.js").map(|_| ());
         if STOPPED.get().is_some() { self.stop() }
         done
     }
@@ -652,8 +707,14 @@ impl Program {
         std::thread::spawn(move || told.iter().all(|e| writeln!(input, "{e}").is_ok()));
         std::thread::spawn(move || {
             let said = std::thread::spawn(move || {
-                let mut last: VecDeque<String> = VecDeque::new();
-                for l in BufReader::new(err).split(b'\n').map_while(Result::ok) { last.push_back(String::from_utf8_lossy(&l).into_owned()); if last.len() > 6 { last.pop_front(); } }
+                let (mut err, mut last): (_, VecDeque<String>) = (BufReader::new(err), VecDeque::new());
+                // A line may never end, so a long one is taken in pieces. Only the last six are told.
+                loop {
+                    let mut l = vec![];
+                    match err.by_ref().take(4096).read_until(b'\n', &mut l) { Ok(0) | Err(_) => break, _ => {} }
+                    last.push_back(String::from_utf8_lossy(&l).trim_end_matches('\n').into());
+                    if last.len() > 6 { last.pop_front(); }
+                }
                 Vec::from(last).join("\n")
             });
             let (mut out, mut n) = (BufReader::new(out), 0);

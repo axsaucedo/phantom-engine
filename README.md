@@ -13,7 +13,7 @@ ball.on("click", () => ball.to({ scale: 1.4 }, 200));
 ## What you need
 
 - A Mac with an Apple chip. The engine speaks to Metal and to the JavaScript that macOS has built in, so it builds nowhere else. That is a choice.
-- [Rust](https://rustup.rs). It was built with 1.95.
+- Xcode's command line tools (`xcode-select --install`) and [Rust](https://rustup.rs). It is built with Rust 1.95, and older ones are untried.
 - A terminal that shows pictures by the graphics protocol of kitty, with its placeholder characters, and tells the mouse to the pixel. **It was tried only in ph, a terminal multiplexer for agent sessions, inside [Ghostty](https://ghostty.org).** Ghostty alone should work, and nobody has tried it.
 - Python 3 for the applications disk, timeline and monitor. The checks and the films also need numpy and Pillow.
 
@@ -24,9 +24,11 @@ ball.on("click", () => ball.to({ scale: 1.4 }, 200));
 ```sh
 git clone https://github.com/axsaucedo/phantom-engine
 cd phantom-engine
-make setup     # once: fetches what the build needs into tmp/
-make build     # tmp/target/release/e2d
+make setup     # once: fetches Skia, 16 MB, and the crates, into tmp/ and nowhere else
+make build     # makes tmp/target/release/e2d, without the network
 ```
+
+`make setup` checks the sum of the Skia that it fetches, which [rust-skia](https://github.com/rust-skia/rust-skia) has built, so neither ninja nor the source of Skia is needed. Use `make build` and not `cargo build`: it also signs the program so that macOS lets it compile JavaScript, and without that scripts are about ten times slower.
 
 In any terminal, a picture of a scene at several moments and sizes, with hints at what is wrong:
 
@@ -66,7 +68,7 @@ Every picture of these films was drawn by the engine itself, without a screen, f
 ## What works
 
 - Shapes with the words of SVG and CSS: rectangles, circles, arcs, lines, polygons, any path, gradients, dashes, glow and blend modes
-- Text of all scripts, wrapped and measured, images, particles, and a canvas as in a browser
+- Text of all scripts, wrapped and measured, in one style or several, with links in it, images, particles, and a canvas as in a browser
 - Shaders written as on Shadertoy, read before they run so that one without an end cannot stop the screen
 - Events on any node: click, drag and drop, wheel, keys, paste. A node with `draggable: true` follows the hand by itself
 - Motion by `to`, by `animate` without code, or in each frame. Nothing is drawn and nothing is spent while nothing moves
@@ -79,7 +81,7 @@ Every picture of these films was drawn by the engine itself, without a screen, f
 - Any system but macOS on an Apple chip
 - Sound, physics and 3D
 - A fence round scripts. See the next part
-- Copying or selecting text in a scene. Paste works
+- Selecting text in a scene with the mouse. A script can copy with `copy(text)`, and paste works
 - A library for Python. A program in another language prints JSON and gets less than a script: no `onFrame`, and it cannot ask how wide a word is
 
 Not there yet: it does not know when a key is let go, tmux is not supported, and no terminal but ph in Ghostty was tried.
@@ -90,7 +92,7 @@ A JavaScript file that e2d runs has all the rights of whoever runs it: it can st
 
 ## How it is checked
 
-`make test` runs 33 checks in `check/`. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
+`make test` runs 39 checks in `check/`. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
 
 The last full run on record is of 27 December 2026, at commit `385a545`: all passed, with `pace`, `tears` and `timeline` run on their own.
 

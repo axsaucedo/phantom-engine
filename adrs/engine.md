@@ -43,10 +43,19 @@ In percent of one core, at the size of a large pane, measured on 2026-12-26:
 
 From the hand to the picture leaving e2d it takes about 7 ms. About 20,000 shapes that all move are the limit at 60 pictures a second. The terminal is the dear part, not the drawing.
 
+## Text of several styles, links, copying and folders
+
+- **A text of several styles is a list in `text`** and not a node of its own, so width, align and maxLines hold for it as they are.
+- **A link that nobody listens to opens by itself,** only `https`, `http` and `mailto`, and never for a program that prints its scene.
+- **`copy` goes through the terminal** (OSC 52) and not through `pbcopy`, so it works from another machine too. A terminal that refuses it says nothing.
+- **`onFolder` gives all names and not which file changed.** It looks every half second, as `onFile` does, and leaves out hidden files and what the script wrote itself.
+
+Why: scripts had to work around each of these, and one way in the engine is less than one in every application.
+
 ## Known and left
 
 - It does not know when a key is let go, since the terminal does not say so.
-- No copying and no selecting of text in a scene. Paste works.
+- No selecting of text in a scene with the mouse. `copy(text)` and paste work.
 - No sound, no physics, no 3D, by choice.
 - It was tried in ph in Ghostty only. Ghostty alone should work and nobody has tried it. tmux is not supported: a trial is described in [.github/adrs/001-engine-2d/research/tmux.md](../.github/adrs/001-engine-2d/research/tmux.md).
 - A second, slower window on the same ph could still see a torn picture.

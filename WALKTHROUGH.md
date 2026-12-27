@@ -316,7 +316,7 @@ wrong: Error: a node has no event "clik". It has: click pointerdown pointerup wh
 There are two kinds.
 
 - **Tests of a project,** such as disk.test above. The agent that builds the project writes them.
-- **The 33 checks of the engine and the applications.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
+- **The 39 checks of the engine and the applications.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
 
 ### What is strong, and what is thin
 
@@ -443,7 +443,7 @@ make timeline A="--data apps/timeline/sample.json"
 
 **Taught:** real data breaks what made-up data does not. A file name with a broken letter made the whole picture fail.
 
-**Found:** a glide could not change width and height by different amounts, which is mended. There is **no clipboard:** a scene can show a path, but you cannot copy it. And text in a picture cannot be selected.
+**Found:** a glide could not change width and height by different amounts, which is mended. A scene copies with `copy(text)`, which none of these applications does yet. And text in a picture cannot be selected.
 
 ![Blocks as large as what they hold](docs/pictures/disk.png)
 
@@ -481,7 +481,7 @@ make monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"
 
 - **About 20,000 moving shapes** at 60 pictures a second. Shapes that stand still are cheap.
 - **It does not know when you let go of a key.** ph drops that. For a game in which you hold an arrow to run, it is a real gap.
-- **No copying and no selecting of text in a scene.** Paste works, and there is a finished text field.
+- **No selecting of text in a scene with the mouse.** A script can copy with `copy(text)`, paste works, and there is a finished text field.
 - **No sound, no physics, no 3D.** This is by choice.
 - **Memory:** 110 to 260 MB for each scene that is open.
 - **Two windows on the same ph:** if one is slow, a picture could still break into lines there. Nobody has seen it.
