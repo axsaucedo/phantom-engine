@@ -2,7 +2,18 @@
 
 Branch `gaps`, worktree `.github/worktrees/gaps`. Session `e2d-gaps`. Brief: `~/.ph/phantom/briefs/night-27.md`.
 
-**2026-12-27, 17:00 UTC: all is written and nothing is built or run.** The Mac is needed for a trial of the owner, so builds and tests wait for the word of the session `engine-2d`, about 17:30 UTC. No check here has passed yet.
+**2026-12-27, 19:45 UTC: it is built, and partly checked.** The owner confirmed the night's list. All builds and tests are stopped, since the load of the Mac reached 242, and go on only when the phantom names this session.
+
+| Check | Engine of main | Engine of this branch |
+|---|---|---|
+| `glide` | 3 fail | all 5 pass |
+| `links` | fails | all 10 pass |
+| `world` | 17 fail | 18 pass, 2 fail by a mistake in the check, mended and not run again |
+| `lines` | fails | 33 pass, 1 fails: a word longer than a line. Not explained yet |
+| `pieces` | fails | 27 pass, 5 fail, most likely by the scale of the picture in the check, mended and not run again |
+| `names` | no proof yet | no proof yet: the check itself was wrong, mended and not run again |
+
+`make lint` and `make test` have not run. The two faults of the skill draft that the owner wants mended are `names` and `glide`.
 
 ## What there is
 
@@ -19,9 +30,9 @@ Branch `gaps`, worktree `.github/worktrees/gaps`. Session `e2d-gaps`. Brief: `~/
 
 ## What is left
 
-1. With the word of `engine-2d`: run the new checks against the old engine, where they have to fail, then build, run them, `make lint` and the whole `make test`.
+1. With the word of the phantom: `names`, `world`, `lines` and `pieces` again, `names` also with the engine of main, then `make lint` and the whole `make test`.
 2. After E6 and E9 are in main: merge main into `gaps`, no rebase, and run all again.
-3. The board without its workarounds is on branch `look/engine-no-workarounds` of phantom-board, 30 lines shorter. Its 34 expectations and pictures before and after are still to be run. It is not merged.
+3. The board without its workarounds is on branch `look/engine-no-workarounds` of phantom-board, 30 lines shorter. After that come `make build` and the README for any Mac, on top of `prebuilt-skia`. The board's 34 expectations and pictures before and after are still to be run. It is not merged.
 
 ## Not done
 
