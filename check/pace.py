@@ -135,7 +135,9 @@ p = Pane(script("const got = []; stage.add(rect({})); on('key', e => { got.push(
 p.go(5, b"\x1b_Ga=T")
 KEYS = [("\x1b[A", "ArrowUp"), ("\x1b[B", "ArrowDown"), ("\x1b[C", "ArrowRight"), ("\x1b[D", "ArrowLeft"), ("\x1bOA", "ArrowUp"), ("\x1bOC", "ArrowRight"), ("\x1b[H", "Home"), ("\x1b[F", "End"), ("\x1b[1~", "Home"), ("\x1b[4~", "End"),
     ("\x1b[5~", "PageUp"), ("\x1b[6~", "PageDown"), ("\x1b[3~", "Delete"), ("\x1b[1;2A", "shift ArrowUp"), ("\x1b[1;5C", "ArrowRight"), ("\x1b[3;2~", "shift Delete"), ("\t", "Tab"), ("\x1b[Z", "shift Tab"), (" ", "Space"), ("\r", "Enter"), ("\x7f", "Backspace"),
-    ("a", "a"), ("A", "shift A"), ("C", "shift C"), ("5", "5"), ("ß", "ß"), ("\x1b[<65;50;50M", "wheel false"), ("\x1b[<69;50;50M", "wheel true"), ("\x1b", "Escape")]
+    ("a", "a"), ("A", "shift A"), ("C", "shift C"), ("5", "5"), ("ß", "ß"), ("\x1b[<65;50;50M", "wheel false"), ("\x1b[<69;50;50M", "wheel true"),
+    # Alt and Enter come as escape and Enter in one piece. One after the other they are two keys.
+    ("\x1b\r", "shift Enter"), ("\x1b", "Escape"), ("\r", "Enter")]
 for k, _ in KEYS:
     p.type(k)
     p.go(0.06)

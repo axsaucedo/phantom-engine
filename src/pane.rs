@@ -330,6 +330,11 @@ impl Pane {
             self.held.drain(..3);
             return Some(Some(Event::Key(k, false)));
         }
+        // Alt and Enter, for a line break where Enter alone does something else. Few terminals tell shift and Enter from Enter.
+        if b[1] == b'\r' {
+            self.held.drain(..2);
+            return Some(Some(Event::Key("Enter".into(), true)));
+        }
         if b[1] != b'[' {
             self.held.drain(..1);
             return Some(Some(Event::Key("Escape".into(), false)));
