@@ -74,6 +74,9 @@
   global.__folder = json => { const [name, names] = JSON.parse(json); for (const f of folders.get(name) ?? []) f([...names]); };
   global.load = f => { call("load", f); };
   global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", String(s), fontSize, width, fontWeight, family);
+  global.copy = s => { call("copy", String(s)); };
+  // Words from outside may be shown as a link, so nothing but an address of the web or of mail is ever opened.
+  const openLink = global.openLink = to => { if (!/^(https?:\/\/|mailto:)\S+$/i.test(to)) fail("openLink opens https://, http:// and mailto:, and this is " + JSON.stringify(to)); call("open", to); };
   global.imageSize = file => { const [width, height] = call("size", String(file)); return { width, height }; };
   global.quit = (code = 0) => { call("quit", code); };
   const textWidth = global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", String(s), fontSize, fontWeight, family);
