@@ -13,7 +13,7 @@ Branch `gaps`, worktree `.github/worktrees/gaps`. Session `e2d-gaps`. Brief: `~/
 | `pieces` | fails | 27 pass, 5 fail, most likely by the scale of the picture in the check, mended and not run again |
 | `names` | no proof yet | no proof yet: the check itself was wrong, mended and not run again |
 
-`make lint` and `make test` have not run. The two faults of the skill draft that the owner wants mended are `names` and `glide`.
+`make lint` and `make test` have not run. The two faults of the skill draft are `names` and `glide`.
 
 ## What there is
 
@@ -29,6 +29,8 @@ Branch `gaps`, worktree `.github/worktrees/gaps`. Session `e2d-gaps`. Brief: `~/
 | Two traps, items 7 and 8 of the skill's page | lines in `docs/PAGE.md` | none |
 
 ## What is left
+
+**The order, by the phantom:** first `reader-faults` (E6 and E9, the two faults that the owner wants mended): build, all checks, merge into the local main. Then main into `gaps`, all checks again, merge. Then tell `publishing`, which joins `build.sh`, the targets `setup` and `build`, `Cargo.toml` and the section "Build it" with its new front page. `cheaper-motion` stays with `engine-2d`. Nothing of it starts before the phantom names this session.
 
 1. With the word of the phantom: `names`, `world`, `lines` and `pieces` again, `names` also with the engine of main, then `make lint` and the whole `make test`.
 2. After E6 and E9 are in main: merge main into `gaps`, no rebase, and run all again.
