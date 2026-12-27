@@ -4,8 +4,8 @@ help: ## list the targets
 
 E2D := $(CURDIR)/tmp/target/release/e2d
 
-setup: ## look whether all is there that the build needs. Nothing is downloaded
-	@ls tmp/downloads/skia/skia-binaries-*.tar.gz >/dev/null && ls -d tmp/resolve/home >/dev/null && cargo --version && python3 -c 'import numpy, PIL' && echo "all is there"
+setup: ## look whether all is there that the build needs, and fetch once what is not: Skia, 16 MB, and the crates
+	@sh $(CURDIR)/build.sh setup
 
 build: ## build e2d into tmp/target/release
 	@sh $(CURDIR)/build.sh build
