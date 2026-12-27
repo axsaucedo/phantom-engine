@@ -406,6 +406,11 @@ impl Pic {
         }
         Image::from_encoded(Data::new_copy(&bytes)).and_then(|i| i.make_raster_image(None, None)).map(Pic::Pixels).ok_or(format!("\"src\" {file}: it must be a PNG, JPEG or SVG file"))
     }
+    /// How large the picture in a file is. One of pixels says so at its start and is not unpacked for it.
+    pub fn measure(file: &str) -> Result<(f32, f32), String> {
+        let bytes = std::fs::read(file).map_err(|e| format!("\"src\" {file}: {e}"))?;
+        match Image::from_encoded(Data::new_copy(&bytes)) { Some(i) => Ok((i.width() as f32, i.height() as f32)), None => Pic::read(file).map(|p| p.size()) }
+    }
     pub fn size(&self) -> (f32, f32) {
         match self { Pic::Pixels(i) => (i.width() as f32, i.height() as f32), Pic::Svg(_, _, s) => *s }
     }

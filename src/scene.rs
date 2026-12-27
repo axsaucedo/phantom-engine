@@ -444,7 +444,7 @@ impl Scene {
 
     /// A picture by its file, read again when the file is another one.
     fn pic(&mut self, src: &str) -> Result<Rc<Pic>, String> {
-        let file = if src.starts_with('/') { src.into() } else { format!("{}/{src}", crate::host::here()) };
+        let file = crate::host::beside(src);
         let time = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
         if let Some(p) = self.images.get(src).filter(|p| p.0 == time && time.is_some()) { return Ok(p.1.clone()) }
         let p = Rc::new(Pic::read(&file)?);

@@ -72,6 +72,7 @@
   global.__file = json => { const [name, text] = JSON.parse(json); for (const f of files.get(name) ?? []) f(text); };
   global.load = f => { call("load", f); };
   global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", String(s), fontSize, width, fontWeight, family);
+  global.imageSize = file => { const [width, height] = call("size", String(file)); return { width, height }; };
   global.quit = (code = 0) => { call("quit", code); };
   const textWidth = global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", String(s), fontSize, fontWeight, family);
   // Each letter as it is seen: which part of the text it is, its place and width, and whether it is read to the left.

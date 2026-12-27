@@ -89,6 +89,11 @@ pub fn here() -> &'static str {
     HERE.get_or_init(|| std::env::current_dir().map_or(".".into(), |d| d.display().to_string()))
 }
 
+/// A file as a scene and load() name it: from the folder of the script.
+pub fn beside(file: &str) -> String {
+    if file.starts_with('/') { file.into() } else { format!("{}/{file}", here()) }
+}
+
 thread_local! {
     static LOST: RefCell<Option<String>> = const { RefCell::new(None) };
     /// The code that the application wants to end with.
@@ -327,7 +332,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         }
         // As a script of its own and not by eval, which would keep its names to itself.
         "load" => {
-            let file = if s(0).starts_with('/') { s(0) } else { format!("{}/{}", here(), s(0)) };
+            let file = beside(&s(0));
             let library = match s(0).as_str() { "widgets.js" => include_str!("../lib/widgets.js"), "ui.js" => include_str!("../lib/ui.js"), "map.js" => include_str!("../lib/map.js"), _ => "" };
             // A script that has the name of a part of the library means that part and not itself.
             let there = std::fs::canonicalize(&file).is_ok_and(|f| f.to_str() != OWN.get().map(String::as_str));
@@ -339,6 +344,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
         "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
         "tall" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
+        "size" => crate::draw::Pic::measure(&beside(&s(0))).map(|(w, h)| json!([w, h])),
         "exec" => { let w = list(0); if w.is_empty() { Err("exec needs the words of a command".into()) } else { let t = command(&w, Duration::from_secs(3)); if let Ok(t) = &t { heard(w.join("\0"), t); } t.map(Value::from) } }
         "run" => { let w = list(1); if w.is_empty() { Err("run needs the words of a command".into()) } else { JOBS.with(|j| j.borrow_mut().add((num(0, 0.0) as u64, w, Duration::from_millis(num(2, 60000.0).max(1.0) as u64)))); Ok(Value::Null) } }
         "quit" => { QUIT.set(Some(num(0, 0.0) as i32)); Ok(Value::Null) }

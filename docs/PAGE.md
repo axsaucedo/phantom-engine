@@ -51,7 +51,7 @@ The stage is as large as the pane, unless you give it a `width` and `height` of 
 | `line`, `polyline`, `polygon` | `x1 y1 x2 y2`, or `points: [[x, y], ..]` |
 | `path` | `d`, all of SVG's path language |
 | `text` | `text` `fontSize` `fontWeight` 100 to 900, `width` to wrap in, `maxLines` to end the last line with "…" where more would follow (needs a `width`), `align` left center right, `lineHeight`, `fontFamily: "mono"` for letters of one width, as for code; x, y is the top left, and the letters stand on y + 0.98 `fontSize`, so for two sizes on one line move the smaller one down by 0.98 of the difference. Without a `width`, center and right are round x |
-| `image` | `src` a PNG, JPEG or SVG file, `width`, `height` |
+| `image` | `src` a PNG, JPEG or SVG file, named from the folder of your file, `width`, `height`. With one of the two it keeps its form, and with none it has the size of its file. `imageSize(src)` gives that as `{ width, height }`, to place what stands beside it, and throws if the file is no picture |
 | `particles` | round sparks of light. `rate` a second, or `burst`: so many at once, and then no more. `stretch: 10` makes them streaks, as rain. `life` in ms, `speed` in units a second, `direction` (-90 is up), `spread`, `gravity`, `size`, `sizeEnd`, `color`, `colorEnd`, `width` `height` of the area where they begin, with x, y as its top left corner. `life`, `speed` and the sizes can be `[least, most]` |
 | `shader` | `width` `height` (the whole stage if not said), `code`, `values`. See Shaders |
 
