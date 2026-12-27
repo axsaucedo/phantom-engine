@@ -2,7 +2,7 @@
 
 **Open the gallery.** It shows every component in all its states, and one of each that you can click and type into:
 
-    tmp/target/release/e2d apps/gallery/gallery.js
+    make -C engine-2d gallery
 
 Arrows or a click go from page to page. `q` ends it.
 
@@ -58,11 +58,43 @@ The last page of the gallery does this by a click: colour, corners and size of t
 
 ![Panel and layout](pictures/ui-panel.png)
 
+# The parts of a map
+
+You asked for these too. The map beside the phantom is built from them, and from nothing else.
+
+    load("ui.js"); load("map.js");
+    const shop = ui.session({ name: "shop", state: "working", x: 20, y: 90 });
+    const basket = ui.session({ name: "basket", state: "blocked", age: 47, x: 500, y: 40 });
+    stage.add(ui.link(shop, basket, { state: "blocked" }), shop, basket);
+
+![A small map from the parts](pictures/map-all.png)
+
+**Session.** The card, in each state, as a line, a card or large.
+
+![Session](pictures/map-session.png)
+
+**Link.** With its small lights. It follows both ends, also in your hand.
+
+![Link](pictures/map-link.png)
+
+**Orb.** It stands still, and turns for a moment when something happens.
+
+![Orb](pictures/map-orb.png)
+
+**Board.** A project with its sessions as lines.
+
+![Board](pictures/map-board.png)
+
+**Waiting mark, with its age.**
+
+![Mark and age](pictures/map-mark.png)
+
+**Counts.** How many stand how, in one row.
+
+![Counts](pictures/map-counts.png)
+
 ## What it is
 
-389 lines of JavaScript on top of the engine, and about 70 in it, for the cursor and for paste. **Nothing of it is in main.** It goes there only if you say so.
+JavaScript on top of the engine: 389 lines for the components of applications, and a second file for those of maps. **All of it is in main since 26 December 2026,** as you said. How to use each is in [lib/ui.md](../../../../lib/ui.md) and [lib/map.md](../../../../lib/map.md).
 
-## Your answer
-
-1. **Shall they go into main?** Yes, no, or yes with changes.
-2. **What do you not like?** One word for each is enough, such as "menu: too dark".
+**What do you not like?** One word for each is enough, such as "menu: too dark".

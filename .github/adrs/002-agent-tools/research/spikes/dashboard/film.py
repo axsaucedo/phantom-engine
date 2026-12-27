@@ -16,7 +16,7 @@ for pane, (state, since, message, needs, kind) in sorted(want.items(), key=lambd
     i = next(i for i, p in enumerate(list_) if p["pane"] == pane)
     list_[i].update(state=state, waiting_since=since, message=message, needs=needs, kind=kind)
     (T / f"{pane}.json").write_text(json.dumps(list_)); do.append(f"copy {T}/{pane}.json {f}"); film(1.6)
-do.append("key Tab"); film(1.2); do.append("key Tab"); film(1.2); do.append("key Escape"); film(0.8)
+do.append("key n"); film(1.2); do.append("key n"); film(1.2); do.append("key Escape"); film(0.8)
 r = subprocess.run([e2d, "test", app / "dashboard.js", "--data", f], input="\n".join(do) + "\n", capture_output=True, text=True, timeout=500, env=os.environ | {"DASHBOARD_NOW": str(now)})
 print([l for l in r.stdout.split("\n") if l.startswith("wrong")][:3], n, "pictures")
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "25", "-i", T / "%04d.png", "-vf", "scale=1000:-2", "-pix_fmt", "yuv420p", "-crf", "20", out], check=True)

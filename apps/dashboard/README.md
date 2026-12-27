@@ -34,11 +34,15 @@ ph new --right PANE -- tmp/target/release/e2d apps/dashboard/dashboard.js
 |---|---|---|
 | | the pointer stays on a session | its card opens and says all |
 | Page Down, Page Up | wheel | move the map, or read on in a long card |
-| Tab, Shift Tab | | the next that waits: the phantom, then the oldest first, then what broke and was not looked at |
+| N, Shift N | | the next that waits: the phantom, then the oldest first, then what broke and was not looked at |
 | arrows | | walk from card to card |
 | Enter | click | go to its pane: always the one whose card is open. On a line of the rest: show them |
 | Escape | | let go, and fold again what was opened |
-| Q, Ctrl C | | end |
+| Tab, Q, Ctrl C | | end. In the phantom's tab ph then shows the list of tasks in this pane, and Tab there starts the map again |
+
+## How fast it is there
+
+It starts anew at each switch, so it asks ph before it does anything else. From the start to the whole map it takes about 140 to 170 ms, measured with the owner's sessions while the Mac was busy.
 
 ## What it reads, and what moves
 

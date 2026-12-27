@@ -1,8 +1,8 @@
-# The dashboard beside the phantom
+# The map beside the phantom
 
-**It is ready to try.** It shows your agent sessions in the right half of a tab, beside the talk. This page has your two answers: how complex it is, and what it costs.
+**It is your first still, the map, and it runs.** It shows your agent sessions in the right half of a tab, beside the talk.
 
-![The dashboard with 27 sessions](pictures/dashboard.png)
+![The map with 27 sessions](pictures/dashboard.png)
 
 All names in the pictures are made up. A [film of 14 seconds](pictures/dashboard.mp4) shows how it moves.
 
@@ -12,76 +12,57 @@ From any pane of ph, this opens it at the right of that pane:
 
     ph new --right -- tmp/target/release/e2d apps/dashboard/dashboard.js
 
-It shows your real sessions. `q` closes it.
+It shows your real sessions. `Tab` or `q` closes it.
 
-## The idea
+## What you see
 
-**The empty middle is the message.** The phantom stands in the middle and your sessions round it, each project an arc. A session that needs you comes in as an amber bubble with its question. So when nothing is in the middle, nobody needs you, and you see that without reading.
-
-- **The longer it waits, the larger the bubble.** At most five come in, the oldest first, and a line says how many more wait.
-- **Red and smaller** is a session that broke, until you have looked at it.
-- **Each session keeps its place,** so that you learn where it lives. Resting ones step back.
-- **A click goes to the pane.** The pointer over a session shows all that it says, and who started whom.
-
-Two other ideas were drawn and lost:
-
-| | Why it lost |
-|---|---|
-| [A tree](pictures/sketch-tree.png), the phantom as its root | It shows families best and is the safe second. But one reads it like a list |
-| [A window of coloured glass](pictures/sketch-glass.png), size is urgency | The loudest. But nearly every session moves when one begins to wait, so nothing has a place |
-
-## How complex is it?
-
-**Small.** 319 lines of JavaScript in one file, and **nothing new in the engine.** It reads one thing, `ph ls --json`, every two seconds, and writes nothing.
-
-A fresh agent found eight faults in it. All are mended, each with a check. The worst was that a question of a subagent did not count as waiting.
+- **From left to right: who started whom.** The phantom, what it started, and what those started.
+- **Amber waits for you,** as a large card with its question. The families that wait longest are at the top. The line above the map names who waits, and for how long.
+- **Red broke, green is done** and not looked at yet. Who rests steps back, and becomes a line when the pane is full.
+- **The pointer on a card** opens it, and it says all. **A click** goes to its pane.
+- `n` goes to the next that waits, `Enter` to its pane.
 
 ## What does it cost?
 
-**At rest about 2% of one core. That is close to nothing.** In percent of one core, for all three programs together, beside a still talk:
+**At rest it adds 1.7% of one core. That is close to nothing.** In percent of one core, for our program, ph and Ghostty together, beside a still talk:
 
 | | Without it | With it | **Extra** | Of the extra, Ghostty |
 |---|---|---|---|---|
-| Nothing happens | 5.9 | 7.5 | **1.6** | 1.4 |
-| A change every 10 seconds | 5.9 | 7.9 | **2** | 1.6 |
-| A change every second | 5.9 | 9.4 | **3.5** | 2.6 |
-| A hand that sweeps over it | 19.3 | 45.6 | **26** | 18 |
+| Nothing happens | 5.7 | 7.4 | **1.7** | 1.4 |
+| A change every 10 seconds | 5.7 | 16.6 | **11** | 7.4 |
+| A change every second | 5.7 | 37.8 | **32** | 20 |
+| A hand that sweeps over it | 20.7 | 59.9 | **39** | 23 |
 
-Add about 0.5 for asking ph every two seconds. In this measurement the list came from a file.
+**On an ordinary day it is between the first two lines.** With 29 of your sessions open there was something new about every 30 seconds, counted over three minutes in the morning of 27 December. When many work at once it is more.
 
-**For comparison:** home, with its orb that always moves, takes 26 extra at rest.
+**It costs more than the ring did while things change,** which took 2 and 3.5 in the second and third line. Each change lets a light run along the link and round the card for a second and a half, and that is about 20 to 37 pictures. At rest both are the same.
 
-**How sure is this?** Each number is the middle of three turns of 12 seconds, in a real Ghostty window of 2704 by 1698 pixels, behind all others. The load of the Mac was 9 to 29, since other work was running. An earlier run gave 3.4 at rest and 7 with a change every second, and one with more turns gave 0.9 at rest. So take **1 to 3 at rest, and 3 to 7 while much changes.** On a larger screen it is more, since the picture has more pixels.
+**How sure is this?** Each number is the middle of three turns of 12 seconds, in a real Ghostty window of 2704 by 1698 pixels, behind all others. The turns differ by 3 at most. The load of the Mac was 14 to 38, since other work was running. The list came from a file, so add about 0.5 for asking ph every two seconds.
 
-### Why it is cheap
+**To make it cheaper:** let the light run only when a state changes or somebody asks, and not for each new word. In the three minutes that was 2 of the 6 changes. I would do it only if you see the cost.
 
-- **Nothing is drawn while nothing changes.** Not one picture, for minutes. The ages tick once a minute, in one picture.
-- **A change is a short motion:** 13 pictures in 200 ms when one begins to wait, one picture for new words.
-- **A moving pointer** draws only when it comes to another session, at most 20 times a second.
+## How fast is it there?
 
-### Could it be cheaper still?
+In the phantom's tab, `Tab` switches between your list of tasks and the map, and ph starts the map anew each time. **The whole map is there after about 140 to 170 milliseconds.** It was 260. Half of the gain was a wait of 50 milliseconds in the engine that nobody needed, so every e2d program now starts that much sooner. The other half is that the map asks ph before it does anything else.
 
-| | Saves | Costs in looks |
-|---|---|---|
-| No motion at all | a little, only at a change | a bubble is suddenly there, and the eye may miss it |
-| Half as many pixels | about 13 while a hand sweeps, next to nothing at rest | softer letters. I would not |
-| ph tells of news by itself, instead of being asked | about 0.2 at rest, but it costs more while much changes | nothing |
+Now and then ph's answer comes a moment late. Then the pane is empty and dark for about 50 milliseconds first.
 
-**I would leave it as it is.** Nearly all that is left is Ghostty putting a new picture on the screen.
+## How complex is it?
+
+**Small.** About 250 lines of JavaScript in one file. All that is drawn is a [component](components.md), and the file only says who stands where. It reads one thing, `ph ls --json`, every two seconds, and writes nothing.
 
 ## For the builder of the phantom
 
-- **Start:** the command above, with the name of the phantom's pane behind `--right`. I tried it beside a shell in a ph of my own, and **not in the phantom's own tab.**
-- **It reads** `ph ls --json`. `PH_BIN` names another ph. The phantom is the pane with `lead` or `phantom` set to true.
+- **Start:** the command above, with a pane behind `--right`, or in a pane that is there.
+- **Stop:** `Tab`, `q` or ctrl-c, and it ends with code 0. Closing its pane or a signal to end works too. No process stays behind.
 - **It changes** only the pane in front, by `ph focus`, after a click or Enter.
-- **It stops** with its pane or with `q`, and leaves no process behind. If ph does not answer it says so, and goes on trying.
-- **Width:** from 88 columns on it is a full circle. In less it is half a circle, with the phantom at the left.
-- **What ph could do for it:** `waiting_since` moves by a second between two calls, and nothing tells of a subagent that asks except the full list.
+- **`PH_BIN`** names another ph. The phantom is the pane with `lead` or `phantom` set to true.
+- If ph does not answer it says so, and goes on trying.
 
-## Open questions
+## Known
 
-1. **Do you like the circle?** If not, the tree is drawn and could take its place.
-2. **Should finished sessions come in too,** in green, until you have looked? Today they are only a green light at the rim, so that the middle stays for what needs you.
-3. **Five bubbles at most:** is that right for your days?
+- An open card lies over its neighbours.
+- In a very wide pane with few sessions the right side stays empty.
+- I did not try it in the phantom's own tab.
 
 Whether it feels intuitive only you can say.

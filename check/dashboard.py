@@ -84,7 +84,7 @@ p.type("q"); ok("q ends it", p.gone() and p.code == 0, p.code); p.kill()
 os.environ["PH_BIN"] = str(d / "no-such-ph")
 p = Pane(str(APP / "dashboard.js"), cols=60, rows=40, cell=(16, 33)); p.go(5)
 n = drawn(p, 5); ok("without a ph it says so once and rests", n == 0 and p.times, n)
-p.type("\x03"); ok("  and ctrl-c ends it", p.gone()); p.kill()
+p.type("\t"); ok("  and Tab ends it, for ph to show its list of tasks in the same pane", p.gone() and p.code == 0, p.code); p.kill()
 
 # A real ph, our own: its socket, its folder and its home are in tmp.
 PH = pathlib.Path.home() / ".local/bin/ph"
@@ -113,8 +113,8 @@ try:
     while len(p.times) == n and time.time() < t + 5: p.go(0.02)
     ok(f"one that asks is seen after {time.time() - t:.1f} s", len(p.times) > n and time.time() - t < 2.6)
     p.go(3); n = drawn(p, 12); ok("  and nothing is drawn after its light has run, though ph says the second anew", n == 0, n)
-    ph("focus", "gamma"); p.go(0.5); p.type("\t"); p.go(0.5); p.type("\r"); p.go(1.5)
-    ok("Tab and Enter go to who waits", front() == ["beta"], front())
+    ph("focus", "gamma"); p.go(0.5); p.type("n"); p.go(0.5); p.type("\r"); p.go(1.5)
+    ok("n and Enter go to who waits", front() == ["beta"], front())
     p.type("\x03"); ok("ctrl-c ends it", p.gone()); p.kill()
     pane = ph("new", "--right", "alpha", "--", E2D, APP / "dashboard.js").strip(); time.sleep(4)
     mine = lambda: subprocess.run(["/usr/bin/pgrep", "-P", str(daemon.pid), "-f", "dashboard.js"], capture_output=True, text=True).stdout.split()

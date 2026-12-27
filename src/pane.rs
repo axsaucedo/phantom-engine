@@ -142,10 +142,10 @@ impl Pane {
         (p.cols, p.rows) = size();
         p.write(ON);
         p.write("\x1b[16t");
-        // The answer comes in the first moments or not at all.
+        // The answer comes in the first moments or not at all. It is no event, so next() waits on after it: a longer wait here is lost at each start.
         let until = Instant::now() + Duration::from_millis(400);
         while !p.cell_known && Instant::now() < until {
-            if let Some(e) = p.next(Duration::from_millis(50)) {
+            if let Some(e) = p.next(Duration::from_millis(2)) {
                 p.ready.push(e);
             }
         }

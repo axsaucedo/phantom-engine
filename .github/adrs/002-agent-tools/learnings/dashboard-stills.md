@@ -1,5 +1,7 @@
 # Three stills for the dashboard: which one?
 
+**You picked the map, on 26 December 2026.** It is built: [the map beside the phantom](dashboard.md). This page stays as it was when you chose.
+
 **You said of the last one: "i definitely do not like it. The first iterations looked much much better."** So the ring is gone. These three start from the early pictures: glass cards, a thin neon rim, links with small lights in them, and the orb of home.
 
 **They are pictures only. Nothing is built.** You pick one, or parts of them, and then it is built.
