@@ -4,7 +4,8 @@ that e2d drew, to the last pixel, made from its two pictures: beside another pan
 import sys, os, time, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.argv = sys.argv[:1]
-import tears, numpy as np
+import subprocess, tears, numpy as np
+from PIL import Image
 CELL = tears.measure.CELL
 class Seen(tears.Ghostty):
     def new(self): super().new(); self.px = getattr(self, "px", {}); self.shown = []; self.whole = getattr(self, "whole", []); self.fail = []
@@ -31,16 +32,28 @@ app.write_text("""const g = stage.add(rect({ x: 60, y: 60, width: 500, height: 3
 for (let i = 0; i < 6; i++) stage.add(circle({ x: 200 + i * 90, y: 150 + i * 120, r: 20, stroke: "#ff5e87", strokeWidth: 6, dash: [35, 91], glow: 8, spin: true }));
 on("key", () => g.to({ x: g.x + 50 }, 200)); if (args[0]) setInterval(() => { g.x += 10; }, 2500);""")
 tears.measure.Terminal, tears.measure.WINDOW = Seen, (149, 51)
-bad = 0
+def truth(shape):
+    """Every step at every place where the ground can rest, drawn by e2d test. For ph leaves out pictures while a pane is hidden or the Mac is slow, and then
+    the terminal never had the whole picture of a step that it shows."""
+    out, do, at = ROOT / "tmp/check/steps", [f"size {shape[1] // CELL[0]}x{shape[0] // CELL[1] + 1}"], range(60, 420, 10); out.mkdir(exist_ok=True)
+    for x in at:
+        do.append(f"js g.x = {x}, 1")
+        for s in range(12): do += ["wait 100", f"shot {out}/{x}-{s}.png"]
+    subprocess.run([ROOT / "tmp/target/release/e2d", "test", app], input="\n".join(do) + "\n", text=True, capture_output=True, timeout=300)
+    return {np.asarray(Image.open(out / f"{x}-{s}.png").convert("RGB")).tobytes() for x in at for s in range(12)}
+bad, true = 0, None
 for name, more in (("still", []), ("with a change every 2.5 s", ["x"])):
     with tears.measure.ph_window() as (ph, t, _):
         t.stamped = False
         pane = ph("new", "--", ROOT / "tmp/target/release/e2d", "--rest", "1000", app, *more); ph("new", "--right", pane, "--", "/bin/cat"); ph("focus", pane); time.sleep(4)
         def look(what, act):
-            global bad
+            global bad, true
             act(); t.new(); time.sleep(4.5); s, wh, f = list(t.shown), list(t.whole), t.fail
             at = [next((i for i, w in enumerate(wh) if w.shape == o.shape and (w == o).all()), None) for _, o, _ in s]
-            half = [i for i, a in enumerate(at) if a is None]; two = sum(n > 1 for *_, n in s); no = t.taken
+            half = [i for i, a in enumerate(at) if a is None]
+            if half:
+                true = true or truth(s[half[0]][1].shape); half = [i for i in half if s[i][1][:, :, :3].tobytes() not in true]
+            two = sum(n > 1 for *_, n in s); no = t.taken
             good = len(s) > 3 and not half and not f and (two or more); bad += not good
             print("ok   " if good else "WRONG", name + ",", what + ":", len(s), "frames,", no, "pictures,", two, "from two pictures,", len(half), "that are no whole picture", half[:6], [str(s[i][1].shape) for i in half[:2]], f[:2], flush=True)
         look("beside a pane", lambda: None)
