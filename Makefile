@@ -54,7 +54,7 @@ lint: ## clippy, and every warning is a mistake
 film: build ## draw the films of the README anew, without a screen: make film, or A=towers for one of them
 	@python3 $(CURDIR)/docs/film.py $(A)
 
-clean: ## remove what build, test and film made. What E2D_VENDOR may keep in tmp stays
+clean: ## remove what build, test and film made. What make setup fetched into tmp stays
 	@rm -rf $(CURDIR)/tmp/target $(CURDIR)/tmp/check $(CURDIR)/tmp/film $(CURDIR)/tmp/home-check $(CURDIR)/tmp/apps $(CURDIR)/tmp/play
 
 SPIKES := $(CURDIR)/.github/adrs/001-engine-2d/research/spikes
