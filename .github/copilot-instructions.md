@@ -1,31 +1,34 @@
-# Working in engine-2d
+# Working in phantom-engine
 
-The owner is at the keyboard for this project. It follows the `workflow-automations:repo-new-adr-rpi` skill: **every `proposed-*.md` waits for his approval before its work starts,** and no worker approves in his place.
+`e2d` is a 2D engine for a terminal pane: one program in Rust that draws scenes with Skia, and applications that are one JavaScript file each, or a program in any language that prints its scene as JSON. The repository is called phantom-engine, and the program, the crate and the skill are called `e2d`.
 
-- **Keep it simple.** The simplest thing that works: no frameworks, no abstractions for a future nobody asked for. Fewer files and fewer lines win.
-- **Read first.** `RUN.md` is the brief. The design record is in `.github/adrs/001-engine-2d/`: research, ADRs, plan, learnings. `DECISIONS.md` lists choices made without him and how to undo them. `STATUS.md` says where the work stands, in three parts: what landed, what to try with the exact command, what waits on him.
-- **Run id.** `2026-12-25-engine-2d`. Every commit body ends with the line `Run: 2026-12-25-engine-2d`. Every worker brief states it.
-- **Commit eagerly, in very small steps.** One logical change per commit, as soon as it works. Conventional subject (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `chore:`, `build:`) and a body that says why and how it was verified. Aim for under about 150 lines of product code in a commit. Never one commit for a phase.
-- **Branches.** Workers build in git worktrees under `.github/worktrees/<slug>` (gitignored), one branch each. The orchestrator merges into main with `git merge --no-ff` after checking the merged result, removes the worktree in the same step, and pushes main.
-- **Research is hands-on.** Run what exists before reading about it, and run spikes that each test one question with the smallest code that can. Keep the real output. A spike that shows an idea does not work is a result.
-- **Checks come before features,** once building starts. A check drives the real program from outside. Say where each expected answer comes from: a real program run live, recorded data, a specification, or only our own rule.
-- **What only he can judge.** Whether it looks right and whether dragging feels right cannot be checked by a machine. Give him the exact command to see it, and do not claim it.
-- **Never weaken, skip or delete a check to make it pass.** Only the writer of a holdout check may change it.
-- **A fresh worker tries to break it** after each phase, not only at the end.
-- **phactory.** You run in a pane of ph, his terminal multiplexer for agents. Run `ph skill` once. Never touch his running ph or `~/.ph`; a ph daemon of your own for a spike is fine, and nothing you start may take his focus or move his view. Whenever ph gets in your way, lacks something or surprises you, add a dated line to `PH-FEEDBACK.md`.
-- **Machine safety.** Temp files go in `./tmp` (gitignored). Never touch his tmux, terminal, shell rc, editor config, agent settings, other repositories, or any real account or live service. Other repositories are read-only. No sudo. No system installs. Stop every process you start, by its process id and never by a pattern.
-- **Downloads need his word.** List every tool or package you want, with exact source and version, in a proposal, and download nothing before he approves the list. Everything goes under `./tmp`.
-- **Go easy on the machine.** At most two workers at once, two parallel jobs, one core for a program in a check. Give every wait a limit. Time one unit of a long job before starting it.
-- **Never show secrets.** Never print or list environment variables, tokens, keychains or credential files. No `env`, `printenv`, `set` or `export -p`. If you must know about one, test only whether it is set.
-- **Check a name before you start it.** Never start a program by a bare name before `type NAME` shows that it is not his alias or function for a real account or profile.
-- **Never change directory** in a script or a shared command. Use full paths, `git -C`, `make -C`, `cargo --manifest-path`.
-- **Absolute paths for him.** Every command and file he is given has an absolute path and works alone in a fresh shell in any folder.
-- **The look.** Everything drawn follows phactory's purple neon, smooth and finished, never a default terminal program. Read `docs/look.md` and never write there. The two neon colours `#b82cff` and `#370d4d` are for what ph's shader should light in a ph pane; elsewhere purple `#a870ff`, blue `#00b0ff` and hot pink `#ff5e87` on very dark purple. Amber, green and red mean blocked, done and error and nothing else. Things move in 200 ms, fast then settling.
-- **Writing.** Short plain sentences, present tense, no em-dashes, straight quotes, no hard-wrapped Markdown. Code comments say why, not what.
+## Architecture
+
+- `adrs/` is the current architecture and the single source of truth. Read `adrs/README.md` first.
+- A change that alters a decision updates its file in `adrs/` in the same change, and the commit or pull request names the file and the decision.
+- If `adrs/` disagrees with the code, the code wins: fix the file in the same change.
+- `.github/adrs/` is the design record of how it came to be. It is history: read it for the reasons, and do not keep it current.
 
 ## Commands
 
-Run everything through `make`; `make` alone lists the targets.
+Run everything through `make`, which lists the targets. `make build` makes `tmp/target/release/e2d`. Run `make lint` and `make test` before a commit, or `make test C=NAME` for the checks of what you touched. The checks are timed, so do not run them at low priority or beside a build. To see a scene without a pane, use `e2d look app.js` and `e2d test app.js`.
+
+## Rules
+
+- **Keep it simple.** The simplest thing that works: no frameworks, no abstractions for a future nobody asked for. Fewer files and fewer lines win.
+- **The engine stays general.** It knows shapes, text, light and motion. A card, a button or a graph is JavaScript in `lib/`, never a node of the engine.
+- **`docs/PAGE.md` is the interface.** A change to what a script can say changes that page in the same change, since the program prints it and authors read nothing else.
+- **Checks come before features.** A check drives the real program from outside, fails before the feature and passes after. Say at its top where each expected answer comes from: a real program run live, recorded data, a specification, or only our own rule.
+- **Never weaken, skip or delete a check to make it pass.**
+- **What only a person can judge.** Whether it looks right and whether dragging feels right cannot be checked by a machine. Give the exact command to see it, and do not claim it.
+- **Rest is a feature.** What moves all the time costs the terminal a quarter of a core. Nothing is drawn when nothing changes, and `expect rest` holds in the test of every application.
+- **The look.** Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, ink `#f1eaff`, on `#0d0718`. Amber, green and red mean waiting, done and failed and nothing else. Things move in 200 ms, fast and then settling.
+- **Data.** Test data is invented. Never put real sessions, paths or names of a person into the repository. A test works on a copy of its data, since tests change files.
+- **Never change directory** in a script or a make target. Use paths from `$(CURDIR)`, `git -C`, `cargo --manifest-path`.
+- **Temporary files** go in `./tmp`, which git ignores.
+- **Dependencies.** A new crate needs a reason in `adrs/engine.md`. `skia-safe` stays pinned to one version.
+- **Commits.** Small, one logical change each, with a conventional subject (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `build:`, `chore:`) and a body that says why and how it was verified.
+- **Writing.** Short plain sentences, present tense, straight quotes, no emojis, no em-dashes, no hard-wrapped Markdown. Code comments say why, not what.
 
 ## Agent instruction files
 
