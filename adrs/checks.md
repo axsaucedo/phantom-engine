@@ -1,0 +1,28 @@
+# Checks
+
+Scope: `check/`, `apps/*/*.test`, `src/verify.rs`, `src/judge.rs`
+
+## Checking is a part of the engine
+
+An author, and above all an agent, has no eyes on the screen. So the program itself runs a scene without a screen.
+
+- `e2d look app.js` writes one picture with several moments and several sizes of a pane, and prints each mistake with its line, hints at what a careful person would point at, what a frame costs and whether it rests. `judge.rs` makes it.
+- `e2d test app.js < app.test` works a list of commands with a clock that only the commands move: the hand (`click`, `drag`, `key`, `wheel`, `paste`), expectations (`expect text`, `expect rest`, `expect no hints`), data (`set`, `copy`), pictures (`shot`, `sheet`) and `js`, which asks the running script anything. `verify.rs` is the same hand and the same scenes as in a pane.
+- Tried and not built: random clicks until a rule breaks, and going back in time. They found little that `js` does not.
+
+## The checks drive the real program from outside
+
+`make test` runs every file in `check/`, two at a time, and those that measure time one by one. `make test C=guard` runs one. Each prints `ok` or `FAIL` a line, and ends with the number that failed.
+
+- `check/lib.py` gives them e2d in its test mode, and a pseudo terminal of their own that answers as ph does, so that pictures are counted and nothing is shown anywhere.
+- Each check says at its top where its expected answers come from: a real program run live (`du`, plain `make`, a ph of its own), recorded pictures in `check/pictures/`, or only our own rule.
+- `dashboard`, `projects`, `spin_ph` and `tears` start a ph of their own, so they need `ph` in the path. They never ask the ph that somebody works in.
+- `disk_scan` needs the scanner `disk-usage`.
+- `pace`, `memory` and `tears` measure time or memory. On a busy or slowed machine `pace` can fail.
+
+## Rules
+
+- A check comes before the feature, fails before it and passes after.
+- Never weaken, skip or delete a check to make it pass.
+- An application is given to somebody who did not build it, to break it with data of their own. Its own tests find only what its author thought of.
+- Whether it looks right and whether dragging feels right, no machine can judge. Give the exact command to see it, and do not claim it.
