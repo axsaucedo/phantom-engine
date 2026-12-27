@@ -33,6 +33,8 @@ pub struct Pane {
     pub cell: (u32, u32),
     /// Whether the terminal told us the size of a cell, or it is a guess.
     pub cell_known: bool,
+    /// The pane in pixels, as it was said last.
+    pixels: (u16, u16),
     pub sent: usize,
     heard: Receiver<(Vec<u8>, Instant)>,
     held: Vec<u8>,
@@ -134,12 +136,12 @@ impl Pane {
         std::fs::create_dir_all(&folder).expect("a folder for the pictures");
         let folder = folder.canonicalize().unwrap();
         let _ = BEFORE.set((before, folder.clone()));
-        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, sent: 0, heard, held: vec![], looked: 0, ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), open_files: HashMap::new(), tells: false };
+        let mut p = Pane { cols: 0, rows: 0, cell: (10, 20), cell_known: false, pixels: (0, 0), sent: 0, heard, held: vec![], looked: 0, ready: vec![], folder, maps: HashMap::new(), sent_files: HashMap::new(), open_files: HashMap::new(), tells: false };
         let probe = p.folder.join("probe");
         let _ = std::fs::write(&probe, "x");
         send_off(&probe);
         p.tells = !was_read(&probe) && std::fs::read(&probe).is_ok() && was_read(&probe);
-        (p.cols, p.rows) = size();
+        ((p.cols, p.rows), p.pixels) = size();
         p.write(ON);
         p.write("\x1b[16t");
         // The answer comes in the first moments or not at all. It is no event, so next() waits on after it: a longer wait here is lost at each start.
@@ -264,7 +266,9 @@ impl Pane {
             if self.cell_known && !self.ready.is_empty() {
                 return Some(self.ready.remove(0));
             }
-            let now = size();
+            let (now, pixels) = size();
+            // The letters can get another size while their number stays, as when another terminal looks at the same ph. The answer says whether it is so.
+            if std::mem::replace(&mut self.pixels, pixels) != pixels && now == (self.cols, self.rows) { self.write("\x1b[16t") }
             if now != (self.cols, self.rows) && now.0 > 0 {
                 (self.cols, self.rows) = now;
                 // Another size of the letters gives another number of cells.
@@ -387,12 +391,13 @@ fn was_read(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.atime() > 0)
 }
 
-fn size() -> (u32, u32) {
+/// Columns and rows, and all of it in pixels, which is 0 where a terminal does not say.
+fn size() -> ((u32, u32), (u16, u16)) {
     // SAFETY: the call fills a struct of its own.
     unsafe {
         let mut w: libc::winsize = std::mem::zeroed();
         libc::ioctl(1, libc::TIOCGWINSZ, &mut w);
-        (w.ws_col as u32, w.ws_row as u32)
+        ((w.ws_col as u32, w.ws_row as u32), (w.ws_xpixel, w.ws_ypixel))
     }
 }
 

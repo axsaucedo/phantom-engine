@@ -33,4 +33,12 @@ small = json.dumps({"children": [{"type": "text", "id": "t", "x": 20, "y": 20, "
 t = Test("run", "sh", "-c", f"printf '%s\\n' '{small}'; sleep 5"); t.ask("wait 300"); one = t.shot().max(2); t.ask("size 60x41", "wait 100"); two = t.shot().max(2); t.end()
 box = lambda p: (np.argwhere(p[:90, :400] > 90).min(0).tolist(), np.argwhere(p[:90, :400] > 90).max(0).tolist())
 ok("  and its letters stay as large in a small one", all(abs(a - b) <= 1 for p, q in zip(box(one), box(two)) for a, b in zip(p, q)), (box(one), box(two)))
+
+# Another terminal looks at the same ph: as many letters, of another size. ph says so by the pixels of the pane alone (told by its builder on 27 December 2026).
+p = Pane(raw("stage.add(rect({ id: 'r', width: 50, height: 50, fill: '#fff' })); on('click', e => console.log('at', Math.round(e.x), Math.round(e.y) + '.'));"), cols=80, rows=25, cell=(8, 17)); p.go(8, b"\x1b_Ga=T"); p.go(0.5)
+ok("a pane of small letters", p.picture()[:2] == (80 * 8, 24 * 17), p.picture()[:2])
+p.cell = (16, 33); p.size(80, 25); p.go(1.5)
+ok("  the letters grow, their number stays, and the picture grows with them", p.picture()[:2] == (80 * 16, 24 * 33), p.picture()[:2])
+p.mouse("down", 1000, 700); p.mouse("up", 1000, 700); p.go(0.5); ok("  and a click is where the pointer is", re.search(rb"at (999|1000) (699|700)\.", p.got), re.findall(rb"at [\d ]+", p.got))
+n = len(p.times); p.go(1); ok("  and then it rests", len(p.times) == n, len(p.times) - n); p.type("\x03"); p.gone(); p.kill()
 end()
