@@ -27,7 +27,12 @@ The stage is as large as the pane. Place everything from `stage.width` and `stag
 
 Open `docs/pictures/home-map.png`. Yours has to stand beside it: dark glass, thin neon rims, a glow only round what matters, quiet things that step back.
 
-These come with the engine and have that look:
+Finished components come with the engine and have that look. Take them before you draw a part yourself:
+
+- Buttons, text fields, lists, tables, menus, dialogs, panels: `load("ui.js")`. Read `lib/ui.md` first.
+- Things that belong together, with a state each, such as sessions, jobs or services: `load("ui.js"); load("map.js")`. It has cards, links with lights, an orb and boards. Read `lib/map.md` too.
+
+For a chart or a picture of your own there are plain cards that hold any shape:
 
 ```js
 load("widgets.js");
