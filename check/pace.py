@@ -36,6 +36,13 @@ look("the same when it is seen", f"stage.add(rect({{}}), group({{}}, {MOVING}));
 look("what fades in from nothing", "stage.add(rect({ alpha: 0, animate: { alpha: { from: 0, to: 1, duration: 60000 } } }));", 25, 62)
 look("at rest", SPIN, 0, 0, flags=("--rest", "0.5"))
 
+# A program that is started at each switch has to be there at once. Our own rule: from the question for the size of a cell, whose answer comes within a few
+# ms, to the first picture. It once took 50 ms more, for nothing. The best of 7, since a busy Mac is slower and never faster.
+took = []
+for _ in range(7):
+    p = Pane(script("stage.add(rect({}));")); p.go(8, b"\x1b[16t"); t = time.time(); p.go(8, b"\x1b_Ga=T"); took.append((time.time() - t) * 1000); p.type("\x03"); p.gone(); p.kill()
+ok(f"the first picture is there {min(took):.0f} ms after the terminal was asked", min(took) < 45, took)
+
 # Asleep and awake: the time goes on where it stood.
 p = Pane(script("const r = stage.add(rect({})); let last = 0, most = 0; onFrame((t, dt) => { r.x = t; most = Math.max(most, dt); console.log('t', t.toFixed(2), 'most', most.toFixed(2)); });"), flags=("--rest", "1"))
 def last():
