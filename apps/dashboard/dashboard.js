@@ -1,10 +1,12 @@
 // dashboard: the agent sessions of ph as a map, beside the talk with the phantom. The phantom is at the left, to its right what it started, and what those
 // started. Who waits for the owner is amber, large and at the top. All that is seen is a part of lib/ui.js or lib/map.js: here is only who stands where.
+const flag = args.indexOf("--data"), FILE = flag < 0 ? null : args[flag + 1], PH = env("PH_BIN") || "ph";
+// ph starts the map anew each time that he switches to it. So the list is asked for before all else, and is there for the first picture.
+const list_ = () => run({ limit: 5000 }, PH, "ls", "--json"), early = FILE ? null : list_();
 load("ui.js"); load("map.js");
 const { glide, clamp } = ui.kit, AMBER = "#ffb020";
 const SAYS = { __proto__: null, working: "works", blocked: "waits for you", done: "is done", error: "broke", idle: "rests", unknown: "has not said a word yet" };
 const ASKS = { __proto__: null, permission: "Asks for your permission", question: "Asks you something", auth: "Asks you to sign in" };
-const flag = args.indexOf("--data"), FILE = flag < 0 ? null : args[flag + 1], PH = env("PH_BIN") || "ph";
 
 // ---- the sessions
 
@@ -218,9 +220,11 @@ on("key", e => {
   if (e.key === "PageDown" || e.key === "PageUp") { scroll += (H - 80) * (e.key === "PageDown" ? 1 : -1); return show(); }
   if (e.key === "Enter") return from && enter(from);
   if (e.key === "Escape") { chosen = over = null; opened.clear(); return show(); }
-  if (e.key === "Tab") {
+  // In the phantom's tab ph shows its list of tasks in this pane when the map ends.
+  if (e.key === "Tab") return quit(0);
+  if (e.key === "n" || e.key === "N") {
     if (!queue.length) return;   // the line above the map says so already
-    const i = queue.indexOf(from); chosen = queue[i < 0 ? 0 : (i + (e.shift ? -1 : 1) + queue.length) % queue.length].id;
+    const i = queue.indexOf(from); chosen = queue[i < 0 ? 0 : (i + (e.key === "N" ? -1 : 1) + queue.length) % queue.length].id;
   } else if (STEP[e.key]) {
     const [dx, dy] = STEP[e.key], all = [...items.values()].map(i => i.p).filter(p => !p.group); let least = Infinity, to = from && items.has(from.id) ? null : queue[0] ?? lead ?? all[0];
     if (!to) for (const b of all) { const x = b.x - from.x, y = b.y - from.y, along = dx ? x * dx : y * dy, off = dx ? Math.abs(y) : Math.abs(x) * 3; if (along > 1 && along + off < least) { least = along + off; to = b; } }
@@ -232,11 +236,12 @@ on("key", e => {
 // ---- the news
 
 // News comes before the time of its moment is set, so a glide that began in it after a rest would be over at once. In a timer the time is right.
-const hear = s => setTimeout(() => take(s), 0);
+// The first list has no glide, and is not kept waiting.
+const hear = s => heard ? setTimeout(() => take(s), 0) : take(s);
 /** Asked every two seconds: a feed that stays open costs more as soon as sessions work, and does not tell all (README.md). */
 async function ask() {
   clearTimeout(ask.next); const turn = ask.turn = (ask.turn ?? 0) + 1;
-  try { const s = await run({ limit: 5000 }, PH, "ls", "--json"); if (turn === ask.turn) hear(s); } catch { if (turn === ask.turn) trouble("ph does not answer"); }
+  try { const s = await (turn === 1 ? early : list_()); if (turn === ask.turn) hear(s); } catch { if (turn === ask.turn) trouble("ph does not answer"); }
   if (turn === ask.turn) ask.next = setTimeout(ask, 2000);
 }
 notice.visible = false; space.add(world);

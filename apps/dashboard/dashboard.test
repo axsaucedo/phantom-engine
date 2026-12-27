@@ -94,15 +94,15 @@ expect text "there is no pane to go to"
 wait 4500
 expect no text "there is no pane to go to"
 
-# Tab goes round those that wait, the longest first, then what broke. Escape lets go.
-key Tab
+# n goes round those that wait, the longest first, then what broke. Escape lets go.
+key n
 wait 300
 expect text "Joins the numbers of 80 stations"
-key Tab
+key n
 wait 300
 expect text "The basket keeps its things"
-key Shift+Tab
-key Shift+Tab
+key N
+key N
 wait 300
 js chosen === "errors" && node("errors").chosen
 key ArrowUp
@@ -173,19 +173,19 @@ js but("maps", { children: [{ id: "k1", name: "coast", state: "working" }, { id:
 wait 400
 js waiting[0].id === "maps" && waiting[0].words === "towns: May it use the old names?" && minutes(waiting[0]) === 166 && node("maps").state === "asking"
 expect text "towns: May it use the old names?"
-key Tab
+key n
 wait 300
 js chosen === "maps"
 key Escape
 
-# The phantom that waits is the first that Tab goes to.
+# The phantom that waits is the first that n goes to.
 js but("phantom", { state: "blocked", kind: "question", needs: "Shall I push to main?", waiting_since: 1798296400 })
 wait 400
 expect text "Shall I push to main?"
-key Tab
+key n
 wait 300
 js known.get(chosen) === lead && node("phantom").state === "blocked"
-key Tab
+key n
 wait 300
 js chosen === "stations"
 key Escape
@@ -195,8 +195,8 @@ js globalThis.went = "", go = a => { went = a.id; }, true
 js made(l => l)
 wait 400
 size 60x40
-key Tab
-key Tab
+key n
+key n
 wait 400
 click session-basket
 wait 100
@@ -205,7 +205,7 @@ size 105x61
 key Escape
 
 # Enter goes to the session that is open, also when the pointer opened it after a key chose another.
-key Tab
+key n
 move 1500,1950
 move session-checkout
 wait 500
@@ -288,14 +288,14 @@ wait 300
 expect no hints
 expect rest
 
-# 80 are more than the pane holds: the wheel moves them, and Tab brings who waits into it.
+# 80 are more than the pane holds: the wheel moves them, and n brings who waits into it.
 copy 80.json live.json
 wait 800
 js extent > H && apart() && at("phantom").y < H
 wheel session-phantom 3
 wait 300
 js scroll > 0
-key Tab
+key n
 wait 400
 js chosen === "stations" && scroll <= at("stations").y
 expect no hints
@@ -334,12 +334,12 @@ js who.kids[1].kids[0].value.startsWith("W") && who.kids[1].kids[1].value.starts
 size 105x61
 wait 400
 
-# Tab with nobody waiting moves nothing, and says nothing a second time.
+# n with nobody waiting moves nothing, and says nothing a second time.
 copy calm.json live.json
 wait 800
 expect text "Nobody waits for you"
 js globalThis.spaceY = space.y, true
-key Tab
+key n
 wait 300
 js space.y === spaceY && !notice.visible && chosen === null
 expect rest
