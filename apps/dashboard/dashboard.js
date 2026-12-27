@@ -267,6 +267,6 @@ async function ask() {
 notice.visible = false; space.add(world);
 ui.app(ui.column([ui.column([ui.row([title, counts, lone], { gap: 30, align: 0.5 }), who, notice], { pad: EDGE, gap: 14 }), space], { gap: 0 }));
 // The ground is that of the terminal, with its wallpaper, as in the pane beside it.
-stage.background = "#0d071800";
+stage.background = "#0d071800"; stage.foot = "m goes back";
 if (FILE) { onFile(FILE, hear); if (!heard) trouble("There is no list at " + FILE); } else ask();
 setInterval(() => { clock = now(); if (waiting.length || lead?.waits) show(); }, 60000);

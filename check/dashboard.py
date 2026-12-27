@@ -96,6 +96,7 @@ def shown():
 p = shown(); w, high, f = p.picture(); a = pathlib.Path(f).read_bytes()[:w * high * 4][3::4]
 ok("the ground of the terminal is seen in more than a third of the map", a.count(0) > len(a) / 3, a.count(0) / len(a))
 ok("  and through its cards, which are a tone of 8 percent", sum(a.count(v) for v in (19, 20, 21)) > len(a) / 10, [round(a.count(v) / len(a), 3) for v in (19, 20, 21, 255)])
+ok("its foot names the key that goes back, and no time", b"m goes back" in p.got and b"ms a frame" not in p.got and b"ctrl-c ends" not in p.got)
 p.type("m"); ok("m ends it", p.gone() and p.code == 0, p.code); p.kill()
 p = shown(); p.type("n"); p.go(0.5); p.type("\x1b"); ok("Escape lets go of a card and does not end it", not p.gone(1.5))
 p.type("\x1b"); ok("  and with nothing to let go of it ends", p.gone() and p.code == 0, p.code); p.kill()

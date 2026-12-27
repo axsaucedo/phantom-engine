@@ -26,7 +26,7 @@ const TYPES: [(&str, &str); 13] = [
     ("particles", "rate burst stretch life speed direction spread gravity size sizeEnd color colorEnd width height"),
 ];
 /// Of the root only.
-const ROOT: &str = "width height background fps soft";
+const ROOT: &str = "width height background fps soft foot";
 
 /// The numbers that "animate" and "transition" can move, by place in Node::n. A scale has two, so the last is its second.
 const MOVES: [&str; 20] = ["x", "y", "rotation", "scale", "alpha", "width", "height", "radius", "r", "rx", "ry", "strokeWidth", "dashOffset", "fontSize", "x1", "y1", "x2", "y2", "start", "end"];
@@ -174,6 +174,8 @@ pub struct Scene {
     follows: bool,
     /// Pictures a second that the application asks for, or 0.
     pub fps: f32,
+    /// What the line at the bottom of the pane says, in place of the time of a frame and the key that ends.
+    pub foot: Option<String>,
     pub soft: bool,
     pub background: Ink,
     images: HashMap<String, (Option<SystemTime>, Rc<Pic>)>,
@@ -212,7 +214,7 @@ fn short(v: &Value) -> String {
 
 impl Scene {
     pub fn new() -> Scene {
-        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, soft: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new(), step: 0 }
+        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, foot: None, soft: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new(), step: 0 }
     }
 
     /// Takes a new scene. One with a mistake is not taken, and what is wrong is said.
@@ -256,6 +258,7 @@ impl Scene {
         self.background = ground;
         self.size = self.root_size(o);
         self.follows = !o.contains_key("width") && !o.contains_key("height");
+        self.foot = o.get("foot").and_then(Value::as_str).map(|s| s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect());
         self.fps = o.get("fps").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 60.0) as f32;
         self.soft = o.get("soft").and_then(Value::as_bool).unwrap_or(false);
         Ok(())
@@ -341,7 +344,7 @@ impl Scene {
             let numbers = |x: &Value, least: usize, most: usize| x.as_array().is_some_and(|a| (least..=most).contains(&a.len()) && a.iter().all(|v| v.as_f64().is_some_and(|v| v.abs() <= MOST)));
             let want = match k.as_str() {
                 "text" => ("a text, or a list of texts and pieces", x.is_string() || x.is_array()),
-                "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" => ("a text", x.is_string()),
+                "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" | "foot" => ("a text", x.is_string()),
                 "children" | "points" => ("a list", x.is_array()),
                 "dash" => ("a list of numbers from 0 to 100000, such as [12, 8], and not all 0", numbers(x, 0, 1000) && x.as_array().unwrap().iter().all(|v| v.as_f64() >= Some(0.0)) && (x.as_array().unwrap().is_empty() || x.as_array().unwrap().iter().any(|v| v.as_f64() > Some(0.0)))),
                 "visible" | "interactive" | "draggable" | "clip" | "soft" | "spin" => ("true or false", x.is_boolean()),

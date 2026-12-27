@@ -331,7 +331,8 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 }
                 spent += (began.elapsed().as_secs_f32() * 1000.0 - spent) * 0.1;
                 let log: String = LOG.with(|l| { let mut l = l.borrow_mut(); let keep = l.len().saturating_sub(1); l.drain(..keep); l.last().cloned().unwrap_or_default() }).chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-                out += &p.line(&format!("{said} {spent:.1} ms a frame   ctrl-c ends   {log}"));
+                let foot = play.scene.foot.clone().unwrap_or_else(|| format!("{said} {spent:.1} ms a frame   ctrl-c ends"));
+                out += &p.line(&format!("{foot}   {log}"));
                 if let Some(s) = round.as_mut().and_then(|r| r.send(&mut p)) { out += &s }
                 p.frame(&out);
             }
