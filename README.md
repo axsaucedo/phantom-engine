@@ -95,7 +95,7 @@ A JavaScript file that e2d runs has all the rights of whoever runs it: it can st
 
 `make test` runs 39 checks in `check/`. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
 
-The last full run on record is of 27 December 2026, at commit `385a545`: all passed, with `pace`, `tears` and `timeline` run on their own.
+The last full run is of 27 December 2026, from a fresh clone, with ph and disk-usage there: all 39 passed, the timed ones run on their own.
 
 - Some checks are timed. `pace`, `tears` and `timeline` can fail on a busy machine, so run them alone then.
 - `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and say "skip" without it. `disk_scan` needs disk-usage.
