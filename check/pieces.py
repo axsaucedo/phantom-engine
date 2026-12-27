@@ -11,10 +11,13 @@ def js(t, code):
 def same(a, b, most=40): return (abs(a - b).max(axis=2) > most).sum()
 def shot(t, code): t.ask("js " + code + "; 0"); return t.shot()
 
-t = fresh("""const row = (...all) => { stage.children = []; let x = 100; for (const p of all) { stage.add(text({ y: 100 + .98 * (40 - (p.fontSize ?? 40)), x, fontSize: 40, fill: "#fff", ...p })); x += textWidth(p.text, p.fontSize ?? 40, p.fontWeight ?? 450, p.fontFamily); } };""")
+# Letters stand on whole pixels. A smaller one that is placed by hand would come to stand one above the others by the fraction of its place, so it gets .6 more.
+t = fresh("""const row = (...all) => { stage.children = []; let x = 100; for (const p of all) { stage.add(text({ y: 100 + (p.fontSize ? .98 * (40 - p.fontSize) + .6 : 0), x, fontSize: 40, fill: "#fff", ...p })); x += textWidth(p.text, p.fontSize ?? 40, p.fontWeight ?? 450, p.fontFamily); } };""")
 a, b = shot(t, "put('one and two')"), shot(t, "put(['one ', 'and', { text: ' two' }])"); ok("pieces without a style are the plain text", same(a, b) == 0 and a.max() > 200, same(a, b))
 P = "{ text: 'plain ' }, { text: 'bold', fontWeight: 800 }, { text: ' red ', fill: '#ff0000' }, { text: 'mono', fontFamily: 'mono', fontSize: 34 }, { text: ' end' }"
 a, b = shot(t, f"row({P})"), shot(t, f"put([{P}])"); ok("weight, colour, size and one width, as placed by hand", same(a, b) < 60, same(a, b))
+foot = [(shot(t, f"put([{{ text: 'n'{more} }}])").max(axis=2) > 200).any(axis=1).nonzero()[0].max() for more in ("", ", fontSize: 34", ", fontSize: 20", ", fontFamily: 'mono', fontSize: 34", ", fontWeight: 800")]
+ok("all pieces stand on one line, whatever their size and font", len(set(foot)) == 1, foot)
 red = (b[:, :, 0] > 200) & (b[:, :, 1] < 60); ok("the colour is that of its piece alone", red.sum() > 50 and red.any(axis=0).nonzero()[0].min() > 100 + js(t, "textWidth('plain ', 40)"), red.sum())
 ok("textWidth takes the list", abs(js(t, f"textWidth([{P}], 40)") - js(t, f"[{P}].reduce((w, p) => w + textWidth(p.text, p.fontSize ?? 40, p.fontWeight ?? 450, p.fontFamily), 0)")) < 1)
 
