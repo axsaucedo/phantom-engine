@@ -1,6 +1,12 @@
-.PHONY: help setup build run test lint spike spike-app spike-play spike-skia spike-measure
+.DEFAULT_GOAL := help
+.PHONY: help setup build run home tab timeline dashboard disk towers gallery monitor test lint film clean install start serve tests spike spike-app spike-play spike-skia spike-measure
+
+install: setup
+start serve: run
+tests: test
+
 help: ## list the targets
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
 
 E2D := $(CURDIR)/tmp/target/release/e2d
 
@@ -44,6 +50,12 @@ test: build ## all checks, each of which drives the real program from outside, i
 
 lint: ## clippy, and every warning is a mistake
 	@sh $(CURDIR)/build.sh clippy -- -D warnings
+
+film: build ## draw the films of the README anew, without a screen: make film, or A=towers for one of them
+	@python3 $(CURDIR)/docs/film.py $(A)
+
+clean: ## remove what build, test and film made. What E2D_VENDOR may keep in tmp stays
+	@rm -rf $(CURDIR)/tmp/target $(CURDIR)/tmp/check $(CURDIR)/tmp/film $(CURDIR)/tmp/home-check $(CURDIR)/tmp/apps $(CURDIR)/tmp/play
 
 SPIKES := $(CURDIR)/.github/adrs/001-engine-2d/research/spikes
 CARGO := cargo build -q -j2 --release --offline --manifest-path $(SPIKES)/Cargo.toml --target-dir $(CURDIR)/tmp/target
