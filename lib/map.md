@@ -1,6 +1,6 @@
 # map.js: the parts of a map of sessions
 
-Cards of glass, links with small lights, an orb, boards and signs. Each is one node. You place it by its `x` and `y`, and what you change later glides in 200 ms. Two sessions and their link:
+Cards of glass, links, an orb, boards and signs. Each is one node. You place it by its `x` and `y`, and what you change later glides in 200 ms. Two sessions and their link:
 
 ```js
 load("ui.js"); load("map.js");
@@ -30,4 +30,4 @@ All take `id`, `x`, `y`, `width`, `height`, `style` and `show` as in `ui.md`, an
 
 ## What moves costs
 
-Each new picture costs the terminal more than us, so all stands still. When something has happened, call `pulse()` of a session, a link or an orb: its light runs, or it turns, for about a second and a half, and then it rests softly. `alive: true`, also later, lets it run for ever, which takes about a quarter of a processor core.
+Who works has a ring that turns all the time, and a map with 13 of them takes about 6 percent of a core. All else moves once when it changes and then rests in its colour: the sign of another state turns in by itself. When something has happened, call `pulse()`: the light round a session swells and settles, small lights run along a link, or the orb turns, for about a second and a half. `alive: true`, also later, lets it run for ever, which takes about a quarter of a processor core.

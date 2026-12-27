@@ -61,6 +61,8 @@ Shapes and text have `fill`, `stroke`, `strokeWidth`, `dash: [on, off]`, `dashOf
 
 **Motion without code:** `"animate": { "rotation": { "from": 0, "to": 360, "duration": 4000, "repeat": true, "ease": "linear" } }` moves any number of a node (also `yoyo`, `delay`, and a number for `repeat`; eases: linear ease-in ease-out ease-in-out bounce elastic).
 
+**What shows that something works:** `"spin": true` turns a node round its pivot for ever, one round in 1.2 seconds in twelve steps. It costs a few percent of a core where `animate` with `repeat` costs about 25, since after the first round no picture is sent, only letters. So take it for loading marks, and keep them small. It turns on when all else rests, and `expect rest` holds with it.
+
 ## Shaders
 
 `code` is what you would write on Shadertoy: `void mainImage(out vec4 fragColor, in vec2 fragCoord)` with `iTime`, `iResolution`, `iMouse`, and `texture(iChannel0, uv)` for what lies under the node. The origin is the bottom left of the node, which can be turned and scaled as any other. The pointer hits it, and by the box round it, as every shape but a circle. `fragColor.a` says how much it covers. Each name in `values` is a float you can use in the code and change at any time. **Change values and never the text of `code`:** a new text is compiled, which stops the picture for a quarter of a second.

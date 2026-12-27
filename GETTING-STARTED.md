@@ -2,7 +2,7 @@
 
 **What changed since your last reading, up to 27 December 2026:**
 
-- **The dashboard is the map now,** the still that you picked, with a new table of what it costs (part 7).
+- **The dashboard is the map now,** the still that you picked, with a new table of what it costs (part 7). The marks of who works turn all the time, everything else moves once and rests, and you can drag it.
 - **The components are in main,** also the parts of the map: `make -C engine-2d gallery` shows them (part 10).
 - **A new scene begins as large as the pane.**
 - **Every program is there 50 milliseconds sooner,** and the whole map after about 150.
@@ -388,20 +388,20 @@ Open it from any pane of ph, at the right of that pane:
 ph new --right -- tmp/target/release/e2d apps/dashboard/dashboard.js
 ```
 
-`n` goes to the next that waits, `Enter` or a click to its pane, and `Tab` or `q` ends the map.
+The mark of who works turns. Hold and drag to move the map, and `Escape` brings it back. `n` goes to the next that waits, `Enter` or a click to its pane, and `Tab` or `q` ends the map.
 
 **What it costs,** extra beside a talk that stands still. This is for our program, ph and Ghostty together, in percent of one processor core:
 
 | | Extra |
 |---|---|
-| Nothing happens | 1.7 |
-| A change every 10 seconds | 11 |
-| A change every second | 32 |
-| A hand sweeps over it | 39 |
+| Nothing happens, 13 marks turn | 6 |
+| A change every 10 seconds | 12 |
+| A change every second | 38 |
+| A hand drags the map | 64 |
 
 An ordinary morning had a change about every 30 seconds.
 
-Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The map draws nothing while nothing changes. It has about 250 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
+Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The marks turn without a single new picture: their steps are sent once, and then only letters change. It has about 250 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
 
 ### Towers: can it carry a game?
 

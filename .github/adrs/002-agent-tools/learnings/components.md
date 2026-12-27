@@ -73,7 +73,7 @@ You asked for these too. The map beside the phantom is built from them, and from
 
 ![Session](pictures/map-session.png)
 
-**Link.** With its small lights. It follows both ends, also in your hand.
+**Link.** It follows both ends, also in your hand. Small lights run along it when something happens.
 
 ![Link](pictures/map-link.png)
 
