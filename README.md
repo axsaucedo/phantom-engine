@@ -24,10 +24,10 @@ make gallery  # shows the components, in this pane. q ends it
 Four projects stand on it. In a pane of ph:
 
 ```sh
-make tab        # an agent at the left, and at the right the orb and the map of all agents
-make timeline   # what the agents did over hours and days
-make disk       # where the space of a folder goes. It needs the program disk-usage, named by DISK_USAGE
-make monitor    # a run of make as it happens
+make -C engine-2d tab        # an agent at the left, and at the right the orb and the map of all agents
+make -C engine-2d timeline   # what the agents did over hours and days
+make -C engine-2d disk       # where the space of a folder goes
+make -C engine-2d monitor    # a run of make as it happens
 ```
 
 - `docs/PAGE.md`, or `e2d page`, is all that a person or an agent needs to write for it.
