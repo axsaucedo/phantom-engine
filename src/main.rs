@@ -322,6 +322,7 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 // It lands in the file that the terminal reads.
                 let picture = p.room(1, (w * h * 4) as usize);
                 play.paint(now, picture);
+                if !play.scene.background.solid() { draw::straight(picture) }
                 if let Some(r) = &mut round { r.keep(play.scene.step, picture, w) }
                 let mut out = p.place(1, w, h, cols, rows) + &back.unwrap_or_default();
                 if std::mem::take(&mut fresh) {

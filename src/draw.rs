@@ -95,7 +95,7 @@ impl Draw {
         let mut surface = self.surface.clone();
         let c = surface.canvas();
         c.restore_to_count(1);
-        c.reset_matrix().clear(Color::BLACK);
+        c.reset_matrix().clear(Color::TRANSPARENT);
         c.draw_paint(&paint(&s.background, Rect::from_wh(self.size.0 as f32, self.size.1 as f32), 1.0, BlendMode::SrcOver));
         let mut wrong = Ok(());
         // The groups that cut off, and where each of them ends.
@@ -698,6 +698,21 @@ pub enum Ink {
     Flat([f32; 4]),
     /// Whether it is round, its four numbers (x1 y1 x2 y2, or cx cy r) in parts of the box of the shape, and its colours with their places.
     Many(bool, [f32; 4], Vec<Color>, Vec<f32>),
+}
+
+impl Ink {
+    /// Whether nothing is seen through it.
+    pub fn solid(&self) -> bool {
+        match self { Ink::Flat(c) => c[3] >= 1.0, Ink::Many(_, _, c, _) => c.iter().all(|c| c.a() == 255) }
+    }
+}
+
+/// As a terminal wants it: each colour whole. Skia has it multiplied by its alpha already.
+pub fn straight(picture: &mut [u8]) {
+    for p in picture.chunks_exact_mut(4).filter(|p| !matches!(p[3], 0 | 255)) {
+        let a = p[3] as u32;
+        for v in &mut p[..3] { *v = ((*v as u32 * 255 + a / 2) / a).min(255) as u8 }
+    }
 }
 
 impl Hash for Ink {
