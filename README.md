@@ -9,6 +9,8 @@ const ball = stage.add(circle({ x: 800, y: 400, r: 60, fill: "#ff5e87", glow: 40
 ball.on("click", () => ball.to({ scale: 1.4 }, 200));
 ```
 
+![A ball of twelve lines falls, bounces, is thrown up by a click and follows the hand. Then one agent as an orb, and a map of twelve with the ones that wait.](docs/film.webp)
+
 ## What you need
 
 - A Mac with an Apple chip. The engine speaks to Metal and to the JavaScript that macOS has built in, so it builds nowhere else. That is a choice.
