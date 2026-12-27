@@ -143,8 +143,8 @@ class Pane:
         self.type(f"\x1b[<{b};{x};{y}{last}")
 
     def picture(self):
-        """The last picture that was sent: its size and its file."""
-        head, data = self.got.rsplit(b"\x1b_Ga=T", 1)[1].split(b"\x1b\\", 1)[0].split(b";", 1)
+        """The last picture of the whole pane that was sent: its size and its file. Number 2 is the small one with what spins."""
+        head, data = self.got.rsplit(b"\x1b_Ga=T,U=1,q=2,i=1,", 1)[1].split(b"\x1b\\", 1)[0].split(b";", 1)
         v = dict(p.split("=") for p in head.decode().strip(",").split(","))
         return int(v["s"]), int(v["v"]), base64.b64decode(data).decode()
 
