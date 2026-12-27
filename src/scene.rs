@@ -623,7 +623,7 @@ impl Scene {
             let link = !self.nodes[i].pieces.is_empty() && local(i).is_some_and(|p| self.link_in(i, p, now).is_some());
             let Some(h) = if link { Some(i) } else { self.round(i).find(|i| self.nodes[*i].hears) } else { continue };
             let (Some(p), n) = (local(i), &self.nodes[i]) else { continue };
-            let inside = match n.kind() {
+            let inside = link || match n.kind() {
                 "group" | "image" | "shader" | "particles" => within(n, p),
                 kind => self.shape(n, now).is_some_and(|s| {
                     // A thin line is hard to hit, so it has a few pixels more on each side.

@@ -78,7 +78,8 @@
   global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", words(s), fontSize, width, fontWeight, family);
   global.copy = s => { call("copy", String(s)); };
   // Words from outside may be shown as a link, so nothing but an address of the web or of mail is ever opened.
-  const openLink = global.openLink = to => { if (!/^(https?:\/\/|mailto:)\S+$/i.test(to)) fail("openLink opens https://, http:// and mailto:, and this is " + JSON.stringify(to)); call("open", to); };
+  const ADDRESS = /^(https?:\/\/|mailto:)\S+$/i;
+  const openLink = global.openLink = to => { if (!ADDRESS.test(to)) fail("openLink opens https://, http:// and mailto:, and this is " + JSON.stringify(to)); call("open", to); };
   global.imageSize = file => { const [width, height] = call("size", String(file)); return { width, height }; };
   global.quit = (code = 0) => { call("quit", code); };
   const textWidth = global.textWidth = (s, fontSize = 24, fontWeight = 450, family = "") => call("width", words(s), fontSize, fontWeight, family);
@@ -147,7 +148,7 @@
     if (n) { e.target = n; if (e.type === "drag") { n.x = e.nodeX; n.y = e.nodeY; if (n.animate) { const { x, y, ...rest } = n.animate; n.animate = rest; } } if (e.on) e.on = find(stage, e.on); tell(n, e); }
     if (!e.stopped) for (const f of heard[e.type] ?? []) f(e);
     // A link that nobody listens to opens by itself, if it is an address.
-    if (e.type === "link" && !heard.link) { for (let at = n; at; at = at.parent) if (at.handlers.link) return; if (/^(https?:|mailto:)/i.test(e.link)) openLink(e.link); else call("log", "nobody listens to the link " + e.link + ': on("link", e => e.link)'); }
+    if (e.type === "link" && !heard.link) { for (let at = n; at; at = at.parent) if (at.handlers.link) return; if (ADDRESS.test(e.link)) openLink(e.link); else call("log", "nobody listens to the link " + e.link + ': on("link", e => e.link)'); }
   };
   // One moment. At rest only timers go on, which have a clock of their own.
   global.__frame = (t, dt, real, rest) => {

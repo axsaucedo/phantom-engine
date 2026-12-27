@@ -54,6 +54,12 @@ out = click(*at); ok("what is no address is not opened, and it says so", len(out
 t.ask("js row.on('link', e => said.push(e.link)); 0"); out = click(*at) + click(x1, 126); ok("who listens has it for itself", out == [] and js(t, "said") == ["row", "plan.md", "https://example.org/plan"], (out, js(t, "said")))
 ok("nothing was wrong with the links", not t.wrong(), t.wrong()); t.end()
 
+# A link may come from somebody else's file, so a broken one must not end the script. And in tight lines it is hit down to the line under it.
+t = fresh("put([{ text: 'broken', link: 'https:foo bar' }], { lineHeight: 1 });")
+out = click(130, 126); ok("a broken address is told and not opened", len(out) == 1 and "nobody listens to the link https:foo bar" in out[0], out)
+out = click(130, 147); ok("  also where its thin line is", len(out) == 1 and "https:foo bar" in out[0], out)
+ok("  and the script goes on", js(t, "1 + 1") == 2 and not t.wrong(), t.wrong()); t.end()
+
 prog = raw("""import json, sys
 print(json.dumps({"width": 1600, "height": 1000, "children": [{"type": "text", "id": "t", "x": 100, "y": 100, "fontSize": 40, "text": [{"text": "a link", "link": "https://example.org"}, " and more"]}]}), flush=True)
 for l in sys.stdin: pass
