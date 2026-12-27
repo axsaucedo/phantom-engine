@@ -30,7 +30,7 @@ flowchart LR
 `make` lists all commands. The ones to know:
 
 ```sh
-make setup      # is all there that the build needs?
+make setup      # once: fetch what the build needs into tmp/
 make build      # tmp/target/release/e2d
 make gallery    # the components, page by page, in this pane
 make run A=app.js

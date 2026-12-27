@@ -34,7 +34,7 @@ Scope: `src/`, `build.sh`, `Cargo.toml`
 
 ## What it costs
 
-In percent of one core, at the size of a large pane, measured on 2026-12-27:
+In percent of one core, at the size of a large pane, measured on 2026-12-26:
 
 | | The program | ph | Ghostty |
 |---|---|---|---|
@@ -54,4 +54,6 @@ From the hand to the picture leaving e2d it takes about 7 ms. About 20,000 shape
 
 ## The build
 
-`make build` runs `build.sh`, which is a cargo build into `tmp/target`. Cargo fetches the crates, and `skia-safe` fetches a built Skia. With `E2D_VENDOR=DIR` nothing is fetched: `DIR/resolve/home` is the `CARGO_HOME` and `DIR/downloads/skia` holds the Skia archive.
+`build.sh` does both steps. `make setup` is the only one that reaches the network: it fetches the crates of `Cargo.lock` and a Skia that rust-skia has built into `tmp/`, once, and checks the sha256 of Skia. `make build` is a cargo build into `tmp/target` and is offline for everybody.
+
+The features of `skia-safe` in `Cargo.toml` have to be a set for which rust-skia offers a built Skia, since the archive is named after them. For any other set the crate builds Skia from source, which needs ninja.
