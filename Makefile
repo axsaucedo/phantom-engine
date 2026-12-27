@@ -4,8 +4,8 @@ help: ## list the targets
 
 E2D := $(CURDIR)/tmp/target/release/e2d
 
-setup: ## look whether all is there that the build needs. Nothing is downloaded
-	@ls tmp/downloads/skia/skia-binaries-*.tar.gz >/dev/null && ls -d tmp/resolve/home >/dev/null && cargo --version && python3 -c 'import numpy, PIL' && echo "all is there"
+setup: ## look whether all is there that the build needs. The build itself fetches the crates and Skia, unless E2D_VENDOR names a folder that has them
+	@cargo --version && python3 -c 'import numpy, PIL' && { [ -z "$(E2D_VENDOR)" ] || ls $(E2D_VENDOR)/downloads/skia/skia-binaries-*.tar.gz $(E2D_VENDOR)/resolve/home >/dev/null; } && echo "all is there"
 
 build: ## build e2d into tmp/target/release
 	@sh $(CURDIR)/build.sh build
