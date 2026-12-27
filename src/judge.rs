@@ -143,7 +143,8 @@ fn contrast(s: &Scene, t: &Seen, grow: f32, size: (i32, i32), picture: &[u8]) ->
     let letters = t.area.with_outset((reach, reach));
     let mut a = if reach > 0.0 { letters.with_outset((6.0, 6.0)) } else { t.area };
     if !a.intersect(Rect::from_wh(size.0 as f32, size.1 as f32)) || a.width() < 4.0 || a.height() < 4.0 { return None }
-    // Letters cover less than half of their box, so the shade that is there most often is the ground.
+    // Letters cover less than half of their box, so the shade that is there most often is the ground. Light on it spreads it over shades beside each other, which
+    // count together, or the letters, all of one shade, would be taken for it.
     let mut count = [(0u32, [0f32; 3]); 32];
     for y in (a.top as usize..a.bottom as usize).step_by(2) {
         for x in (a.left as usize..a.right as usize).step_by(2) {
@@ -155,8 +156,8 @@ fn contrast(s: &Scene, t: &Seen, grow: f32, size: (i32, i32), picture: &[u8]) ->
             (0..3).for_each(|k| bin.1[k] += c[k]);
         }
     }
-    let most = count.iter().max_by_key(|c| c.0)?;
-    let ground = most.1.map(|c| c / most.0.max(1) as f32);
+    let most = count.windows(3).max_by_key(|w| w.iter().map(|c| c.0).sum::<u32>())?;
+    let ground: [f32; 3] = std::array::from_fn(|k| most.iter().map(|c| c.1[k]).sum::<f32>() / most.iter().map(|c| c.0).sum::<u32>().max(1) as f32);
     let solid = fill[3] * t.alpha;
     let ink: [f32; 3] = std::array::from_fn(|k| fill[k] * solid + ground[k] * (1.0 - solid));
     let (a, b) = (light(ink), light(ground));
