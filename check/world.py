@@ -20,4 +20,21 @@ for name, word in (("none.png", "No such file"), ("words.png", "PNG, JPEG or SVG
     out, end_ = test(f"imageSize({json.dumps(str(d / name))});", "wait 50")
     ok(f"told with its place: {name}", end_ == 1 and any(word in l and name in l and "app.js:1" in l for l in out), out)
 
+# A folder that is followed: at once, then when a file comes, changes or goes, and not for what the script writes or for what is hidden.
+f = folder(); (f / "one.json").write_text("1"); (f / "deep").mkdir()
+t = Test(script("const told = []; onFolder(args[0], names => told.push(names)); onFolder(args[1], names => told.push(names));"), str(f), str(d / "later"))
+def told(*commands):
+    out = t.ask(*commands, "wait 600", "js told.splice(0)"); return json.loads(out[-1][4:])
+names = told(); ok("the names at once, in their order", names == [["deep", "one.json"]], names)
+names = told(); ok("nothing while nothing changes", names == [], names)
+(f / "two.json").write_text("2"); names = told(); ok("a file has come", names == [["deep", "one.json", "two.json"]], names)
+(f / "one.json").write_text("one"); names = told(); ok("a file has changed", names == [["deep", "one.json", "two.json"]], names)
+(f / "new").write_text("3"); (f / "new").replace(f / "two.json"); names = told(); ok("a file was put in the place of another", names == [["deep", "one.json", "two.json"]], names)
+(f / "one.json").unlink(); names = told(); ok("a file is gone", names == [["deep", "two.json"]], names)
+(f / ".hidden").write_text("4"); names = told(); ok("what begins with a point says nothing", names == [], names)
+names = told(f"js writeText({json.dumps(str(f / 'mine.json'))}, 'x')"); ok("what the script writes itself does not come back", names == [], names)
+(f / "mine.json").write_text("not mine"); names = told(); ok("until somebody else changes it", names == [["deep", "mine.json", "two.json"]], names)
+(d / "later").mkdir(); (d / "later/a").write_text("a"); names = told(); ok("a folder that was not there yet", names == [["a"]], names)
+ok("nothing was wrong with the folders", not t.wrong(), t.wrong()); t.end()
+
 end()

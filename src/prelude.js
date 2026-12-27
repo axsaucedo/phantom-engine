@@ -60,9 +60,10 @@
   global.readText = f => call("read", f);
   global.writeText = (f, s) => call("write", f, String(s));
   global.exec = (...words) => call("exec", words.flat());
-  const runs = new Map(), files = new Map();
+  const runs = new Map(), files = new Map(), folders = new Map();
   global.run = (...words) => { const how = words[0] !== null && typeof words[0] === "object" && !Array.isArray(words[0]) ? words.shift() : {}, id = ++count; call("run", id, words.flat().map(String), how.limit ?? 60000); return new Promise((done, failed) => runs.set(id, { done, failed, at: new Error() })); };
   global.onFile = (name, f) => { if (typeof f !== "function") fail("onFile needs the name of a file and a function"); if (!files.has(name)) files.set(name, []); files.get(name).push(f); const text = call("watch", name); if (text !== null) f(text); };
+  global.onFolder = (name, f) => { if (typeof f !== "function") fail("onFolder needs the name of a folder and a function"); if (!folders.has(name)) folders.set(name, []); folders.get(name).push(f); const names = call("folder", name); if (names !== null) f(names); };
   // The pane has another size: pixels and cells.
   // The stage is as large as the pane, and goes on being so until the script gives it a size of its own.
   global.__screen = (width, height, cols, rows) => { const follows = stage.width === screen.width && stage.height === screen.height; Object.assign(screen, { width, height, cols, rows }); if (follows) { stage.width = width; stage.height = height; } for (const f of heard.resize ?? []) f({ type: "resize", ...screen }); };
@@ -70,6 +71,7 @@
   // What a command that was started has said, and a file that is another one now.
   global.__ran = json => { const [id, ok, said] = JSON.parse(json), r = runs.get(id); runs.delete(id); if (!r) return; if (ok) r.done(said); else { r.at.message = said; r.failed(r.at); } };
   global.__file = json => { const [name, text] = JSON.parse(json); for (const f of files.get(name) ?? []) f(text); };
+  global.__folder = json => { const [name, names] = JSON.parse(json); for (const f of folders.get(name) ?? []) f([...names]); };
   global.load = f => { call("load", f); };
   global.textHeight = (s, fontSize, width, fontWeight = 450, family = "") => call("tall", String(s), fontSize, width, fontWeight, family);
   global.imageSize = file => { const [width, height] = call("size", String(file)); return { width, height }; };

@@ -107,6 +107,8 @@ thread_local! {
     static NEWS: Cell<bool> = const { Cell::new(false) };
     /// Files that the script looks at: how each was, and whether it waits for it with onFile.
     static FILES: RefCell<HashMap<String, (Stamp, bool)>> = RefCell::new(HashMap::new());
+    /// Folders that the script waits for, each with what was in it.
+    static FOLDERS: RefCell<HashMap<String, Option<Names>>> = RefCell::new(HashMap::new());
     static JOBS: RefCell<Jobs> = RefCell::new(Jobs::new());
     static ARGS: RefCell<Vec<String>> = const { RefCell::new(vec![]) };
 }
@@ -114,6 +116,26 @@ thread_local! {
 type Stamp = Option<(i64, i64, u64, u64)>;
 fn stamp(file: &str) -> Stamp {
     std::fs::metadata(file).ok().map(|m| (m.mtime(), m.mtime_nsec(), m.size(), m.ino()))
+}
+
+/// What is in a folder, by name, but for what is hidden. None if there is no such folder.
+type Names = Vec<(String, Stamp)>;
+fn names(folder: &str) -> Option<Names> {
+    let mut all: Names = std::fs::read_dir(folder).ok()?.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).map(|n| { let s = stamp(&format!("{folder}/{n}")); (n, s) }).collect();
+    all.sort();
+    Some(all)
+}
+
+/// The script wrote this file itself, which is no news to it.
+fn own(file: &str) {
+    let Ok(full) = std::fs::canonicalize(file) else { return };
+    let Some(name) = full.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')) else { return };
+    FOLDERS.with(|f| for (folder, all) in f.borrow_mut().iter_mut() {
+        let Some(all) = all.as_mut().filter(|_| std::fs::canonicalize(folder).is_ok_and(|f| Some(f.as_path()) == full.parent())) else { continue };
+        all.retain(|n| n.0 != name);
+        all.push((name.clone(), stamp(file)));
+        all.sort();
+    });
 }
 
 /// A mistake in a promise that nobody looked after.
@@ -330,6 +352,13 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
                 Err(_) => { LOG.with(|l| l.borrow_mut().push(format!("onFile: there is no {} yet, so its function waits for it", s(0)))); Ok(Value::Null) }
             }
         }
+        "folder" => {
+            let all = names(&s(0));
+            let said = all.as_ref().map_or(Value::Null, |a| a.iter().map(|n| n.0.as_str()).collect::<Vec<_>>().into());
+            if all.is_none() { LOG.with(|l| l.borrow_mut().push(format!("onFolder: there is no {} yet, so its function waits for it", s(0)))) }
+            FOLDERS.with(|f| f.borrow_mut().insert(s(0), all));
+            Ok(said)
+        }
         // As a script of its own and not by eval, which would keep its names to itself.
         "load" => {
             let file = beside(&s(0));
@@ -340,7 +369,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
             code.and_then(|code| std::mem::ManuallyDrop::new(Js(c)).eval(&code, &s(0)).map(|_| Value::Null))
         }
         // It is known then, so that it does not come back, but what a script says itself is no news.
-        "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
+        "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); own(&s(0)); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
         "width" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
         "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
         "tall" => Ok(crate::draw::lay(&s(0), num(1, 24.0) as f32, num(3, 450.0) as f32, Some(num(2, 1e5).max(1.0) as f32), 0.0, 1.3, 0, s(4) == "mono").area.height().into()),
@@ -526,6 +555,7 @@ impl Script {
         if self.began.is_none() || now_stamp.is_some() && now_stamp != self.stamp {
             JOBS.with(|j| j.borrow_mut().forget());
             FILES.with(|f| f.borrow_mut().clear());
+            FOLDERS.with(|f| f.borrow_mut().clear());
             (self.stamp, self.js, self.began, self.seen, self.broken, self.fresh) = (now_stamp, Js::new(), Some((w.now, w.clock)), w.now, false, true);
             self.js.run(include_str!("prelude.js"), "prelude.js")?;
             let [width, height, cols, rows] = self.screen;
@@ -560,6 +590,15 @@ impl Script {
                 if !heard(name.clone(), &text) { continue }
                 NEWS.set(true);
                 if wants { self.js.run(&format!("{}__file({})", self.at(w.now), json!(json!([name, text]).to_string())), "file.js")?; }
+            }
+            for folder in FOLDERS.with(|f| f.borrow().keys().cloned().collect::<Vec<_>>()) {
+                let is = names(&folder);
+                let said = is.as_ref().map(|a| a.iter().map(|n| n.0.clone()).collect::<Vec<_>>());
+                let was = FOLDERS.with(|f| f.borrow_mut().insert(folder.clone(), is.clone()));
+                if was == Some(is) { continue }
+                let Some(said) = said else { continue };
+                NEWS.set(true);
+                self.js.run(&format!("{}__folder({})", self.at(w.now), json!(json!([folder, said]).to_string())), "file.js")?;
             }
         }
         self.js.run(&format!("__frame({}, {}, {}, {})", w.now - began, w.now - self.seen, w.clock - start, w.rest), "frame.js")?;
