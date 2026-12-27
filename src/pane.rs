@@ -167,8 +167,9 @@ impl Pane {
     pub fn places(id: u32, x: u32, y: u32, c: u32, r: u32) -> String {
         let mut s = format!("\x1b[38;2;{};{};{}m", id >> 16 & 255, id >> 8 & 255, id & 255);
         for row in 0..r {
-            s += &format!("\x1b[{};{}H\u{10eeee}{}{}", y + row + 1, x + 1, mark(row), mark(0));
-            s.extend(std::iter::repeat_n('\u{10eeee}', c as usize - 1));
+            s += &format!("\x1b[{};{}H", y + row + 1, x + 1);
+            // Each cell says its own place, since what spins takes some out of the middle of a row. Beyond the marks it follows the one before.
+            for col in 0..c { if col < 297 { cell(&mut s, row, col) } else { s.push('\u{10eeee}') } }
         }
         s + "\x1b[0m"
     }
@@ -386,6 +387,11 @@ fn size() -> (u32, u32) {
         libc::ioctl(1, libc::TIOCGWINSZ, &mut w);
         (w.ws_col as u32, w.ws_row as u32)
     }
+}
+
+/// A character that stands for one cell of a picture.
+pub fn cell(out: &mut String, row: u32, col: u32) {
+    out.extend(['\u{10eeee}', mark(row), mark(col)]);
 }
 
 /// The protocol's marks for a row or a column: all 297. A picture of more rows has no way to say so.

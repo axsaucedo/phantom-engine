@@ -6,6 +6,7 @@ mod host;
 mod judge;
 mod pane;
 mod scene;
+mod spin;
 mod verify;
 use draw::Draw;
 use host::*;
@@ -271,6 +272,9 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
         let mut fresh = true;
         // Since when a picture waits for the terminal to have read those before it.
         let mut owed = None::<f32>;
+        // What spins: whether something does, the step that is shown, and the round that is kept. And whether the picture that waits is a new one or only a step.
+        let (mut spins, mut spun, mut round, mut owes) = (false, 0, None::<spin::Round>, false);
+        let tenth = |t: f32| (t * 10.0) as u32;
         'draw: loop {
             let t = clock();
             if resting.is_none() && t - touched > rests { resting = Some(t) }
@@ -287,15 +291,24 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
             let (fast, slow) = if resting.is_some() { (false, false) } else { play.moves(now) };
             // Something moves in the picture, and not only in what the application thinks.
             let (a, b) = play.scene.moves(now);
-            let draw = owed.is_some() || new || fresh || other || play.held.is_some() || resting.is_none() && (a || b);
+            let still = play.held.is_none() && (resting.is_some() || !(a || b));
+            let changed = owes || new || fresh || other || !still;
+            let draw = owed.is_some() || changed || spins && tenth(t) != spun && !round.as_ref().is_some_and(spin::Round::whole);
             if draw && !p.free(1) {
                 owed.get_or_insert(t);
+                owes = changed;
             } else if draw {
-                owed = None;
+                (owed, owes, spun) = (None, false, tenth(t));
+                play.scene.step = spun;
+                let back = if changed { round.take().map(|r| r.back()) } else { None };
+                if changed { spins = !play.scene.spins(now, play.draw.size).is_empty() }
+                if spins && still && round.is_none() { round = spin::Round::new(&play.scene.spins(now, play.draw.size), (w, h), (cols, rows)) }
                 let began = Instant::now();
                 // It lands in the file that the terminal reads.
-                play.paint(now, p.room(1, (w * h * 4) as usize));
-                let mut out = p.place(1, w, h, cols, rows);
+                let picture = p.room(1, (w * h * 4) as usize);
+                play.paint(now, picture);
+                if let Some(r) = &mut round { r.keep(spun, picture, w) }
+                let mut out = p.place(1, w, h, cols, rows) + &back.unwrap_or_default();
                 if std::mem::take(&mut fresh) {
                     out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows));
                     if neon { (1..=rows).for_each(|r| out += &format!("\x1b[{r};{}H\x1b[38;2;184;44;255m·\x1b[0m", cols + 1)) }
@@ -317,11 +330,17 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 let due = if owed.is_some() { None } else { pace.map(|s| last + s) };
                 if owed.is_some() && p.free(1) { break }
                 if due.is_some_and(|d| t >= d) { break }
+                if spins && owed.is_none() && tenth(t) != spun {
+                    let Some(r) = round.as_mut().filter(|r| r.whole()) else { break };
+                    if let Some(s) = r.letters(tenth(t), &mut p) { p.frame(&s) }
+                    spun = tenth(t);
+                }
                 let rest = resting.is_some();
                 let ask = match &mut play.host { Host::Script(s) => t - last >= if rest { 0.9 } else { every(60.0) } && s.due(When { now, clock: t, rest }), Host::Program(p) => p.waits() };
                 if ask || !rest && t - touched > rests { break }
                 // A terminal that is behind is soon done, and one that nobody sees is not.
                 let look = if let Some(since) = owed { ((t - since) * 0.2).clamp(0.002, 0.05) } else if play.script() || rest { 0.05 } else { 0.02 };
+                let look = if spins { look.min((spun + 1) as f32 / 10.0 - t).max(0.001) } else { look };
                 let wait = due.map_or(look, |d| (d - t).clamp(0.0, look));
                 let Some((e, _)) = p.next(Duration::from_secs_f32(wait)) else { continue };
                 match &e {

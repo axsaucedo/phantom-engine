@@ -78,6 +78,7 @@ impl Test {
 
     fn moment(&mut self) {
         let w = When { now: self.now, clock: self.now, rest: false };
+        self.play.scene.step = (self.now * 10.0 + 0.001) as u32;
         self.play.next(w);
         // Commands run in their own time. The clock waits for them, so that a test gives the same each time.
         for _ in 0..100 {
