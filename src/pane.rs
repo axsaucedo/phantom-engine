@@ -194,6 +194,8 @@ impl Pane {
         path.map(|p| self.open_files.insert(id, p)).is_some()
     }
 
+    pub fn heard_all(&self) -> bool { self.ready.is_empty() }
+
     /// Whether the terminal has read the last picture, as far as anybody can tell. After a second it is taken for read.
     pub fn taken(&self, id: u32) -> bool {
         self.sent_files.get(&id).and_then(|s| s.back()).is_none_or(|s| self.tells && was_read(&s.0) || s.1.elapsed() > Duration::from_secs(1))

@@ -365,6 +365,8 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 };
                 hand = t + 0.3;
                 play.hand(&e, t - slept);
+                // A key is answered at once and does not wait for the next beat. Those that came together share a picture.
+                if matches!(e, Event::Key(..) | Event::Paste(..)) && p.heard_all() { break }
             }
         }
     }
