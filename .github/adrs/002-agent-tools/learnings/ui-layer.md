@@ -3,7 +3,8 @@
 **What you decided on 2026-12-26, 21:40 UTC:**
 
 - **No diagram editor.** "We absolutely do NOT need an editor, and you building it was a misunderstanding." It is never merged and nothing more is built on it. It stays on its branch only as proof that the foundation carries an application.
-- **The components:** you want to see them first. So there is a **gallery** to open and click through. [Its page has the command](components.md).
+- **The components:** they are in main, with the parts of the map that you wished for. [The gallery shows them](components.md).
+- **A new scene begins as large as the pane.** You said yes to question 2 below, and it is in main.
 - **The skill:** yes. It is written anew with your skill for writing skills, without the editor.
 - **The foundation:** it stays. An engine for applications alone would be about a fifth smaller, and not much simpler.
 
@@ -83,7 +84,7 @@ You said yes. **It is written, with your skill for writing skills, and without t
 7. Check a list before saying "done".
 8. Let another agent break it.
 
-The components are not in it yet. They come in when you have approved them.
+The components are in it since 27 December.
 
 **It was tried** with a fresh agent, a smaller model, that got nothing but the skill and a wish: a view of a log file that grows. After two and a half minutes there was one of 223 lines. I looked at it with a log of my own:
 
@@ -187,8 +188,4 @@ It asked whether the engine shall hear three more things from your hand: Shift h
 - Copying out of a text field, as said above.
 - An application that names something of its own `pointer` breaks. That is a small fault in the engine.
 
-# What I need from you
-
-1. **The components:** open the gallery, and say whether they shall go into main.
-2. **Question 2** above: yes or no?
-3. **The dashboard:** [which of the three stills?](dashboard-stills.md)
+Nothing on this page waits for you.
