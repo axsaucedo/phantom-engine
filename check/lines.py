@@ -2,7 +2,7 @@
 """textLines: where a text that wraps breaks. Expected: the picture says it. The parts, each drawn as a line of its own, give the picture of the whole text."""
 from lib import *
 
-t = Test(script("""stage.background = "#000"; const at = { x: 60, y: 40, fontSize: 30, fill: "#fff" };
+t = Test(script("""stage.width = screen.width; stage.height = screen.height; stage.background = "#000"; const at = { x: 60, y: 40, fontSize: 30, fill: "#fff" };
 const one = s => { stage.children = []; stage.add(text({ ...at, text: s, width: 500 })); };
 const parts = s => { stage.children = []; textLines(s, 30, 500).forEach((l, i) => stage.add(text({ ...at, y: at.y + i * 39, text: s.slice(l.from, l.to) }))); };"""))
 LONG = "The board keeps what the owner has begun to write, and the words go to the next line at the edge. "

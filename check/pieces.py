@@ -3,7 +3,7 @@
 our own rule. Nothing is opened, since a test only says what it would open."""
 from lib import *
 
-def fresh(code="", **more): return Test(script("stage.background = '#000'; const put = (t, more) => { stage.children = []; return stage.add(text({ id: 't', x: 100, y: 100, fontSize: 40, fill: '#fff', text: t, ...more })); };\n" + code), **more)
+def fresh(code="", **more): return Test(script("stage.width = screen.width; stage.height = screen.height; stage.background = '#000'; const put = (t, more) => { stage.children = []; return stage.add(text({ id: 't', x: 100, y: 100, fontSize: 40, fill: '#fff', text: t, ...more })); };\n" + code), **more)
 def js(t, code):
     out = t.ask("js " + code)
     try: return json.loads(out[-1][4:])

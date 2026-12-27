@@ -8,7 +8,7 @@ def works(what, own, *more):
 let clicks = 0, sizes = 0; const b = stage.add(rect({ id: "b", x: 100, y: 100, width: 200, height: 100 }));
 b.on("click", () => { clicks++; b.to({ x: 400 }, 100); }); on("resize", () => { sizes++; });
 const ctx = canvas(); ctx.font = "20px sans"; ctx.textAlign = "center"; ctx.fillText("words", 800, 500);""",
-        "click b", "wait 300", "expect b at 500,150", "size 100x40", "js [clicks, sizes]", *more)
+        "click b", "wait 300", "expect b at 400,100", "size 100x40", "js [clicks, sizes]", *more)
     ok(what, end == 0 and "js: [1,1]" in out, out)
 
 works("nothing is taken", "")

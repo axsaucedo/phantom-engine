@@ -8,13 +8,14 @@ Image.new("RGB", (300, 120), "red").save(d / "a.png"); Image.new("RGB", (64, 500
 (d / "own.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>')
 (d / "view.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 90"><rect width="30" height="90"/></svg>')
 (d / "words.png").write_text("no picture")
-app = script("""const at = f => { const s = imageSize(f); return [s.width, s.height]; };
+app = script("""stage.width = screen.width; stage.height = screen.height; stage.background = "#000"; const at = f => { const s = imageSize(f); return [s.width, s.height]; };
 stage.add(image({ id: "pic", src: "a.png", x: 100, y: 100, width: 150 }));""", at=d)
 t = Test(app)
 for name, want in (("a.png", [300, 120]), ("b.jpg", [64, 500]), ("own.svg", [80, 40]), ("view.svg", [30, 90])):
     out = t.ask(f"js at('{name}')"); ok(f"the size of {name}, named from the folder of the script", out == [f"js: {json.dumps(want, separators=(',', ':'))}"], out)
 out = t.ask(f"js at('{d}/a.png')"); ok("and by its whole name", out == ["js: [300,120]"], out)
-ok("an image with one side alone keeps its form", not [l for l in t.ask("expect pic at 175,130 1") if l.startswith("wrong")])
+red = t.shot()[:, :, 0] > 120; x, y = red.any(axis=0).nonzero()[0], red.any(axis=1).nonzero()[0]
+ok("an image with one side alone keeps its form", (x.min(), x.max(), y.min(), y.max()) == (100, 249, 100, 159), (x.min(), x.max(), y.min(), y.max()))
 ok("nothing was wrong", not t.wrong(), t.wrong()); t.end()
 for name, word in (("none.png", "No such file"), ("words.png", "PNG, JPEG or SVG")):
     out, end_ = test(f"imageSize({json.dumps(str(d / name))});", "wait 50")
