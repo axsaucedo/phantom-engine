@@ -45,7 +45,7 @@ ph new --right PANE -- "$PWD/tmp/target/release/e2d" "$PWD/apps/dashboard/dashbo
 
 ## How fast it is there
 
-It starts anew at each switch, so it asks ph before it does anything else. From the start to the whole map it takes about 140 to 170 ms, measured with 27 real sessions while the Mac was busy.
+It starts anew at each switch, so it asks ph before it does anything else. From the start to the whole map it takes about 140 to 170 ms, measured with real sessions while the Mac was busy.
 
 ## What it reads, and what moves
 

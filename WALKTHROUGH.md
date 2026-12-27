@@ -1,6 +1,6 @@
 # A walk through e2d and its six applications
 
-Every command here is run from the root of the repository, after `make build`. The engine is then `tmp/target/release/e2d`. [README.md](README.md) says what the build needs.
+Every command here is run from the root of the repository, after `make setup` and `make build`. The engine is then `tmp/target/release/e2d`. [README.md](README.md) says what the build needs.
 
 ## 1. What it is
 
@@ -330,7 +330,7 @@ There are two kinds.
 
 | Tool | What came of it |
 |---|---|
-| `js`, to ask a running scene | **Built.** It is used more than any other command |
+| `js`, to ask a running scene | **Built.** Those who tried it used it again and again |
 | `hunt`, random clicks until a rule breaks | Not built. It found two old faults in seconds, but none of nine real ones |
 | Going back in time, variants side by side, who set a value | Not built. They worked, and were hardly used |
 
