@@ -1,0 +1,20 @@
+phantom-engine
+Copyright 2026 Alejandro Saucedo
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+All code, checks, test data and pictures in this repository are our own. The sessions, agents, folders and builds in the made lists under apps/ and check/ are invented. No font is in the repository: letters are drawn with the fonts of the system.
+
+What comes from others is fetched when the engine is built, or is part of macOS, and none of it is copied here:
+
+- Skia, the 2D graphics library by Google and the Skia authors (https://skia.org, BSD 3-Clause), draws every picture. It comes through the crates skia-safe and skia-bindings (https://github.com/rust-skia/rust-skia, MIT), which fetch a built Skia.
+- The crates libc, serde_json, objc2, objc2-foundation and objc2-metal, and what they need. Cargo.lock names each with its version.
+- JavaScriptCore, a part of macOS by Apple, runs the scripts. Metal, also Apple's, runs the shaders.
+
+What the engine follows, without code from it:
+
+- Pictures reach the terminal by the terminal graphics protocol of kitty (https://sw.kovidgoyal.net/kitty/graphics-protocol/).
+- The words of a scene are those of SVG and CSS for shapes and paint, and of the canvas of a browser. Shaders are written as on Shadertoy (https://www.shadertoy.com). The engine is not part of any of these and not endorsed by them.
+- apps/disk reads the export format of ncdu (https://dev.yorhel.nl/ncdu).
+
+The design record in .github/adrs/ holds trials that ran other programs and libraries beside ours, among them PixelGUI, PixiJS, tiny-skia, Vello and Cairo. Each was fetched for its trial and none is in the repository.

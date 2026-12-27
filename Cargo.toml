@@ -3,6 +3,7 @@ name = "e2d"
 version = "0.1.0"
 edition = "2024"
 publish = false
+license = "Apache-2.0"
 description = "A general 2D engine for a terminal pane"
 
 # The spikes have packages of their own.
