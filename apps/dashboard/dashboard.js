@@ -43,7 +43,8 @@ function take(text) {
     // What the card shows. Done is green until he has looked, and then it rests.
     a.is = waits ? (state === "working" ? "asking" : "blocked") : state === "error" || state === "working" ? state : state === "done" && a.unseen ? "done" : "idle";
     if (String(a.helpers) !== String(dots)) a.helpers = dots;
-    if (a.sig !== a.is + a.words) { a.sig = a.is + a.words; changed.push(a); }
+    // Another word only fades in. What moves tells of another state.
+    if (a.sig !== a.is) { a.sig = a.is; changed.push(a); }
     names.set(a.name, (names.get(a.name) ?? 0) + 1); known.set(a.id, a);
     return a;
   });
@@ -76,7 +77,7 @@ function take(text) {
 
 // ---- where everything stands
 
-let W = 0, H = 0, k = 0, cols = 0, wider = 1, level = 0, scroll = 0, extent = 0, still = true, chosen = null, over = null, seek = false, busy = 0;
+let W = 0, H = 0, k = 0, cols = 0, wider = 1, level = 0, scroll = 0, extent = 0, still = true, chosen = null, over = null, seek = false, busy = 0, pan = { x: 0, y: 0 };
 const items = new Map(), sizes = new Map(), folds = new Map(), opened = new Set();   // what stands there: id -> { p, node, link, key }
 // The light round a card needs this much room before the map is cut off.
 const EDGE = 28, world = group({ x: EDGE }), under = world.add(group({})), cards = world.add(group({}));
@@ -128,6 +129,7 @@ function show() {
   for (const p of map.all) { p.key = p.wide + " " + (p.parent?.id ?? ""); if (items.has(p.id) && items.get(p.id).key !== p.key) { clear(); still = true; } }
   const at = shown(), live = new Set(map.all.map(p => p.id));
   for (const [id, i] of items) if (!live.has(id)) { i.link?.remove(); i.node.remove(); items.delete(id); }
+  if (seek) pan = { x: 0, y: 0 };
   if (seek && at && live.has(at.id)) scroll = clamp(scroll, at.y + at.h - H + 8, at.y - 8);
   seek = false; extent = map.high;
   for (const p of map.all) {
@@ -141,16 +143,22 @@ function show() {
     if (want && i.node.chosen !== open) { i.node.chosen = open; if (open) cards.add(i.node); }
     // The one that is open says all, and lies over its neighbours where the pane has room for it.
     // It is moved up into the pane when it opens and when its session gets another place, and not at each turn of the wheel, which would never reach its end.
-    const view = Math.min(scroll, Math.max(0, map.high - H));
+    const view = Math.min(scroll, Math.max(0, map.high - H)) - pan.y;
     if (!open) i.up = i.of = undefined; else if (i.of !== p.y) { i.of = p.y; i.up = p.y - Math.max(view, Math.min(p.y, view + H - i.node.h - 8)); }
     const y = p.y - (i.up ?? 0);
     if (open) extent = Math.max(extent, y + i.node.h + 8);
     glide(i.node, { x: p.x, y }, fresh || still);
   }
-  scroll = clamp(scroll, 0, Math.max(0, extent - H)); glide(world, { y: -scroll }, still);
+  scroll = clamp(scroll, 0, Math.max(0, extent - H)); place(still);
   // One run of light at a time, however much changes.
   const lit = news && items.get(news.id); news = null;
   if (lit && performance.now() > busy) { busy = performance.now() + 1700; lit.node.pulse(); lit.link?.pulse(); }
+}
+// The hand can put the map anywhere, but a part of it stays in the pane.
+function place(now) {
+  const right = Math.max(...[...items.values()].map(i => i.p.x + i.p.wide)), keep = 160;
+  pan = { x: clamp(pan.x, Math.min(0, keep - right), Math.max(0, W - keep)), y: clamp(pan.y, Math.min(0, scroll + keep - extent), Math.max(0, scroll + H - keep)) };
+  glide(world, { x: EDGE + pan.x, y: pan.y - scroll }, now);
 }
 const whole = a => [a.words, a.message !== a.words ? a.message : "", a.about !== a.words ? a.about : "", a.parent && a.parent !== lead ? "Started by " + a.parent.name : "",
   ...a.children.map(c => c.name + ": " + SAYS[c.state] + (c.question ? ": " + c.question : ""))].filter(Boolean).join("  ·  ");
@@ -193,13 +201,22 @@ function under_(e) {
 // A pointer that moves is looked at 20 times a second. A card opens when it has stayed there for a tenth of a second, so one that passes draws nothing.
 let hand = 0, near = null, away = 0, end = 0, bad = 0;
 function look() {
-  hand = 0; const a = under_(pointer)?.id ?? null;
+  hand = 0; if (pointer.down) return;
+  const a = under_(pointer)?.id ?? null;
   if (a !== near) { near = a; hand = setTimeout(look, 100); return; }
   clearTimeout(away); if (a) away = setTimeout(() => { over = null; show(); }, 30000);
   if (a !== over) { over = a; show(); }
 }
 on("pointermove", () => { hand ||= setTimeout(look, 50); });
-space.on("click", e => { const a = under_(e); if (a) enter(a); else if (chosen) { chosen = null; show(); } });
+// Held and moved, the map goes with the hand and stays where it is let go. Less than 8 pixels is a click.
+let held = null, dragged = false;
+on("pointerdown", e => { dragged = false; held = ui.inside(space, e).y < 0 ? null : { x: e.x, y: e.y, pan }; });
+on("pointermove", e => {
+  if (!held || !pointer.down || !dragged && Math.hypot(e.x - held.x, e.y - held.y) < 8) return;
+  dragged = true; pan = { x: held.pan.x + e.x - held.x, y: held.pan.y + e.y - held.y }; place(true);
+});
+on("pointerup", () => { held = null; });
+space.on("click", e => { if (dragged) return; const a = under_(e); if (a) enter(a); else if (chosen) { chosen = null; show(); } });
 on("wheel", e => { scroll += e.deltaY * 60; show(); });
 // A click or Enter: to the pane of a session, or into the line of those that rest.
 const enter = a => { if (!a.fold) return go(a); opened.add(a.parent.id); chosen = over = null; show(); };
@@ -219,7 +236,7 @@ on("key", e => {
   if (e.key === "q" || e.key === "Q") return quit(0);
   if (e.key === "PageDown" || e.key === "PageUp") { scroll += (H - 80) * (e.key === "PageDown" ? 1 : -1); return show(); }
   if (e.key === "Enter") return from && enter(from);
-  if (e.key === "Escape") { chosen = over = null; opened.clear(); return show(); }
+  if (e.key === "Escape") { chosen = over = null; opened.clear(); pan = { x: 0, y: 0 }; return show(); }
   // In the phantom's tab ph shows its list of tasks in this pane when the map ends.
   if (e.key === "Tab") return quit(0);
   if (e.key === "n" || e.key === "N") {
