@@ -65,7 +65,8 @@ ok("e2d in a script ends with its pane", len(before) == 1 and not mine(), (befor
 for k in mine(): os.kill(k, signal.SIGKILL)
 
 # A fault in the engine itself. Somebody takes the folder of the pictures away, so it cannot write the next one, which is a panic. The terminal is not its to keep.
-look("a panic", lambda p: (shutil.rmtree(pictures(p.pid)), p.go(1.5)), seconds=8)
+# It keeps up to eight files open and would go on in those, so the pane gets larger than they are and it needs a new one.
+look("a panic", lambda p: (shutil.rmtree(pictures(p.pid)), p.size(300, 200), p.go(1.5)), seconds=8)
 # And before the first picture: a folder that cannot be made is said, and the terminal was never touched.
 no = folder() / "file"; no.write_text(""); keep = os.environ.get("TMPDIR"); os.environ["TMPDIR"] = str(no)
 p = Pane(script("stage.add(rect({}));"))
