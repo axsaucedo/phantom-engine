@@ -1,6 +1,6 @@
 ---
 name: e2d
-description: Build something to see and touch in a terminal pane with e2d, the 2D engine of this Mac - a dashboard, a live view of data, a chart, a small tool with keys and mouse, a game. Use when the user wants a visual or interactive view in the terminal or in a ph pane, also when they do not name e2d. Not for plain text output, and not for a page in a browser.
+description: Build something to see and touch in a terminal pane with e2d, a 2D engine for a terminal pane on a Mac - a dashboard, a live view of data, a chart, a small tool with keys and mouse, a game. Use when the user wants a visual or interactive view in the terminal or in a ph pane, also when they do not name e2d. Not for plain text output, and not for a page in a browser.
 ---
 
 # Build with e2d
@@ -8,10 +8,10 @@ description: Build something to see and touch in a terminal pane with e2d, the 2
 One JavaScript file is one application. `$E2D app.js WORDS` runs it in the pane, with the words in `args`.
 
 ```sh
-E2D=tmp/target/release/e2d
+E2D=/path/of/phantom-engine/tmp/target/release/e2d
 ```
 
-If the file is missing, run `make -C engine-2d build`.
+The path is that of the clone of https://github.com/axsaucedo/phantom-engine on this machine: the folder two above the real place of this file. If the program is missing, run `make build` in that folder.
 
 ## 1. Decide what is seen first
 
@@ -25,11 +25,11 @@ The stage is as large as the pane. Place everything from `stage.width` and `stag
 
 ## 3. Look at the look
 
-Open `docs/pictures/home-map.png`. Yours has to stand beside it: dark glass, thin neon rims, a glow only round what matters, quiet things that step back.
+Open `docs/pictures/home-map.png` in that folder. Yours has to stand beside it: dark glass, thin neon rims, a glow only round what matters, quiet things that step back.
 
 Finished components come with the engine and have that look. Take them before you draw a part yourself:
 
-- Buttons, text fields, lists, tables, menus, dialogs, panels: `load("ui.js")`. Read `lib/ui.md` first.
+- Buttons, text fields, lists, tables, menus, dialogs, panels: `load("ui.js")`. Read `lib/ui.md` in that folder first.
 - Things that belong together, with a state each, such as sessions, jobs or services: `load("ui.js"); load("map.js")`. It has cards, links with lights, an orb and boards. Read `lib/map.md` too.
 
 For a chart or a picture of your own there are plain cards that hold any shape:

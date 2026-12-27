@@ -4,11 +4,11 @@ A tower defence game for e2d. Enemies walk along the road to the core. You place
 
 There are three levels, and each opens when the one before is won. The Long Road has one road. Two Gates has two short ones at once. In The Spiral the enemies heal, unless they are cold.
 
-    tmp/target/release/e2d --rest 900 apps/towers/towers.js
+    make towers
 
-`--rest 900` is there because e2d rests after a minute without a hand, and a wave that somebody only watches can take longer.
+This is run from the root of the repository, and starts `tmp/target/release/e2d --rest 900 apps/towers/towers.js`. `--rest 900` is there because e2d rests after a minute without a hand, and a wave that somebody only watches can take longer.
 
-Add `--seed 7` at the end to play the same game again.
+`make towers A="--seed 7"` plays the same game again.
 
 The game is saved at each wave in `Library/Caches/e2d-towers.json` in your home folder, or in the file after `--save`. The next start offers to go on from the beginning of the wave. A file that cannot be read is put aside with `.broken` at its end.
 

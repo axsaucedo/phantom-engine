@@ -7,8 +7,10 @@ The tab that is always on: the agents of ph as something alive.
 
 ## Start it
 
+From the root of the repository:
+
 ```sh
-apps/home/open.sh
+make tab
 ```
 
 In a pane of ph this opens a tab with an agent at the left and home at the right, or goes to it if it is there. `HOME_COMMAND` is the command of the agent, else it is ph's default program. `E2D_BIN` is the engine, else the one that `make build` made.
@@ -36,7 +38,7 @@ In a pane of less than 20 rows what you read covers the map: Escape brings it ba
 ## Checks
 
 ```sh
-E2D_BIN=/path/to/e2d apps/home/check.sh
+make test C=home
 ```
 
 `home.test` is what `e2d test` runs on the made lists in `agents/`. `check.sh` runs it, and tries what needs ph with a stand-in.

@@ -3,10 +3,10 @@
 Shows where the space of a folder went: blocks inside blocks, each as large as what it holds, coloured by the kind of file. It only reads.
 
 ```sh
-tmp/target/release/e2d apps/disk/disk.js FOLDER
+make disk A=FOLDER
 ```
 
-Without a folder it takes the one you are in. A saved export of ncdu or of `disk-usage --json` does as well.
+This is run from the root of the repository, and without `A=` it shows the repository. A folder is scanned by [disk-usage](https://github.com/axsaucedo/phootprint), which has to be in the path, or be named by `DISK_USAGE`. A saved export of ncdu or of `disk-usage --json` needs no scanner: `make disk A=apps/disk/made.json` shows a made one.
 
 | the hand | the key | |
 |---|---|---|

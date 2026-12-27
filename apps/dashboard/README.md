@@ -16,14 +16,16 @@ When the pane is full, first who rests becomes a slim line, then as many of one 
 
 ## Start it
 
+From the root of the repository:
+
 ```sh
-make -C engine-2d dashboard
+make dashboard
 ```
 
 Beside a pane, from any pane of ph (without PANE it is the one you are in):
 
 ```sh
-ph new --right PANE -- tmp/target/release/e2d apps/dashboard/dashboard.js
+ph new --right PANE -- "$PWD/tmp/target/release/e2d" "$PWD/apps/dashboard/dashboard.js"
 ```
 
 `--data FILE` shows a list from a file, such as those in `data/`. `PH_BIN` names another ph. `DASHBOARD_NOW=1798300000` is the time of the made lists.
@@ -43,7 +45,7 @@ ph new --right PANE -- tmp/target/release/e2d apps/dashboard/dashboard.js
 
 ## How fast it is there
 
-It starts anew at each switch, so it asks ph before it does anything else. From the start to the whole map it takes about 140 to 170 ms, measured with the owner's sessions while the Mac was busy.
+It starts anew at each switch, so it asks ph before it does anything else. From the start to the whole map it takes about 140 to 170 ms, measured with 27 real sessions while the Mac was busy.
 
 ## What it reads, and what moves
 
@@ -56,7 +58,7 @@ All that is drawn is a part of `lib/ui.js` or `lib/map.js`. The dashboard only s
 ## Checks
 
 ```sh
-make -C engine-2d test C=dashboard
+make test C=dashboard
 ```
 
 `dashboard.test` tries what the map shows with 0, 1, 3, 12, 27, 40 and 80 sessions, odd and torn lists and all sizes. `check/dashboard.py` starts it, counts pictures in a terminal of our own, and asks a real ph of our own. Whether it looks right only you can say.

@@ -5,7 +5,7 @@ Reads the export of disk-usage (the format of ncdu 1.2, one entry a line) as it 
 summed up, so every folder still adds up to the byte. DISK_USAGE names another program, NODES another limit."""
 import heapq, json, os, subprocess, sys
 
-PROGRAM = os.environ.get("DISK_USAGE", "target/release/disk-usage")
+PROGRAM = os.environ.get("DISK_USAGE", "disk-usage")
 NODES = int(os.environ.get("NODES", 20000))
 # In one folder no more than this are ever shown, and a folder can have a million files.
 CHILDREN = 400

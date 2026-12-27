@@ -7,13 +7,13 @@ A run of `make` as it happens: each step is a card that lights up, with links fr
 In the folder of the makefile, with the arguments that you give to make:
 
 ```sh
-python3 apps/monitor/monitor.py -j4 test
+python3 /path/of/phantom-engine/apps/monitor/monitor.py -j4 test
 ```
 
-A made build to look at, and with `FAIL=1` behind it one that fails:
+A made build to look at, from the root of the repository. `make monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"` is one that fails:
 
 ```sh
-python3 apps/monitor/monitor.py -j3 -f apps/monitor/demo.mk
+make monitor
 ```
 
 It ends with the code of make. It starts `e2d` by itself: the one that `E2D` names, or the one in the path, or the one that `make build` made. `e2d run python3 monitor.py` works too, but then the code is 0 after ctrl-c.
