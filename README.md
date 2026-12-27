@@ -1,5 +1,4 @@
-<!-- banner -->
-# phantom-engine
+<h1 align="center"><img src="docs/banner.png" alt="phantom-engine: a 2D engine for terminals" width="820"></h1>
 
 A 2D engine that draws a living scene in a pane of a terminal: smooth shapes, text of every script, light and shaders on the graphics card, with a hand that can point, click, drag and scroll. The engine is one program, `e2d`, written in Rust on Skia. What you write for it is one JavaScript file, or a program in any language that prints its scene as lines of JSON.
 
