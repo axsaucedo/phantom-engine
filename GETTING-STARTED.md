@@ -1,18 +1,18 @@
 # Getting started with e2d and its six applications
 
-**What changed since your last reading, up to 26 December 2026, 21:00 UTC:**
+**What changed since your last reading, up to 27 December 2026:**
 
-- **Faster:** a shape that only moves is handed over as numbers. 10,000 moving dots take 8 milliseconds a picture and not 31 (part 3).
-- **`js`:** an agent can ask a running scene anything (part 5).
-- **Two new applications:** a tower defence game, and the dashboard beside the phantom, with what it costs (part 7).
-- **Proposed, not merged:** finished components such as buttons, lists and menus, with a gallery to look at them (part 10).
+- **The dashboard is the map now,** the still that you picked, with a new table of what it costs (part 7).
+- **The components are in main,** also the parts of the map: `make -C engine-2d gallery` shows them (part 10).
+- **A new scene begins as large as the pane.**
+- **Every program is there 50 milliseconds sooner,** and the whole map after about 150.
 - **What waits for you** stands in part 9.
 
 **What was checked:** no fresh reader has been through this version yet. Whatever has not been run says so beside it.
 
 ## 1. What it is
 
-`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You, or an agent, write one short file that says what is in the scene, and e2d does the drawing, the motion and the mouse. Six applications are built with it: **home** (your agents, alive in a tab), **the dashboard** (your agents beside the phantom, and who needs you), **timeline** (what your agents did), **disk** (where the space of a folder goes), **monitor** (a run of make as it happens) and **towers** (a game).
+`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You, or an agent, write one short file that says what is in the scene, and e2d does the drawing, the motion and the mouse. Six applications are built with it: **home** (your agents, alive in a tab), **the dashboard** (your agents as a map beside the phantom, and who needs you), **timeline** (what your agents did), **disk** (where the space of a folder goes), **monitor** (a run of make as it happens) and **towers** (a game).
 
 This is home, with twelve made-up agents. Amber waits for you, red failed, green is done, blue and pink work, and pale is idle.
 
@@ -374,13 +374,13 @@ sequenceDiagram
 
 Each was built to test the engine from another side. Ctrl-c ends each.
 
-### The dashboard beside the phantom: who needs you?
+### The map beside the phantom: who needs you?
 
 **Tests:** whether a scene can stand beside your work all day and cost next to nothing.
 
-**What you see:** the phantom in the middle, your sessions round it. Who needs you comes into the middle as an amber bubble with its question, and grows the longer it waits. An empty middle means that nobody needs you.
+**What you see:** from left to right the phantom, what it started, and what those started. Who waits for you is amber and large, with its question, and the longest is at the top.
 
-![The dashboard with 27 made-up sessions](.github/adrs/002-agent-tools/learnings/pictures/dashboard.png)
+![The map with 27 made-up sessions](.github/adrs/002-agent-tools/learnings/pictures/dashboard.png)
 
 Open it from any pane of ph, at the right of that pane:
 
@@ -388,17 +388,20 @@ Open it from any pane of ph, at the right of that pane:
 ph new --right -- tmp/target/release/e2d apps/dashboard/dashboard.js
 ```
 
+`n` goes to the next that waits, `Enter` or a click to its pane, and `Tab` or `q` ends the map.
+
 **What it costs,** extra beside a talk that stands still. This is for our program, ph and Ghostty together, in percent of one processor core:
 
 | | Extra |
 |---|---|
-| Nothing happens | 1 to 3 |
-| Much changes | 3 to 7 |
-| A hand sweeps over it | 26 |
+| Nothing happens | 1.7 |
+| A change every 10 seconds | 11 |
+| A change every second | 32 |
+| A hand sweeps over it | 39 |
 
-**You do not like how it looks, so it gets a new look.** Three stills are ready, and [you pick one](.github/adrs/002-agent-tools/learnings/dashboard-stills.md).
+An ordinary morning had a change about every 30 seconds.
 
-Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The dashboard draws nothing while nothing changes. It has 319 lines and needed nothing new in the engine. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
+Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The map draws nothing while nothing changes. It has about 250 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
 
 ### Towers: can it carry a game?
 
@@ -484,17 +487,17 @@ make -C engine-2d monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"
 
 ## 9. Limits, what you decided, and what is open
 
-### What waits for you, since 26 December, 21:45 UTC
+### What waits for you
 
-1. **The look of the dashboard:** [one of three stills](.github/adrs/002-agent-tools/learnings/dashboard-stills.md).
-2. **The components:** open the [gallery](.github/adrs/002-agent-tools/learnings/components.md), and say whether they shall go into main.
-3. **How large a new scene is when it begins.** Today it has a fixed size and is stretched or shrunk to fit your pane, like a photo in a frame, so letters become tiny or huge. I propose that it begins exactly as large as the pane. [In plain words](.github/adrs/002-agent-tools/learnings/ui-layer.md).
+1. **Look at the map** with your own sessions, and say what is not right.
+2. **The skill for all your agents:** one line that touches your agent settings, so you run it. It is in part 10.
+3. **tmux:** shall the trial come into main?
 
 ### Limits of the engine
 
 - **About 20,000 moving shapes** at 60 pictures a second. Shapes that stand still are cheap.
 - **It does not know when you let go of a key.** ph drops that. For a game in which you hold an arrow to run, it is a real gap.
-- **No copying and no selecting of text in a scene.** Paste and a finished text field exist on the branch of the components, and not in main.
+- **No copying and no selecting of text in a scene.** Paste works, and there is a finished text field.
 - **No sound, no physics, no 3D.** This is by choice.
 - **Memory:** 110 to 260 MB for each scene that is open.
 - **Two windows on the same ph:** if one is slow, a picture could still break into lines there. Nobody has seen it.
@@ -529,9 +532,7 @@ e2d needs three things from a terminal: that it shows pictures which stand in a 
 
 ## 10. What could come next
 
-### Proposed: finished components
-
-This is a trial that you asked for. **It is done, and not merged.** It waits for your answer above.
+### Finished components, in main
 
 **Components** are buttons, text fields, lists, tables, menus and dialogs that look finished by themselves. An author writes what is there, and no colour, size or place:
 
@@ -542,11 +543,21 @@ const save = ui.button("Save", { main: true, does: () => ui.dialog({ title: "Sav
 ui.app(ui.column([name, save], { pad: 20 }));
 ```
 
-They are 389 lines of JavaScript on top of the engine, and 72 lines in it. The find list of disk, written anew with them as a trial, needs 9 lines in place of 27.
+They are 389 lines of JavaScript on top of the engine, and 72 lines in it. A second file has the parts of a map: a session, a link with lights, the orb, a board, the waiting mark and the counts. [All of them in pictures](.github/adrs/002-agent-tools/learnings/components.md), or by hand:
 
-**Is e2d the right base for applications, and not only for games?** Yes, as far as we can tell. An engine made only for applications would be about a fifth smaller, and not much simpler. What was missing is the layer of components, and a new scene that begins as large as the pane.
+```sh
+make -C engine-2d gallery
+```
 
-**A skill for agents** tells them when to take e2d, how to work, and what has to be true before they say "done". You said yes to it. It is in [skills/e2d](skills/e2d/SKILL.md).
+ The find list of disk, written anew with them as a trial, needs 9 lines in place of 27.
+
+**Is e2d the right base for applications, and not only for games?** Yes, as far as we can tell. An engine made only for applications would be about a fifth smaller, and not much simpler. What was missing is the layer of components, and a new scene that begins as large as the pane. Both are there now.
+
+**A skill for agents** tells them when to take e2d, how to work, and what has to be true before they say "done". You said yes to it. It is in [skills/e2d](skills/e2d/SKILL.md), and knows the components. To give it to all your agents, run this once:
+
+```sh
+ln -s skills/e2d ~/.claude/skills/e2d
+```
 
 ### What happened with the projects that you named
 
@@ -563,12 +574,11 @@ They are 389 lines of JavaScript on top of the engine, and 72 lines in it. The f
 
 | | What | Why |
 |---|---|---|
-| 1 | The dashboard in the look that you pick, then in the phantom's own tab | It is what you look at all day |
-| 2 | The components, once you have seen them | Every tool then looks finished by itself |
-| 3 | A repository that builds from a fresh copy | Needed before anybody else uses it |
-| 4 | Only the changed part of a picture, once ph can wait | Up to 44% cheaper for small motion |
-| 5 | tmux into main, and a try in iTerm2 | The trial in tmux works. You have not said whether it shall come in |
-| 6 | A key that is let go | Begins in ph |
+| 1 | The map in the phantom's own tab, behind Tab | It is what you look at all day |
+| 2 | A repository that builds from a fresh copy | Needed before anybody else uses it |
+| 3 | Only the changed part of a picture, once ph can wait | Up to 44% cheaper for small motion |
+| 4 | tmux into main, and a try in iTerm2 | The trial in tmux works. You have not said whether it shall come in |
+| 5 | A key that is let go | Begins in ph |
 
 ## 11. Where to read more
 
