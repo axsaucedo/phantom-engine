@@ -236,9 +236,10 @@ on("key", e => {
   if (e.key === "q" || e.key === "Q") return quit(0);
   if (e.key === "PageDown" || e.key === "PageUp") { scroll += (H - 80) * (e.key === "PageDown" ? 1 : -1); return show(); }
   if (e.key === "Enter") return from && enter(from);
-  if (e.key === "Escape") { chosen = over = null; opened.clear(); pan = { x: 0, y: 0 }; return show(); }
-  // In the phantom's tab ph shows its list of tasks in this pane when the map ends.
-  if (e.key === "Tab") return quit(0);
+  // Escape first lets go of what a key or the hand has changed. A card that is only open under the pointer does not hold it up.
+  if (e.key === "Escape" && (chosen || opened.size || pan.x || pan.y)) { chosen = over = null; opened.clear(); pan = { x: 0, y: 0 }; return show(); }
+  // In the phantom's tab ph shows the board in this pane when the map ends.
+  if (["Tab", "Escape", "m", "M"].includes(e.key)) return quit(0);
   if (e.key === "n" || e.key === "N") {
     if (!queue.length) return;   // the line above the map says so already
     const i = queue.indexOf(from); chosen = queue[i < 0 ? 0 : (i + (e.key === "N" ? -1 : 1) + queue.length) % queue.length].id;
@@ -263,5 +264,7 @@ async function ask() {
 }
 notice.visible = false; space.add(world);
 ui.app(ui.column([ui.column([ui.row([title, counts, lone], { gap: 30, align: 0.5 }), who, notice], { pad: EDGE, gap: 14 }), space], { gap: 0 }));
+// The ground is that of the terminal, with its wallpaper, as in the pane beside it.
+stage.background = "#0d071800";
 if (FILE) { onFile(FILE, hear); if (!heard) trouble("There is no list at " + FILE); } else ask();
 setInterval(() => { clock = now(); if (waiting.length || lead?.waits) show(); }, 60000);

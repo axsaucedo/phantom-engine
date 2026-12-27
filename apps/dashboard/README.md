@@ -10,6 +10,8 @@ The sessions of ph as a map, beside the talk with the phantom: who waits for you
 - **Red** broke. **Green** is done and not looked at yet. Who works has a ring that turns. Who rests steps back. Small dots on a card are its own subagents.
 - **What the phantom did not start** stands below it, the roots of one project under the name of that project. Two projects of the same folder name say the folder above as well: acme/web, globex/web.
 
+The map paints no ground of its own, so the terminal's ground and its wallpaper show as in the pane beside it. The cards are solid, so that their words can be read on any wallpaper.
+
 A session keeps its place. Only when somebody begins or ends to wait does the order change, in a glide of 200 ms.
 
 When the pane is full, first who rests becomes a slim line, then as many of one parent as the pane has no room for fold into one line ("5 rest"), which names them under the pointer and opens by a click or Enter, then all others become lines, then a question gets shorter. Room that is left after a step goes back to the first sessions from the top. 40 sessions fit so at 105x61 and 84x49. Beyond that the wheel and Page Up and Page Down move the map. A family deeper than the pane is wide goes on below its parent.
@@ -40,8 +42,8 @@ ph new --right PANE -- "$PWD/tmp/target/release/e2d" "$PWD/apps/dashboard/dashbo
 | N, Shift N | | the next that waits: the phantom, then the oldest first, then what broke and was not looked at |
 | arrows | | walk from card to card |
 | Enter | click | go to its pane: always the one whose card is open. On a line of the rest: show them |
-| Escape | | let go, bring the map back, and fold again what was opened |
-| Tab, Q, Ctrl C | | end. In the phantom's tab ph then shows the list of tasks in this pane, and Tab there starts the map again |
+| Escape | | let go, bring the map back, and fold again what was opened. When there is none of that: end |
+| M, Tab, Q, Ctrl C | | end. In the phantom's tab ph then shows what was in this pane before the map |
 
 ## How fast it is there
 

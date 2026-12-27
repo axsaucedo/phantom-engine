@@ -90,6 +90,15 @@ p.type("\x1b"); p.go(3)
 n = hand(p, 2, lambda i: (500, 300 + i % 16 * 90)); ok("a pointer that passes over the sessions draws nothing", n == 0, n)
 p.type("q"); ok("q ends it", p.gone() and p.code == 0, p.code); p.kill()
 
+# Its ends, and the ground of the terminal that is seen between the cards.
+def shown():
+    p = Pane(str(APP / "dashboard.js"), "--data", str(APP / "data/12.json"), cols=105, rows=61, cell=(16, 33)); p.go(8, b"\x1b_Ga=T"); p.go(2); return p
+p = shown(); w, high, f = p.picture(); a = pathlib.Path(f).read_bytes()[:w * high * 4][3::4]
+ok("the ground of the terminal is seen in more than a third of the map", a.count(0) > len(a) / 3 and a.count(255) > len(a) / 20, (a.count(0) / len(a), a.count(255) / len(a)))
+p.type("m"); ok("m ends it", p.gone() and p.code == 0, p.code); p.kill()
+p = shown(); p.type("n"); p.go(0.5); p.type("\x1b"); ok("Escape lets go of a card and does not end it", not p.gone(1.5))
+p.type("\x1b"); ok("  and with nothing to let go of it ends", p.gone() and p.code == 0, p.code); p.kill()
+
 # No ph at all.
 os.environ["PH_BIN"] = str(d / "no-such-ph")
 p = Pane(str(APP / "dashboard.js"), cols=60, rows=40, cell=(16, 33)); p.go(5)
