@@ -54,8 +54,6 @@ told("a shader with a mistake", "stage.add(shader({ code: 'void mainImage(out ve
 told("a value of a shader that is no number", "stage.add(shader({ values: { a: 'x' }, code: 'void mainImage(out vec4 o, in vec2 p) { o = vec4(a); }' }));", '"values"', '"a"', "number")
 told("a shader that is too dear", "stage.add(shader({ code: 'void mainImage(out vec4 o, in vec2 p) { float s = 0.0; for (int i = 0; i < 99; i++) for (int j = 0; j < 999; j++) s = sin(s + p.x * float(j)); o = vec4(s); }' }));", "too dear", "ms", commands=(f"shot {TMP}/dear.png",))
 told("a file that cannot be loaded", "load('other.js');", "other.js", "app.js:1")
-told("a command that fails", "exec('ls', '/nothing/here');", "ls failed", "app.js:1")
-told("a command that hangs", "exec('sleep', '20');", "3 seconds", "run(")
 told("run() of what is not there", "run('no-such-program').then(() => {});", "no-such-program", "app.js:1", commands=("wait 100",))
 told("run() of what fails", "(async () => {\n  await run('sh', '-c', 'echo why >&2; exit 3');\n})();", "why", "app.js:2", commands=("wait 100",))
 told("run() over its limit", "run({ limit: 200 }, 'sleep', '9').then(() => {});", "limit", "sleep", commands=("wait 100",))

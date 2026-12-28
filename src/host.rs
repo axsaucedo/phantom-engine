@@ -379,7 +379,6 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
         // A test only says what it would have opened.
         "open" => { if crate::pane::shown() { JOBS.with(|j| j.borrow_mut().add((0, vec!["open".into(), s(0)], Duration::from_secs(10)))) } else { LOG.with(|l| l.borrow_mut().push(format!("opened: {}", s(0)))) } Ok(Value::Null) }
         "size" => crate::draw::Pic::measure(&beside(&s(0))).map(|(w, h)| json!([w, h])),
-        "exec" => { let w = list(0); if w.is_empty() { Err("exec needs the words of a command".into()) } else { let t = command(&w, Duration::from_secs(3)); if let Ok(t) = &t { heard(w.join("\0"), t); } t.map(Value::from) } }
         "run" => { let w = list(1); if w.is_empty() { Err("run needs the words of a command".into()) } else { JOBS.with(|j| j.borrow_mut().add((num(0, 0.0) as u64, w, Duration::from_millis(num(2, 60000.0).max(1.0) as u64)))); Ok(Value::Null) } }
         "quit" => { QUIT.set(Some(num(0, 0.0) as i32)); Ok(Value::Null) }
         "env" => Ok(std::env::var(s(0)).map_or(Value::Null, Value::from)),
@@ -406,7 +405,7 @@ fn command(w: &[String], limit: Duration) -> Result<String, String> {
     while !out.is_finished() || !err.is_finished() {
         if Instant::now() > until || crate::pane::over() {
             finish(&mut c);
-            return Err(format!("{} ran for {} and was ended. {}", w[0], if limit.as_millis() < 1000 { format!("{} ms", limit.as_millis()) } else { format!("{} seconds", limit.as_secs_f32()) }, if limit.as_secs() == 3 { "exec stops the picture while it runs. For what takes longer there is await run(...)" } else { "run({ limit: ms }, ...) gives it more time" }));
+            return Err(format!("{} ran for {} and was ended. run({{ limit: ms }}, ...) gives it more time", w[0], if limit.as_millis() < 1000 { format!("{} ms", limit.as_millis()) } else { format!("{} seconds", limit.as_secs_f32()) }));
         }
         std::thread::sleep(Duration::from_millis(wait));
         wait = (wait * 2).min(20);
@@ -698,20 +697,6 @@ pub struct Program {
     screen: [u32; 4],
 }
 
-/// How wide and how high each of these texts is, told in the words of a text node.
-fn measured(all: &Value) -> Result<Vec<[f32; 2]>, String> {
-    let all = all.as_array().ok_or("it is a list of texts, such as [{\"text\": \"a word\", \"fontSize\": 24}]")?;
-    all.iter().map(|v| {
-        let o = v.as_object().filter(|o| o.contains_key("text")).ok_or(format!("each needs \"text\", and this is {v}"))?;
-        const HAS: [&str; 5] = ["text", "fontSize", "fontWeight", "fontFamily", "width"];
-        if let Some(k) = o.keys().find(|k| !HAS.contains(&k.as_str())) { return Err(format!("it has no \"{k}\". It has: {}", HAS.join(" "))) }
-        let num = |k: &str| o.get(k).and_then(Value::as_f64).map(|n| n as f32);
-        let (t, p) = crate::draw::told(&o["text"])?;
-        let l = crate::draw::lay(&t, &p, num("fontSize").unwrap_or(24.0), num("fontWeight").unwrap_or(450.0), num("width").map(|w| w.max(1.0)), 0.0, 1.3, 0, o.get("fontFamily").is_some_and(|f| f == "mono"));
-        Ok([l.width, l.area.height()])
-    }).collect()
-}
-
 impl Program {
     pub fn new(words: &[String]) -> Result<Program, String> {
         let (send, heard) = sync_channel(4);
@@ -770,10 +755,6 @@ impl Program {
                 // One that ends without a word after a scene leaves it standing.
                 Ok(Err(e)) if self.any && e.trim() == ENDED => None,
                 Ok(Ok(v)) if v.get("quit").is_some() => { self.any = true; QUIT.set(Some(v["quit"].as_i64().unwrap_or(0) as i32)); continue }
-                Ok(Ok(v)) if v.get("measure").is_some() => match measured(&v["measure"]) {
-                    Ok(s) => { let _ = self.tell(&json!({"type": "measured", "sizes": s})); continue }
-                    Err(e) => Some(Err(format!("\"measure\": {e}"))),
-                },
                 // The same scene again is no news.
                 Ok(Ok(v)) if v == self.last => { self.any = true; continue }
                 Ok(v) => { self.any = true; if let Ok(v) = &v { NEWS.set(true); self.last.clone_from(v) } else { self.last = Value::Null } Some(v) }

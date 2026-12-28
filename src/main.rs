@@ -23,7 +23,7 @@ const USE: &str = "e2d draws 2D scenes in this pane.
   e2d test run PROGRAM [ARGS...]
   e2d page                            the page that says how to write one
 Before the file: --in DIR to start from another folder, --fps N for no more than N pictures a second, --half for half the width and height,
---rest N to rest after N seconds without a hand or news (60), --out FILE.png for the picture of look, --neon to have ph's shader light its neon colour.";
+--rest N to rest after N seconds without a hand or news (60), --out FILE.png for the picture of look.";
 
 enum Host {
     Script(Script),
@@ -51,8 +51,8 @@ struct Play {
     told: f32,
     /// A mistake in a handler or a promise. The scene is good, so only a new file takes it away.
     fault: String,
-    /// Draw half as many pixels each way, by the word of who started it.
-    half: bool,
+    /// Of how many pixels of the pane one is drawn, each way.
+    by: u32,
 }
 
 impl Play {
@@ -67,18 +67,12 @@ impl Play {
             }
             _ => fail(USE.into(), 2),
         };
-        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), link: None, told: 0.0, fault: String::new(), half: false }
-    }
-
-    /// Of how many pixels of the pane one is drawn, each way.
-    fn by(&self) -> u32 {
-        if self.half || self.scene.soft { 2 } else { 1 }
+        Play { host, scene: Scene::new(), draw, held: None, over: (None, 0.0, 0.0), link: None, told: 0.0, fault: String::new(), by: 1 }
     }
 
     /// The pane has this size now, in pixels and cells. The application hears of it before its next scene is drawn.
     fn sized(&mut self, w: u32, h: u32, cols: u32, rows: u32, now: f32) {
-        let by = self.by();
-        if let Err(e) = self.draw.resize((w / by, h / by)) { self.scene.wrong = e }
+        if let Err(e) = self.draw.resize((w / self.by, h / self.by)) { self.scene.wrong = e }
         self.scene.paned(w as f32, h as f32);
         match &mut self.host {
             Host::Script(s) => if let Err(e) = s.sized([w, h, cols, rows], now) { (self.fault, self.scene.wrong) = (e.clone(), e) },
@@ -240,8 +234,7 @@ fn main() {
     let theirs = args.split_off(own);
     let fail = |e: String| -> ! { eprintln!("{e}"); std::process::exit(2) };
     let mut flag = |f: &str| { let was = args.len(); args.retain(|a| a != f); args.len() < was };
-    // The shader of ph lights its neon colour in rows that have a neon letter.
-    let (neon, half) = (flag("--neon"), flag("--half"));
+    let half = flag("--half");
     let mut value = |f: &str| -> Option<String> { let i = args.iter().position(|a| a == f)?; if i + 1 < args.len() { args.drain(i..i + 2).nth(1) } else { eprintln!("{f} needs a value"); std::process::exit(2) } };
     // The folder that files are named from, for who may not change into it.
     if let Some(to) = value("--in") && let Err(e) = std::env::set_current_dir(&to) { fail(format!("{to}: {e}")) }
@@ -269,15 +262,15 @@ fn main() {
     });
     // An argument that is wrong is said before the terminal is taken.
     let mut play = Play::new(&theirs, (16, 16));
-    play.half = half;
-    show(play, floor, neon, most, rests);
+    if half { play.by = 2 }
+    show(play, floor, most, rests);
     end_all();
     std::process::exit(QUIT.get().unwrap_or(0));
 }
 
 struct Floor { row: String, keys: Vec<(String, f32, f32, bool)> }
 
-fn show(mut play: Play, floor: Option<Floor>, neon: bool, most: f32, rests: f32) {
+fn show(mut play: Play, floor: Option<Floor>, most: f32, rests: f32) {
     let mut p = Pane::open();
     let (start, mut spent, mut said_wrong, mut said) = (Instant::now(), 0f32, String::new(), String::new());
     let clock = || start.elapsed().as_secs_f32();
@@ -288,10 +281,8 @@ fn show(mut play: Play, floor: Option<Floor>, neon: bool, most: f32, rests: f32)
     // The button is down in the row of the Floor, and on which of its keys.
     let mut pressed = None::<Option<usize>>;
     loop {
-        let (mut w, h) = p.pixels();
-        let (mut cols, rows) = (p.cols.max(1), p.rows.max(2) - 1);
-        if neon && cols > 1 { (w, cols) = (w - p.cell.0, cols - 1) }
-        let (soft, by) = (play.scene.soft, play.by());
+        let (w, h) = p.pixels();
+        let (cols, rows) = (p.cols.max(1), p.rows.max(2) - 1);
         play.sized(w, h, cols, rows, resting.unwrap_or(clock()) - slept);
         let (w, h) = (play.draw.size.0 as u32, play.draw.size.1 as u32);
         let mut fresh = true;
@@ -310,7 +301,6 @@ fn show(mut play: Play, floor: Option<Floor>, neon: bool, most: f32, rests: f32)
                 touched = t;
                 if let Some(r) = resting.take() { slept += t - r }
             }
-            if play.scene.soft != soft { break 'draw }
             let other = said_wrong != play.scene.wrong;
             said_wrong.clone_from(&play.scene.wrong);
             let (fast, slow) = if resting.is_some() { (false, false) } else { play.moves(now) };
@@ -339,7 +329,6 @@ fn show(mut play: Play, floor: Option<Floor>, neon: bool, most: f32, rests: f32)
                 if std::mem::take(&mut fresh) {
                     out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows));
                     if let Some(f) = &floor { out += &p.row(&f.row) }
-                    if neon { (1..=rows).for_each(|r| out += &format!("\x1b[{r};{}H\x1b[38;2;184;44;255m·\x1b[0m", cols + 1)) }
                 }
                 spent += (began.elapsed().as_secs_f32() * 1000.0 - spent) * 0.1;
                 let log: String = LOG.with(|l| { let mut l = l.borrow_mut(); let keep = l.len().saturating_sub(1); l.drain(..keep); l.last().cloned().unwrap_or_default() }).chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -396,7 +385,7 @@ fn show(mut play: Play, floor: Option<Floor>, neon: bool, most: f32, rests: f32)
                 touched = t;
                 if let Some(r) = resting.take() { slept += t - r }
                 if let Event::Move(_, x, y) = e { said = format!("@{x},{y}@") }
-                let k = 1.0 / by as f32;
+                let k = 1.0 / play.by as f32;
                 let e = match e {
                     Event::Press(b, x, y) => Event::Press(b, x * k, y * k),
                     Event::Release(b, x, y) => Event::Release(b, x * k, y * k),

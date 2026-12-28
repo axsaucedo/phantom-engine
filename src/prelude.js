@@ -59,7 +59,6 @@
   console.error = console.warn = console.info = console.log;
   global.readText = f => call("read", f);
   global.writeText = (f, s) => call("write", f, String(s));
-  global.exec = (...words) => call("exec", words.flat());
   const runs = new Map(), files = new Map(), folders = new Map();
   global.run = (...words) => { const how = words[0] !== null && typeof words[0] === "object" && !Array.isArray(words[0]) ? words.shift() : {}, id = ++count; call("run", id, words.flat().map(String), how.limit ?? 60000); return new Promise((done, failed) => runs.set(id, { done, failed, at: new Error() })); };
   global.onFile = (name, f) => { if (typeof f !== "function") fail("onFile needs the name of a file and a function"); if (!files.has(name)) files.set(name, []); files.get(name).push(f); const text = call("watch", name); if (text !== null) f(text); };

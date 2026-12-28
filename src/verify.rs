@@ -141,12 +141,6 @@ impl Test {
         self.pixels((w as i32, h as i32));
     }
 
-    /// The size of the pane, of which a soft scene draws half.
-    fn full(&self) -> (i32, i32) {
-        let by = self.play.by() as i32;
-        (self.play.draw.size.0 * by, self.play.draw.size.1 * by)
-    }
-
     fn pixels(&mut self, (w, h): (i32, i32)) {
         self.play.sized(w as u32, h as u32, w as u32 / CELL.0, h as u32 / CELL.1, self.now);
         self.step(400.0);
@@ -160,7 +154,7 @@ impl Test {
     }
 
     fn sizes(&mut self) -> Vec<(String, skia_safe::Image)> {
-        let was = self.full();
+        let was = self.play.draw.size;
         let out = judge::PANES.iter().map(|p| { self.pane(*p); (format!("{}x{} cells", p.0, p.1), self.picture()) }).collect();
         self.pixels(was);
         out
@@ -176,8 +170,7 @@ impl Test {
     /// All that one wants to know after a change, in one picture and a few lines.
     fn look(&mut self, file: &str) {
         let mut tiles = self.moments(&[0.0, 500.0, 2000.0]);
-        let was = self.full();
-        let (w, h) = self.play.draw.size;
+        let was @ (w, h) = self.play.draw.size;
         println!("scene: {} nodes on a stage of {:.0} by {:.0}, in a pane of {} by {} pixels", self.play.scene.nodes.len(), self.play.scene.size.0, self.play.scene.size.1, w, h);
         let mut said: Vec<(String, Vec<String>)> = vec![("".into(), self.hints())];
         self.command("time");
