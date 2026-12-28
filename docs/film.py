@@ -43,7 +43,7 @@ FILMS = {
             ("disk: where the space of a folder goes", [], 1500),
             ("Arrows walk the blocks", ["key ArrowRight"], 1200),
             ("Enter glides into a folder", ["key Enter"], 1600),
-            ("and Escape out again", ["key Escape"], 1400),
+            ("and Backspace out again", ["key Backspace"], 1400),
         ]),
         (["apps/timeline/timeline.js", "--data", "apps/timeline/sample.json"], [
             ("timeline: what agents did over two days", [], 1800),
@@ -53,7 +53,8 @@ FILMS = {
             ("dashboard: sessions as a map, and who waits", [], 2400),
             ("n goes to the one that waits longest", ["key n"], 2000),
             ("A drag moves the map", ["drag 700,700 500,450"], 1800),
-            ("and Escape brings it back", ["key Escape"], 1600),
+            ("Backspace goes back one step: it closes the card", ["key Backspace"], 1400),
+            ("and once more, it brings the map back", ["key Backspace"], 1600),
         ]),
     ],
 }
@@ -87,7 +88,9 @@ def film(name):
     for i, (args, steps) in enumerate(FILMS[name]):
         (at / str(i)).mkdir(parents=True)
         for f, says in scene(args, steps, at / str(i)):
-            shot = Image.open(f).convert("RGB")
+            # What lets the terminal through stands on its dark ground here.
+            shot = Image.open(f).convert("RGBA")
+            shot = Image.alpha_composite(Image.new("RGBA", shot.size, "#0d0718"), shot).convert("RGB")
             height = WIDTH * shot.height // shot.width
             frame = Image.new("RGB", (WIDTH, height + BAR), "#0d0718")
             frame.paste(shot.resize((WIDTH, height), Image.LANCZOS))
