@@ -24,20 +24,19 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 
 | Application | Written as | Where its facts come from | Start |
 |---|---|---|---|
-| home | a script and a shader | asks `ph ls --json` once a second, or a list from `--data FILE` | `make home`, `make tab` |
 | dashboard | a script, all of it components | asks `ph ls --json` every two seconds, or `--data FILE` | `make dashboard` |
 | timeline | a script | `sessions.py` reads the session files of Claude Code under `~/.claude/projects`, and never writes there | `make timeline` |
 | disk | a script | `scan.py` runs the scanner `phootprint`, or reads a saved export in the format of ncdu | `make disk A=FOLDER` |
 | monitor | a Python program behind `e2d run` | runs make itself and listens to it | `make monitor` |
 | towers | several scripts | its own rules in `sim.js`, and a saved game in `~/Library/Caches` | `make towers` |
+| snake | a script and a shader | its own rules, a kept game in `~/Library/Caches`, and `ph ls --json` for who waits | `make snake` |
 
-- home and dashboard need ph, the terminal multiplexer for agent sessions, for live facts. Every application but monitor also takes a made list or export, which is what the tests and the films use.
+- dashboard needs ph, the terminal multiplexer for agent sessions, for live facts, and snake says who waits if it runs there. Every application but monitor also takes a made list or export, which is what the tests and the films use.
 - Each application has a README with all of its keys, and a `.test` file that `e2d test` runs.
-- An application only reads what it shows. home and dashboard change nothing in ph but the pane in front, when asked.
-- The data in `apps/*/data`, `agents/`, `sample.json` and `made.json` is invented. Real data of a person never goes into the repository.
+- An application only reads what it shows. dashboard and snake change nothing in ph but the pane in front, when asked.
+- The data in `apps/*/data`, `sample.json` and `made.json` is invented. Real data of a person never goes into the repository.
 
 ## Known and left
 
 - In timeline a question for permission does not show as waiting.
 - monitor does not heed a `SHELL` that is set for a pattern of targets, or in a makefile that a step calls.
-- With 80 agents in a pane of about 80 by 31 cells or less the map of home shows signs and no names.

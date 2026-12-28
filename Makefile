@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build run home tab timeline dashboard disk towers snake gallery monitor test lint film clean install start serve tests spike spike-app spike-play spike-skia spike-measure
+.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test lint film clean install start serve tests spike spike-app spike-play spike-skia spike-measure
 
 install: setup
 start serve: run
@@ -20,12 +20,6 @@ run: build ## run an application in this pane: make run A=/path/of/app.js, F="--
 	@$(E2D) $(F) $(or $(A),$(CURDIR)/apps/gallery/gallery.js)
 
 # Two at a time, but for those that measure time.
-home: build ## the orb and the map of your agents, in this pane. make tab opens it in a tab of its own, beside an agent
-	@$(E2D) $(CURDIR)/apps/home/home.js $(A)
-
-tab: build ## a tab in this ph with an agent at the left and home at the right, or the one that is there
-	@E2D_BIN=$(E2D) sh $(CURDIR)/apps/home/open.sh
-
 timeline: build ## what the agents did over hours and days: make timeline A="--days 2"
 	@$(E2D) $(CURDIR)/apps/timeline/timeline.js $(A)
 
@@ -48,7 +42,7 @@ monitor: build ## a made build as it happens. For yours: python3 <this folder>/a
 	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/apps/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/apps/monitor/demo.mk) || :
 
 test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
-	@bad=0; printf '%s\n' $(or $(C),guard hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory home monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers snake ui map spin ground gallery) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
+	@bad=0; printf '%s\n' $(or $(C),guard hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers snake ui map spin ground gallery) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
 	for c in $(if $(C),,pace glide tears spin_ph projects timeline dashboard); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
 
 lint: ## clippy, and every warning is a mistake
@@ -58,7 +52,7 @@ film: build ## draw the films of the README anew, without a screen: make film, o
 	@python3 $(CURDIR)/docs/film.py $(A)
 
 clean: ## remove what build, test and film made. What make setup fetched into tmp stays
-	@rm -rf $(CURDIR)/tmp/target $(CURDIR)/tmp/check $(CURDIR)/tmp/film $(CURDIR)/tmp/home-check $(CURDIR)/tmp/apps $(CURDIR)/tmp/play
+	@rm -rf $(CURDIR)/tmp/target $(CURDIR)/tmp/check $(CURDIR)/tmp/film $(CURDIR)/tmp/apps $(CURDIR)/tmp/play
 
 SPIKES := $(CURDIR)/.github/adrs/001-engine-2d/research/spikes
 CARGO := cargo build -q -j2 --release --offline --manifest-path $(SPIKES)/Cargo.toml --target-dir $(CURDIR)/tmp/target

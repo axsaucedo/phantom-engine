@@ -13,6 +13,8 @@ E2D = os.environ.get("E2D", str(ROOT / "tmp/target/release/e2d"))
 TMP = ROOT / "tmp/film"
 STEP, WIDTH, BAR = 50, 800, 34
 
+PILOT = r"""js globalThis.pilot = () => { const key = c => c[0] + "," + c[1], W4 = [[1,0],[-1,0],[0,1],[0,-1]], open = (c, b) => c[0] >= 0 && c[1] >= 0 && c[0] < g.cols && c[1] < g.rows && !b.has(key(c)); const start = g.body[0], body = new Set(g.body.slice(0, -1).map(key)); const from = came(); const fill = c => { const seen = new Set([key(c)]), q = [c]; while (q.length && seen.size < g.body.length * 2 + 20) { const x = q.shift(); for (const w of W4) { const n = [x[0] + w[0], x[1] + w[1]]; if (open(n, body) && !seen.has(key(n))) { seen.add(key(n)); q.push(n); } } } return seen.size; }; const far = new Map([[key(g.berry), 0]]), q = [g.berry]; while (q.length) { const x = q.shift(); for (const w of W4) { const n = [x[0] + w[0], x[1] + w[1]]; if (!far.has(key(n)) && open(n, body)) { far.set(key(n), far.get(key(x)) + 1); q.push(n); } } } let bestW = null, least = 1e9; for (const w of W4) { if (w[0] === -from[0] && w[1] === -from[1]) continue; const n = [start[0] + w[0], start[1] + w[1]]; if (!open(n, body)) continue; const room = fill(n), cost = (far.get(key(n)) ?? 500) + (room < g.body.length ? 1000 - room : 0); if (cost < least) { least = cost; bestW = w; } } if (bestW) { g.way = bestW; queue = []; } }, globalThis.lastHead = "", onFrame(() => { if (mode === "play" && part < 0.3 && g.body[0].join() !== lastHead) { lastHead = g.body[0].join(); pilot(); } }), 0"""
+
 # A film is a list of scenes: the arguments of e2d test, and steps of (what the line says, commands, how long to watch in ms).
 FILMS = {
     "film": [
@@ -21,11 +23,11 @@ FILMS = {
             ("A click throws it up and counts", ["click ball"], 1500),
             ("It follows the hand, since it is draggable", ["drag ball 420,300"], 2200),
         ]),
-        (["apps/home/home.js", "--data", "apps/home/agents/12.json"], [
-            ("home: one agent as an orb, drawn by a shader", [], 3000),
-            ("Space opens the map of all twelve", ["key Space"], 2200),
-            ("A click on a card shows what that agent says", ["click card-shader"], 2200),
-            ("Tab goes to the next one that waits", ["key Tab"], 2200),
+        # Nobody plays in a film, so the way to the berry is found by a few lines. A person has the arrows.
+        (["apps/snake/snake.js", "--alone", "--seed", "5", "--save", "tmp/film/snake.json"], [
+            ("snake: a game beside agents that work", [], 1400),
+            ("It runs on curves, and the ground is lit", ["key ArrowRight", PILOT], 9000),
+            ("Space stops it, and the game is kept", ["key Space"], 1800),
         ]),
     ],
     "towers": [

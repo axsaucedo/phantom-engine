@@ -25,7 +25,7 @@ The stage is as large as the pane. Place everything from `stage.width` and `stag
 
 ## 3. Look at the look
 
-Open `docs/pictures/home-map.png` in that folder. Yours has to stand beside it: dark glass, thin neon rims, a glow only round what matters, quiet things that step back.
+Open `docs/pictures/dashboard.png` in that folder. Yours has to stand beside it: dark glass, thin neon rims, a glow only round what matters, quiet things that step back.
 
 Finished components come with the engine and have that look. Take them before you draw a part yourself:
 

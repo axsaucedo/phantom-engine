@@ -9,7 +9,7 @@ const ball = stage.add(circle({ x: 800, y: 400, r: 60, fill: "#ff5e87", glow: 40
 ball.on("click", () => ball.to({ scale: 1.4 }, 200));
 ```
 
-![A ball of twelve lines falls, bounces, is thrown up by a click and follows the hand. Then one agent as an orb, and a map of twelve with the ones that wait.](docs/film.webp)
+![A ball of twelve lines falls, bounces, is thrown up by a click and follows the hand. Then a snake runs through dots of light, eats and grows.](docs/film.webp)
 
 ## What you need
 
@@ -43,7 +43,8 @@ In a pane of ph in Ghostty, the real thing. Ctrl-c ends each:
 make run A=docs/ball.js                             # a ball that bounces. Save the file, and it starts anew
 make gallery                                        # every component, page by page
 make towers                                         # a tower defence game
-make home A="--data apps/home/agents/12.json"       # the orb and the map, with twelve made-up agents
+make snake                                          # the snake. A game is kept when you quit
+make dashboard A="--data apps/dashboard/data/27.json"  # sessions as a map, made up
 make disk A=apps/disk/made.json                     # where the space of a folder goes, with a made-up folder
 make timeline A="--data apps/timeline/sample.json"  # what agents did over two days, made up
 make monitor                                        # a made build as it happens
@@ -59,12 +60,12 @@ Every picture of these films was drawn by the engine itself, without a screen, f
 
 | Application | What it is | Needs |
 |---|---|---|
-| [home](apps/home/README.md) | the agents of ph as an orb and a map | ph, or a made list |
 | [dashboard](apps/dashboard/README.md) | the sessions of ph as a map, and who waits | ph, or a made list |
 | [timeline](apps/timeline/README.md) | the sessions of Claude Code over hours and days | session files under `~/.claude/projects`, or a made file |
 | [disk](apps/disk/README.md) | where the space of a folder goes | the scanner [phootprint](https://github.com/axsaucedo/phootprint), or a saved export of ncdu |
 | [monitor](apps/monitor/README.md) | a run of make as it happens | make |
 | [towers](apps/towers/README.md) | a tower defence game with three levels | nothing |
+| [snake](apps/snake/README.md) | the snake, for a pane beside agents that work | nothing |
 
 ## What works
 

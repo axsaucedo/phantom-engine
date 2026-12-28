@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lib/map.js, worked by hand and by keys. Expected: tmp/brief-parts.md, which are our own rules: all rests but for a pulse of about a second and a half, a change glides in 200 ms, a link follows its ends, and the orb is the one of home."""
+"""lib/map.js, worked by hand and by keys. Expected: tmp/brief-parts.md, which are our own rules: all rests but for a pulse of about a second and a half, a change glides in 200 ms and a link follows its ends."""
 from lib import *
 
 MAP = r'''
@@ -58,8 +58,6 @@ for mood in ("working", "blocked", "asking", "error", "done", "idle"):
     js(t, f"o.state = '{mood}'"); moves = good(t, "expect picture moves 100", "wait 300"); js(t, "o.pulse()")
     ok(f"  {mood}: it glides there, turns in a pulse and stands again", moves and good(t, "wait 100", "expect picture moves 300", "wait 2000", "expect picture still 500"), t.all[-3:])
 t.end()
-code = lambda f: re.search(r"const ORB = `(.*?)`;", (ROOT / f).read_text(), re.S)[1]
-ok("its shader is the one of home", code("lib/map.js") == code("apps/home/orb.glsl.js"))
 
 t = Test(str(ROOT / "apps/gallery/gallery.js")); t.ask("size 149x50", "wait 300"); js(t, "turn('A map')"); t.ask("wait 300")
 ok("the map of the gallery rests", good(t, "expect rest", "expect no hints"), t.all[-3:])

@@ -13,7 +13,7 @@ const line = (points, words, x, y, color) => {
 const PURPLE = "#a870ff", BLUE = "#00b0ff", PINK = "#ff5e87";
 stage.add(text({ x: 60, y: 36, text: "The parts and what flows between them", fontSize: 38, fontWeight: 700, fill: "#f1eaff" }));
 box("data", 60, 140, 380, "What it shows", "ph, session files, a folder, make", PURPLE);
-box("app", 610, 140, 380, "A project", "home, timeline, disk, monitor", PINK);
+box("app", 610, 140, 380, "A project", "dashboard, timeline, disk, monitor", PINK);
 box("engine", 610, 420, 380, "e2d", "draws, and knows what is hit", BLUE);
 box("ph", 610, 650, 380, "ph and Ghostty", "the pane and the window", PURPLE);
 box("agent", 1160, 420, 380, "An agent", "e2d look and e2d test", PINK);

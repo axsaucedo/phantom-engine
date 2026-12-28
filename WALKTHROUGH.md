@@ -4,15 +4,15 @@ Every command here is run from the root of the repository, after `make setup` an
 
 ## 1. What it is
 
-`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You, or an agent, write one short file that says what is in the scene, and e2d does the drawing, the motion and the mouse. Six applications are built with it: **home** (the agents of ph, alive in a tab), **the dashboard** (the sessions of ph as a map, and who waits for you), **timeline** (what your agents did), **disk** (where the space of a folder goes), **monitor** (a run of make as it happens) and **towers** (a game).
+`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You, or an agent, write one short file that says what is in the scene, and e2d does the drawing, the motion and the mouse. Six applications are built with it: **the dashboard** (the sessions of ph as a map, and who waits for you), **timeline** (what your agents did), **disk** (where the space of a folder goes), **monitor** (a run of make as it happens), **towers** (a game) and **snake** (a small one, for a pane beside your work).
 
-This is home, with twelve made-up agents. Amber waits for you, red failed, green is done, blue and pink work, and pale is idle.
+This is the dashboard, with 26 made-up agents. Amber waits for you, red failed, green is done, a ring that turns works, and pale is idle.
 
-![The map of the agents](docs/pictures/home-map.png)
+![The map of the agents](docs/pictures/dashboard.png)
 
 ## 2. The idea, and the big decisions
 
-**Think of a web browser.** A browser is a large program, written once. A web page is a small file that the browser opens. The page says "here is a box, and when it is clicked do this", and never how a box is drawn. e2d is that for a terminal pane: e2d is the browser, and a project such as home is the page. There is no HTML in it, and no network. A page here is a list of shapes, texts and lights, which we call a **scene**.
+**Think of a web browser.** A browser is a large program, written once. A web page is a small file that the browser opens. The page says "here is a box, and when it is clicked do this", and never how a box is drawn. e2d is that for a terminal pane: e2d is the browser, and a project such as the dashboard is the page. There is no HTML in it, and no network. A page here is a list of shapes, texts and lights, which we call a **scene**.
 
 So there are two layers, and they are written in different languages:
 
@@ -24,7 +24,7 @@ So there are two layers, and they are written in different languages:
 ```mermaid
 flowchart TD
     facts["What it shows<br/>ph, sessions, a folder, make"]
-    project["A project<br/>home, timeline, disk, monitor"]
+    project["A project<br/>dashboard, timeline, disk, monitor"]
     engine["e2d, the engine<br/>draws, and knows what is hit"]
     pane["ph, then Ghostty<br/>the pane and the window"]
     agent["An agent that builds a project"]
@@ -159,12 +159,12 @@ A small Python library could give the same words: `stage.add(circle(...))`, `bal
 
 | Project | Written as | Where its facts come from |
 |---|---|---|
-| home | JavaScript file | asks ph for its agents, once a second |
 | the dashboard | JavaScript file | asks ph for its agents, every two seconds |
 | timeline | JavaScript file | a small Python helper reads the session files |
 | disk | JavaScript file | a small Python helper adds up the folder |
 | monitor | Python program | runs make itself and listens to it |
 | towers | JavaScript files | has its own rules, and keeps a saved game |
+| snake | JavaScript file | has its own rules, keeps its game, and asks ph who waits |
 
 ## 4. What building looks like
 
@@ -183,7 +183,7 @@ const out = await run("python3", here + "/scan.py", source);
 root = JSON.parse(out).tree;
 ```
 
-**Why does JavaScript start Python here?** The script inside e2d draws, and it has no word to walk through a folder. Any program can do that part. We took Python since every Mac with the developer tools has it, and it could be Go or a shell line. `run` starts any program and gives back what it printed. `here` is the folder of the script. home does the same with `ph ls --json`, once a second.
+**Why does JavaScript start Python here?** The script inside e2d draws, and it has no word to walk through a folder. Any program can do that part. We took Python since every Mac with the developer tools has it, and it could be Go or a shell line. `run` starts any program and gives back what it printed. `here` is the folder of the script. The dashboard does the same with `ph ls --json`, every two seconds.
 
 **Step 2: draw them.** For each folder and file, a function adds a rectangle and a name to the stage, with `rect` and `text`, as in the small example. When you go into a folder, it draws that one. **What draws them:** disk.js only adds them to the stage. After that e2d sees that the stage has changed, and Skia paints it. No line of disk.js draws.
 
@@ -209,7 +209,7 @@ make disk A=apps/disk/made.json
 
 **How it reaches the world outside.** There are three ways, and the applications live on them:
 
-- **From JavaScript, start a program:** `run("ph", "ls", "--json")`. This is how home knows the agents.
+- **From JavaScript, start a program:** `run("ph", "ls", "--json")`. This is how the dashboard knows the agents.
 - **From JavaScript, watch a file:** `onFile("data.json", ...)` is called when somebody else changes it. So an agent can steer a scene by writing a file.
 - **From outside, be the program:** monitor runs make itself, and prints scenes about it.
 
@@ -296,14 +296,14 @@ circle ball from 710,410 to 890,590 on the stage
 
 There are also `texts` for all words, `changes 500` for what is another half a second later, `time` for the cost, and `console.log` in the script.
 
-**New: `js` asks the running scene anything.** It runs JavaScript inside the application and prints the answer. This is home with its twelve made-up agents:
+**New: `js` asks the running scene anything.** It runs JavaScript inside the application and prints the answer. This is the dashboard with its made-up agents:
 
 ```
-js [list.length, queue.map(a => a.name)]
-js: [12,["parser","ledger"]]
+js [items.size, waiting.map(p => p.name)]
+js: [25,["stations","basket","stock","lexer"]]
 ```
 
-`list` and `queue` are variables of home itself. So an agent can see why something did not happen, and not only that it did not. The builder of the game used it more than any other command: it let two made-up players play dozens of whole games in moments, to find out whether the game is fair. It works for applications in JavaScript, so not for monitor. A question that takes more than 2 seconds is stopped, and then the test has to be started again.
+`items` and `waiting` are variables of the dashboard itself. So an agent can see why something did not happen, and not only that it did not. The builder of the game used it more than any other command: it let two made-up players play dozens of whole games in moments, to find out whether the game is fair. It works for applications in JavaScript, so not for monitor. A question that takes more than 2 seconds is stopped, and then the test has to be started again.
 
 **A mistake is told with its place.** This one was made on purpose:
 
@@ -368,8 +368,6 @@ Each was built to test the engine from another side. Ctrl-c ends each.
 
 **What you see:** from left to right the phantom, which is ph's master session, what it started, and what those started. Who waits for you is amber and large, with its question, and the longest is at the top.
 
-![The map with 27 made-up sessions](.github/adrs/002-agent-tools/learnings/pictures/dashboard.png)
-
 With a made list of 27 sessions, in the pane you are in:
 
 ```sh
@@ -391,7 +389,7 @@ The mark of who works turns. Hold and drag to move the map, and `Backspace` brin
 
 An ordinary morning of work has a change about every 30 seconds.
 
-Home takes 26 all the time, since its orb always moves. **Taught:** what is cheap is not a faster picture but none at all. The marks turn without a single new picture: their steps are sent once, and then only letters change. It has about 270 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
+A shader that always moves takes 26 all the time. **Taught:** what is cheap is not a faster picture but none at all. The marks turn without a single new picture: their steps are sent once, and then only letters change. It has about 270 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
 
 ### Towers: can it carry a game?
 
@@ -407,21 +405,17 @@ A tower defence game with three levels, a saved game and a table of results. A p
 
 **Taught:** even a game is nearly half user interface. Buttons, lists, a text field and a table took about 315 of the 660 lines that it had then, and 10 of its 15 faults were there. That led to the components of part 10. [What it taught](.github/adrs/002-agent-tools/learnings/game-learnings.md).
 
-### Home: is it good enough to be always on?
+### Snake: can a game wait beside your work?
 
-**Tests:** a shader, live facts once a second, and long hours in a tab.
-
-**Taught:** motion is what costs, and not in our program but in the window: 6% of a processor core at rest, 35% with the orb moving. So what moves by itself goes at 20 pictures a second, and all stops after a minute.
-
-**Found:** arrow keys did not arrive at all, which is mended. A hidden shape could keep the picture awake. And no program is told that nobody is looking at its tab, so it goes on for nobody.
-
-![The orb](docs/pictures/home-orb.png)
+**Tests:** 60 pictures a second under a hand, and nothing at all while it waits.
 
 ```sh
-make home A="--data apps/home/agents/12.json"
+make snake
 ```
 
-`12.json` is a list of twelve made-up agents. Without `A=...` it shows those of the ph that you are in. Space opens the map.
+The body runs through its cells on curves, so it never jumps, and a shader lights the ground round the head and the berry. Space stops it, and the game is kept when you quit. In ph it says who waits for you.
+
+**Taught:** a game that rests costs nothing, so it can stay open. What moves is what costs, and not in our program but in the window: 6% of a processor core at rest, and 35% with a shader over much of the pane at 20 pictures a second.
 
 ### Timeline: how much can it draw?
 
@@ -549,7 +543,7 @@ ln -s "$PWD/skills/e2d" ~/.claude/skills/e2d
 ## 11. Where to read more
 
 - [docs/PAGE.md](docs/PAGE.md): the page, all that a scene can do.
-- [apps/home](apps/home/README.md), [apps/timeline](apps/timeline/README.md), [apps/disk](apps/disk/README.md), [apps/monitor](apps/monitor/README.md), [apps/dashboard](apps/dashboard/README.md), [apps/towers](apps/towers/README.md): each application with all of its keys.
+- [apps/timeline](apps/timeline/README.md), [apps/disk](apps/disk/README.md), [apps/monitor](apps/monitor/README.md), [apps/dashboard](apps/dashboard/README.md), [apps/towers](apps/towers/README.md), [apps/snake](apps/snake/README.md): each application with all of its keys.
 - [What the components showed](.github/adrs/002-agent-tools/learnings/ui-layer.md), [the dashboard](.github/adrs/002-agent-tools/learnings/dashboard.md), and [faster scenes and `js`](.github/adrs/002-agent-tools/adrs/ADR-001-faster-scenes-and-js.md).
 - [The three decision records](.github/adrs/001-engine-2d/adrs), with [all options that were weighed](.github/adrs/001-engine-2d/adrs/options-considered.md).
 - [The research](.github/adrs/001-engine-2d/research): what was tried and measured.
