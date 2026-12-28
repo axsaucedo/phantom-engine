@@ -103,13 +103,31 @@ const big = text({ text: "0", fontSize: 52, fontWeight: 700, fill: INK }), top_ 
 const plate = group({ alpha: 0 }, [rect({ x: -340, y: -70, width: 680, height: 140, radius: 20, fill: "#0d0718", alpha: 0.82, stroke: "#46307a", strokeWidth: 2 }), says, more]), asks = group({ visible: false }, [circle({ r: 13, fill: AMBER }), line({ x1: 0, y1: -6, x2: 0, y2: 1, stroke: "#160c28", strokeWidth: 4 }), circle({ y: 7, r: 2, fill: "#160c28" }), text({ x: 26, y: -17, text: "", fontSize: 26, fontWeight: 600, fill: AMBER })]);
 stage.add(big, top_, asks, plate, ring);
 
-let k = 40, age = 2, spot = [0, 0], clock = 0;
+let words = "", k = 40, age = 2, spot = [0, 0], clock = 0;
 function layout() {
   const W = stage.width, H = stage.height; k = Math.min((W - 40) / g.cols, (H - 108) / g.rows);
   const w = k * g.cols, h = k * g.rows; Object.assign(field, { x: (W - w) / 2, y: 84 + (H - 100 - h) / 2 });
   Object.assign(ground, { width: w, height: h }); Object.assign(frame, { x: -3, y: -3, width: w + 6, height: h + 6 }); Object.assign(ground.values, { cols: g.cols, rows: g.rows });
   world.scale = k; Object.assign(big, { x: field.x + 2, y: field.y - 72 }); Object.assign(top_, { x: field.x + w - 2, y: field.y - 48 });
-  Object.assign(plate, { x: W / 2, y: field.y + h / 2, scale: Math.min(1, (W - 20) / 700) }); draw();
+  if (says.text) place(); draw();
+}
+// The card stands where it hides nothing, as near to the middle as it can: with its words on one line, then on two, then smaller. If the body leaves no such room, it lies on as little of it as it can, and never on the head or on what is to be eaten.
+function place() {
+  const gone = mode === "over" && !g.won, dear = [...(gone ? [] : [g.body[0], next()]), g.berry, g.spark].filter(Boolean), W = stage.width, one = textWidth(words, 26);
+  const under = (list, x, y, w, h) => list.filter(c => Math.abs(c[0] + 0.5 - x) < w && Math.abs(c[1] + 0.5 - y) < h).length, steps = (size, half) => Array.from({ length: size }, (_, i) => size / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2)).filter((v, i) => !i || v > half + 0.3 && v < size - half - 0.3);
+  let at = null;
+  for (const small of [1, 0.72]) for (const text of one > 400 ? [words, textLines(words, 26, one * 0.6).map(l => words.slice(l.from, l.to).trim()).join("\n")] : [words]) {
+    if (at && !at.hides) break;
+    const lines = text.split("\n"), width = Math.max(textWidth(says.text, 40, 650), ...lines.map(l => textWidth(l, 26))) + 100, height = 106 + 34 * lines.length, scale = Math.min(small, (W - 20) / width), w = width * scale / 2 / k, h = height * scale / 2 / k;
+    // Beside and below the field there can be room too, when a game goes on in a pane of another form.
+    const left = stage.height - field.y - g.rows * k, beside = [...(field.x > width * scale + 20 ? [[-field.x / 2 / k, g.rows / 2]] : []), ...(left > height * scale + 30 ? [[g.cols / 2, g.rows + left / 2 / k]] : [])];
+    for (const [x, y] of [...steps(g.cols, w).flatMap(x => steps(g.rows, h).map(y => [x, y])), ...beside]) {
+      const hides = under(dear, x, y, w + 0.8, h + 0.8) * 1000 + (gone ? 0 : under(g.body, x, y, w + 0.6, h + 0.6)), far = 3 * Math.abs(x - g.cols / 2) + Math.abs(y - g.rows / 2);
+      if (!at || hides < at.hides || hides === at.hides && far < at.far) at = { hides, far, x, y, width, height, scale, text };
+    }
+  }
+  more.text = at.text; says.y = 22 - at.height / 2; more.y = 84 - at.height / 2;
+  Object.assign(plate.children[0], { x: -at.width / 2, y: -at.height / 2, width: at.width, height: at.height }); Object.assign(plate, { x: field.x + at.x * k, y: field.y + at.y * k, scale: at.scale });
 }
 const d = (c, move) => (move ? "M" + c[0].map(v => v.toFixed(3)) : "") + "Q" + c[1].map(v => v.toFixed(3)) + " " + c[2].map(v => v.toFixed(3));
 // The body from the head on: the first cell up to the head, the last one from where the tail is.
@@ -137,7 +155,7 @@ function draw() {
   bulges.forEach((b, j) => { const p = along(b + part), node = knots.children[j]; node.visible = !!p && n > b; if (p) Object.assign(node, { x: p[0], y: p[1], r: 0.38 + 0.16 * Math.max(0, 1 - (b + part) / 14), fill: hue((b + part) / Math.max(12, g.body.length)) }); });
   const at = headAt(), turned = heading(), food = g.berry ? middle(g.berry) : at, look = Math.atan2(food[1] - at[1], food[0] - at[0]) - turned * Math.PI / 180, near = Math.hypot(food[0] - at[0], food[1] - at[1]);
   Object.assign(head, { x: at[0] + slip[0], y: at[1] + slip[1], rotation: turned, visible: n > 0, scale: near < 1.6 && mode === "play" ? 1.12 : 1 });
-  const shut = mode === "over" || clock % 4.3 < 0.12; for (const e of head.children.slice(2)) { e.scale = [1, shut ? 0.15 : 1]; Object.assign(e.children[1], { x: Math.cos(look) * 0.065, y: Math.sin(look) * 0.065 }); }
+  const shut = mode === "over" || mode === "play" && clock % 4.3 < 0.12; for (const e of head.children.slice(2)) { e.scale = [1, shut ? 0.15 : 1]; Object.assign(e.children[1], { x: Math.cos(look) * 0.065, y: Math.sin(look) * 0.065 }); }
   tongue.visible = mode === "play" && clock % 2.7 < 0.22;
   const beat = 1 + 0.14 * Math.sin(clock * 5); Object.assign(berry, { x: food[0], y: food[1], scale: beat, visible: !!g.berry });
   spark.visible = !!g.spark; if (g.spark) { Object.assign(spark, { x: g.spark[0] + 0.5, y: g.spark[1] + 0.5 }); spark.children[0].end = -90 + 360 * clamp((g.spark[2] - part) / 46, 0.01, 1); spark.children[1].rotation = clock * 90; }
@@ -169,7 +187,7 @@ function tick(t, dt) {
   draw();
 }
 // The card goes at once when a game begins, and keeps its words until it is gone.
-function show(a, b) { if (a) { says.text = a; more.text = b; } says.y = -48; more.y = 14; plate.to({ alpha: a ? 1 : 0 }, a ? 200 : 60); }
+function show(a, b) { if (a) { says.text = a; words = b; place(); } plate.to({ alpha: a ? 1 : 0 }, a ? 200 : 60); }
 function pause() { if (mode !== "play" && mode !== "count") return; mode = "pause"; ring.visible = false; store(); show("Paused", "Space goes on. The game is kept, also when you quit"); run_(false); draw(); }
 function begin() { show("", ""); if (mode === "pause") { mode = "count"; count = 0.9; const h = headAt(); Object.assign(ring, { x: field.x + h[0] * k, y: field.y + h[1] * k, visible: true }); } else mode = "play"; run_(true); }
 function again() { fresh(); burned = 0; for (const c of [...sky.children]) c.remove(); mode = "ready"; layout(); begin(); }

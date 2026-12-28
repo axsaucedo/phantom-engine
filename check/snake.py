@@ -26,6 +26,30 @@ t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "card.json");
 seen = [json.loads(l[4:]) for _ in range(12) for l in t.ask("wait 16", "js [plate.alpha, says.text]") if l.startswith("js: ")]; t.end()
 ok("the card is gone in a tenth of a second, and is never seen empty", seen[5][0] == 0 and all(a == 0 or s for a, s in seen), seen)
 
+# The card hides nothing: neither what is drawn of the snake nor what is to be eaten, in every size of a pane. A body is 0.43 of a cell to each side of its middle, a head 0.52 and a berry 0.4.
+HIDDEN = """js (() => { const r = plate.children[0], s = plate.scale, on = (c, by) => { const x = field.x + (c[0] + 0.5) * k, y = field.y + (c[1] + 0.5) * k; return x + by * k > plate.x + r.x * s && x - by * k < plate.x + (r.x + r.width) * s && y + by * k > plate.y + r.y * s && y - by * k < plate.y + (r.y + r.height) * s; };
+  return [says.text, plate.alpha, g.body.filter(c => on(c, 0.43)).length, [g.body[0], g.berry, g.spark].filter(c => c && on(c, 0.52)).length, r.width * s <= stage.width]; })()""".replace("\n", "")
+SIZES = ("60x25", "60x41", "100x31", "105x45", "211x61")
+def hidden(text, seed, size, *more):
+    f = d / "hidden.json"; f.unlink(missing_ok=True)
+    if text: f.write_text(text)
+    t = Test(APP / "snake.js", "--alone", "--seed", seed, "--save", f); a = json.loads(t.ask(f"size {size}", *more, "wait 300", HIDDEN)[-1][4:]); t.end(); return a
+def winds(cols, rows, long, every):
+    """A made snake that goes to and fro in every so manieth row, as one looks after a long game."""
+    body, x, y, by = [], 1, rows - 2, 1
+    while len(body) < long:
+        body.append([x, y])
+        if (x == cols - 2 and by > 0) or (x == 1 and by < 0):
+            for _ in range(every): y -= 1; body.append([x, y])
+            by = -by
+        x += by
+    return json.dumps({"best": 30, "game": {"cols": cols, "rows": rows, "body": body[:long][::-1], "way": [body[long - 1][i] - body[long - 2][i] for i in (0, 1)], "score": 20, "grow": 0, "berry": [cols // 2, 1], "spark": None, "eaten": 20}})
+for what, rows in (("the first picture", [hidden(None, s, z) for s in "123" for z in SIZES]), ("a pause", [hidden(None, s, z, "key ArrowUp", "wait 500", "key Space") for s in "12" for z in SIZES]), ("a game that comes back", [hidden(winds(17, 13, 40, 5), "1", z) for z in SIZES])):
+    ok(f"the card hides nothing: {what}", all(r[0] and r[1] == 1 and r[2:] == [0, 0, True] for r in rows), rows)
+rows = [hidden(winds(17, 13, 80, 2), "1", z) for z in SIZES]
+ok("  and where a long body leaves no room, still not the head and the berry", all(r[3] == 0 and r[4] for r in rows), rows)
+ok("  and it goes below the field if the pane has room there", rows[1][2] == 0, rows[1])
+
 save.unlink(missing_ok=True)
 def start(*more): p = Pane(APP / "snake.js", "--alone", "--seed", "5", "--save", save, *more, cols=105, rows=46, cell=(16, 33)); p.go(8, b"\x1b_Ga=T"); p.go(0.5); return p
 full = calm()
