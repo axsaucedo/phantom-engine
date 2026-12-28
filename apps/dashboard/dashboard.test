@@ -126,18 +126,18 @@ drag 1500,1950 20,300
 drag 1500,1950 20,300
 drag 1500,1950 20,300
 js [...items.values()].some(i => world.x + i.node.x + i.node.w >= 160) && [...items.values()].some(i => world.y + i.node.y + i.node.h >= 100)
-key Escape
+key Backspace
 wait 400
 js world.x === home[0] && world.y === home[1]
 drag 700,1200 900,1300
 key n
 wait 400
 js world.x === home[0] && world.y === home[1] && chosen === "stations"
-key Escape
+key Backspace
 move 1500,1950
 wait 500
 
-# n goes round those that wait, the longest first, then what broke. Escape lets go.
+# n goes round those that wait, the longest first, then what broke. Backspace lets go.
 key n
 wait 300
 expect text "Joins the numbers of 80 stations"
@@ -157,7 +157,7 @@ js chosen === "grammar"
 key ArrowRight
 wait 300
 js at(chosen).parent === at("grammar")
-key Escape
+key Backspace
 wait 300
 js chosen === null && [...items.values()].every(i => !i.node.chosen)
 expect rest
@@ -219,7 +219,7 @@ expect text "towns: May it use the old names?"
 key n
 wait 300
 js chosen === "maps"
-key Escape
+key Backspace
 
 # The phantom that waits is the first that n goes to.
 js but("phantom", { state: "blocked", kind: "question", needs: "Shall I push to main?", waiting_since: 1798296400 })
@@ -231,7 +231,7 @@ js known.get(chosen) === lead && node("phantom").state === "blocked"
 key n
 wait 300
 js chosen === "stations"
-key Escape
+key Backspace
 
 # A click on the open card goes to its session, and not to one that lies under it.
 js globalThis.went = "", go = a => { went = a.id; }, true
@@ -245,7 +245,7 @@ click session-basket
 wait 100
 js chosen === "basket" && went === "basket"
 size 105x61
-key Escape
+key Backspace
 
 # Enter goes to the session that is open, also when the pointer opened it after a key chose another.
 key n
@@ -257,7 +257,7 @@ key Enter
 wait 100
 js went === "checkout"
 move 1500,1950
-key Escape
+key Backspace
 wait 500
 
 # A warning stays as long as it is true, also after a word that passes.
@@ -415,7 +415,7 @@ wait 500
 js made(l => l)
 wait 400
 
-# Who rests folds only as far as the pane needs it. The line of the rest opens by a click and by Enter and shows them, and Escape folds them again.
+# Who rests folds only as far as the pane needs it. The line of the rest opens by a click and by Enter and shows them, and Backspace folds them again.
 js globalThis.calmed = n => [one[0], { ...one[2], pane: "lead-a", children: [] }, ...Array.from({ length: n }, (_, i) => ({ ...one[9], pane: "r" + i, parent: "lead-a", children: [] }))], take(JSON.stringify(calmed(45))), true
 wait 400
 js globalThis.seen = () => [...items.keys()].filter(k => /^r\d+$/.test(k)).length, seen() > 15 && seen() < 45 && items.has("rest-lead-a") && extent <= H && extent > H * 0.8 && apart()
@@ -426,14 +426,14 @@ expect text "r44"
 click session-rest-lead-a
 wait 500
 js seen() === 45 && !items.has("rest-lead-a") && extent > H
-key Escape
+key Backspace
 wait 400
 js seen() < 45 && items.has("rest-lead-a")
 js chosen = "rest-lead-a", show(), true
 key Enter
 wait 400
 js seen() === 45
-key Escape
+key Backspace
 move 1500,40
 wait 500
 js take(JSON.stringify(calmed(12))), true
@@ -474,7 +474,7 @@ key ArrowDown
 key ArrowLeft
 wait 300
 js globalThis.there = chosen, there !== first
-key Escape
+key Backspace
 key n
 key j
 key j
@@ -485,7 +485,7 @@ key ArrowUp
 key ArrowRight
 wait 300
 js globalThis.up = chosen, up !== there
-key Escape
+key Backspace
 key n
 key j
 key j
@@ -517,7 +517,7 @@ wait 300
 js edge(1) && scroll === 0
 
 # Ctrl and d is half a pane down, ctrl and u half a pane up, and neither leaves the map.
-key Escape
+key Backspace
 wait 300
 js scroll === 0
 key Ctrl+d
@@ -537,8 +537,36 @@ key Ctrl+d
 key Ctrl+d
 wait 300
 js scroll === extent - H
-key Escape
+key Backspace
 size 105x61
+copy 27.json live.json
+wait 3000
+expect rest
+
+# Backspace takes back one step at a time, the last one first. Escape takes back nothing.
+js take(JSON.stringify(calmed(45))), true
+wait 500
+move session-rest-lead-a
+wait 500
+click session-rest-lead-a
+wait 500
+drag 1500,1950 1300,1900
+key ArrowDown
+drag 1500,1950 1300,1900
+wait 500
+js globalThis.now_ = () => [!!chosen, !!(pan.x || pan.y), opened.size], String(now_()) === "true,true,1"
+key Escape
+wait 300
+js String(now_()) === "true,true,1"
+key Backspace
+wait 300
+js String(now_()) === "false,true,1"
+key Backspace
+wait 300
+js String(now_()) === "false,false,1"
+key Backspace
+wait 300
+js String(now_()) === "false,false,0"
 copy 27.json live.json
 wait 3000
 expect rest

@@ -37,14 +37,14 @@ ph new --right PANE -- "$PWD/tmp/target/release/e2d" "$PWD/apps/dashboard/dashbo
 | Key | Hand | |
 |---|---|---|
 | | the pointer stays on a session | its card opens and says all |
-| | hold and move | the map goes with the hand, any way, and stays there. N, the arrows, H J K L, G G, Shift G and Escape bring it back |
+| | hold and move | the map goes with the hand, any way, and stays there. N, the arrows, H J K L, G G, Shift G and Backspace bring it back |
 | Ctrl D, Ctrl U | | half a pane down or up |
 | Page Down, Page Up | wheel | move the map, or read on in a long card |
 | N, Shift N | | the next that waits: the phantom, then the oldest first, then what broke and was not looked at |
 | arrows, H J K L | | walk from card to card |
 | G G, Shift G | | the topmost card, the lowest card |
 | Enter | click | go to its pane: always the one whose card is open. On a line of the rest: show them |
-| Escape | | let go, bring the map back, and fold again what was opened. When there is none of that: end |
+| Backspace | | one step back: let go of the open card, then bring the map back, then fold again what was opened, and then end |
 | M, Tab, Q, Ctrl C | | end. In the phantom's tab ph then shows what was in this pane before the map |
 
 ## How fast it is there
