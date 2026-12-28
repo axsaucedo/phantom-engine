@@ -26,6 +26,12 @@ t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "card.json");
 seen = [json.loads(l[4:]) for _ in range(12) for l in t.ask("wait 16", "js [plate.alpha, says.text]") if l.startswith("js: ")]; t.end()
 ok("the card is gone in a tenth of a second, and is never seen empty", seen[5][0] == 0 and all(a == 0 or s for a, s in seen), seen)
 
+# Each arrow begins. For the one to the left nothing has moved yet, so the snake lies the other way round, and its head is where it was.
+for key, way in (("ArrowLeft", [-1, 0]), ("h", [-1, 0]), ("a", [-1, 0]), ("ArrowUp", [0, -1]), ("ArrowDown", [0, 1]), ("ArrowRight", [1, 0])):
+    (d / "begins.json").unlink(missing_ok=True); t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "begins.json")
+    was, now, then = [json.loads(l[4:]) for l in t.ask("size 60x25", "wait 300", "js [mode, g.way, headAt(), g.body.length]", f"key {key}", "wait 16", "js [mode, g.way, headAt(), g.body.length]", "wait 600", "js [mode, g.way, headAt(), g.body.length]") if l.startswith("js: ")]; t.end()
+    ok(f"{key} begins", now[:2] == then[:2] == ["play", way] and now[3] == 5 and max(abs(a - b) for a, b in zip(was[2], now[2])) < 0.3 and sum((b - a) * w for a, b, w in zip(was[2], then[2], way)) > 1.5, (was, now, then))
+
 # The card hides nothing: neither what is drawn of the snake nor what is to be eaten, in every size of a pane. A body is 0.43 of a cell to each side of its middle, a head 0.52 and a berry 0.4.
 HIDDEN = """js (() => { const r = plate.children[0], s = plate.scale, on = (c, by) => { const x = field.x + (c[0] + 0.5) * k, y = field.y + (c[1] + 0.5) * k; return x + by * k > plate.x + r.x * s && x - by * k < plate.x + (r.x + r.width) * s && y + by * k > plate.y + r.y * s && y - by * k < plate.y + (r.y + r.height) * s; };
   return [says.text, plate.alpha, g.body.filter(c => on(c, 0.43)).length, [g.body[0], g.berry, g.spark].filter(c => c && on(c, 0.52)).length, r.width * s <= stage.width]; })()""".replace("\n", "")

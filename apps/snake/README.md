@@ -8,7 +8,7 @@ make snake
 
 | Key | |
 |---|---|
-| arrows, `hjkl` or `wasd` | turn. The first one begins |
+| arrows, `hjkl` or `wasd` | turn. The first one begins, whichever it is |
 | Space, P | pause and go on. After a pause there is a moment before it moves |
 | G | go to the pane of the session that waits for you, and pause |
 | Q, ctrl-c | end. The game is kept, and comes back paused where it was |

@@ -103,7 +103,7 @@ const big = text({ text: "0", fontSize: 52, fontWeight: 700, fill: INK }), top_ 
 const plate = group({ alpha: 0 }, [rect({ x: -340, y: -70, width: 680, height: 140, radius: 20, fill: "#0d0718", alpha: 0.82, stroke: "#46307a", strokeWidth: 2 }), says, more]), asks = group({ visible: false }, [circle({ r: 13, fill: AMBER }), line({ x1: 0, y1: -6, x2: 0, y2: 1, stroke: "#160c28", strokeWidth: 4 }), circle({ y: 7, r: 2, fill: "#160c28" }), text({ x: 26, y: -17, text: "", fontSize: 26, fontWeight: 600, fill: AMBER })]);
 stage.add(big, top_, asks, plate, ring);
 
-let words = "", k = 40, age = 2, spot = [0, 0], clock = 0;
+let words = "", k = 40, age = 2, spot = [0, 0], clock = 0.5;
 function layout() {
   const W = stage.width, H = stage.height; k = Math.min((W - 40) / g.cols, (H - 108) / g.rows);
   const w = k * g.cols, h = k * g.rows; Object.assign(field, { x: (W - w) / 2, y: 84 + (H - 100 - h) / 2 });
@@ -195,7 +195,7 @@ on("key", e => {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, way = WAYS[key];
   if (key === "q") { if (mode === "play") pause(); store(); return quit(0); }
   if (key === "g" && asks.visible) return goTo();
-  if (way) { if (mode === "ready") { if (!same(way, [-came()[0], -came()[1]])) { begin(); turn(way); } } else if (mode === "pause") { begin(); turn(way); } else if (mode === "play" || mode === "count") turn(way); }
+  if (way) { if (mode === "ready") { if (same(way, [-1, 0])) { const [x, y] = g.body[0]; g.body = g.body.map((_, i) => [x - 1 + i, y]); g.way = way; } begin(); turn(way); } else if (mode === "pause") { begin(); turn(way); } else if (mode === "play" || mode === "count") turn(way); }
   else if (key === "Space" || key === "p" || key === "Enter") { if (mode === "play" || mode === "count") pause(); else if (mode === "over") { if (dying > 0.6) again(); } else begin(); }
 });
 
