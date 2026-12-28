@@ -45,7 +45,7 @@ It builds and runs on a Mac with an Apple chip only. `make test` is timed, so a 
 
 | Folder | What is in it |
 |---|---|
-| `src/` | the engine, about 5,000 lines of Rust, and `prelude.js`, the words that a script finds |
+| `src/` | the engine, about 5,300 lines of Rust, and `prelude.js`, the words that a script finds |
 | `lib/` | components in JavaScript that a script loads: `ui.js`, `map.js` |
 | `apps/` | the dashboard, the snake and the gallery of the components |
 | `examples/` | four applications that show what can be built: disk, timeline, monitor and towers |
