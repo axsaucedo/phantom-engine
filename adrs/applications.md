@@ -27,7 +27,7 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 | home | a script and a shader | asks `ph ls --json` once a second, or a list from `--data FILE` | `make home`, `make tab` |
 | dashboard | a script, all of it components | asks `ph ls --json` every two seconds, or `--data FILE` | `make dashboard` |
 | timeline | a script | `sessions.py` reads the session files of Claude Code under `~/.claude/projects`, and never writes there | `make timeline` |
-| disk | a script | `scan.py` runs the scanner `disk-usage`, or reads a saved export in the format of ncdu | `make disk A=FOLDER` |
+| disk | a script | `scan.py` runs the scanner `phootprint`, or reads a saved export in the format of ncdu | `make disk A=FOLDER` |
 | monitor | a Python program behind `e2d run` | runs make itself and listens to it | `make monitor` |
 | towers | several scripts | its own rules in `sim.js`, and a saved game in `~/Library/Caches` | `make towers` |
 

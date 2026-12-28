@@ -62,7 +62,7 @@ Every picture of these films was drawn by the engine itself, without a screen, f
 | [home](apps/home/README.md) | the agents of ph as an orb and a map | ph, or a made list |
 | [dashboard](apps/dashboard/README.md) | the sessions of ph as a map, and who waits | ph, or a made list |
 | [timeline](apps/timeline/README.md) | the sessions of Claude Code over hours and days | session files under `~/.claude/projects`, or a made file |
-| [disk](apps/disk/README.md) | where the space of a folder goes | the scanner [disk-usage](https://github.com/axsaucedo/phootprint), or a saved export of ncdu |
+| [disk](apps/disk/README.md) | where the space of a folder goes | the scanner [phootprint](https://github.com/axsaucedo/phootprint), or a saved export of ncdu |
 | [monitor](apps/monitor/README.md) | a run of make as it happens | make |
 | [towers](apps/towers/README.md) | a tower defence game with three levels | nothing |
 
@@ -95,10 +95,10 @@ A JavaScript file that e2d runs has all the rights of whoever runs it: it can st
 
 `make test` runs 39 checks in `check/`. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
 
-The last full run is of 27 December 2026, from a fresh clone, with ph and disk-usage there: all 39 passed, the timed ones run on their own.
+The last full run is of 27 December 2026, from a fresh clone, with ph and phootprint there: all 39 passed, the timed ones run on their own.
 
 - Some checks are timed. `pace`, `tears` and `timeline` can fail on a busy machine, so run them alone then.
-- `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and say "skip" without it. `disk_scan` needs disk-usage.
+- `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and say "skip" without it. `disk_scan` needs phootprint.
 - Whether a scene looks right and whether dragging feels right, no check can say.
 - The tests of an application find what its author thought of. So each application was also tried with odd data by a reader who had not built it.
 

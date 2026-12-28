@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The space of a folder as a tree that is small enough to look at: scan.py FOLDER, or "-" for an export that comes on standard input.
 
-Reads the export of disk-usage (the format of ncdu 1.2, one entry a line) as it comes, and prints one JSON object. What is too small to be seen is
-summed up, so every folder still adds up to the byte. DISK_USAGE names another program, NODES another limit."""
+Reads the export of phootprint (the format of ncdu 1.2, one entry a line) as it comes, and prints one JSON object. What is too small to be seen is
+summed up, so every folder still adds up to the byte. PHOOTPRINT names another program, NODES another limit."""
 import heapq, json, os, subprocess, sys
 
-PROGRAM = os.environ.get("DISK_USAGE", "disk-usage")
+PROGRAM = os.environ.get("PHOOTPRINT", "phootprint")
 NODES = int(os.environ.get("NODES", 20000))
 # In one folder no more than this are ever shown, and a folder can have a million files.
 CHILDREN = 400

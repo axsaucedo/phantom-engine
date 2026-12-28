@@ -12,7 +12,7 @@ export = lambda *files: "[1,2,{\"progname\":\"x\"},\n" + "[" + ",\n".join(json.d
 slow = T / "slow.sh"
 slow.write_text(f'#!/bin/sh\necho $$ > {pid}\nsleep "$(cat {T}/wait)"\ncat {data}\n')
 slow.chmod(0o755)
-os.environ["DISK_USAGE"] = str(slow)
+os.environ["PHOOTPRINT"] = str(slow)
 
 (T / "wait").write_text("0")
 data.write_text(export({"name": "b.js", "dsize": 4096}))
