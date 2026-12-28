@@ -11,12 +11,12 @@ from PIL import Image
 
 A = ROOT / "apps"
 OUT = ROOT / "tmp/projects"; OUT.mkdir(parents=True, exist_ok=True)
-(OUT / "orb.js").write_text('load("ui.js"); load("map.js"); ui.app(ui.column([ui.orb({ state: "working", says: "Reads the plan", waits: 3, alive: true })]));')
+(OUT / "shader.js").write_text('stage.add(shader({ code: "void mainImage(out vec4 c, in vec2 p) { vec2 q = p / iResolution.xy; c = vec4(q, 0.5 + 0.5 * sin(iTime + 9.0 * q.x), 1.0); }" }), text({ x: 60, y: 60, text: "It never stands still", fontSize: 40 }));')
 # Nobody works in it, since what turns is a picture of its own over the large one, which is what spin_ph.py looks at.
 (OUT / "still.json").write_text((A / "dashboard/data/40.json").read_text().replace('"state":"working"', '"state":"idle"'))
 CASES = {
     # A shader that never stands still, in each picture anew, and a map that lets the terminal through.
-    "orb": ([PLAY, OUT / "orb.js"], b""),
+    "shader": ([PLAY, OUT / "shader.js"], b""),
     "dashboard": ([PLAY, A / "dashboard/dashboard.js", "--data", OUT / "still.json"], b"n"),
     "disk": ([PLAY, A / "disk/disk.js", A / "disk/made.json"], b""),
     "monitor": ([sys.executable, A / "monitor/monitor.py", "-j3", "-f", A / "monitor/demo.mk"], b""),

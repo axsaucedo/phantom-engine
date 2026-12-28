@@ -30,7 +30,7 @@ Open `docs/pictures/dashboard.png` in that folder. Yours has to stand beside it:
 Finished components come with the engine and have that look. Take them before you draw a part yourself:
 
 - Buttons, text fields, lists, tables, menus, dialogs, panels: `load("ui.js")`. Read `lib/ui.md` in that folder first.
-- Things that belong together, with a state each, such as sessions, jobs or services: `load("ui.js"); load("map.js")`. It has cards, links with lights, an orb and boards. Read `lib/map.md` too.
+- Things that belong together, with a state each, such as sessions, jobs or services: `load("ui.js"); load("map.js")`. It has cards, links with lights, signs and counts. Read `lib/map.md` too.
 
 For a chart or a picture of your own, a panel holds a place in which you draw. It says how large it is, and says it again when the pane changes:
 

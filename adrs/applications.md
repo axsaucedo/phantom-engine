@@ -11,7 +11,7 @@ Scope: `docs/PAGE.md`, `lib/`, `apps/`, `skills/`
 | File | What it has | How to use it |
 |---|---|---|
 | `lib/ui.js` | button, field, list, menu, bar, panel, row, column, dialog, and a layout that follows the pane | [lib/ui.md](../lib/ui.md) |
-| `lib/map.js` | the parts of a map of sessions: session, link, orb, board, mark, waits, counts | [lib/map.md](../lib/map.md) |
+| `lib/map.js` | the parts of a map of sessions: session, link, mark, counts | [lib/map.md](../lib/map.md) |
 
 `load("ui.js")` finds them when no such file lies beside the script. `make gallery` shows every component in all its states.
 

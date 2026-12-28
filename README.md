@@ -75,7 +75,7 @@ Every picture of these films was drawn by the engine itself, without a screen, f
 - Events on any node: click, drag and drop, wheel, keys, paste. A node with `draggable: true` follows the hand by itself
 - Motion by `to`, by `animate` without code, or in each frame. Nothing is drawn and nothing is spent while nothing moves
 - Files that are watched, programs that are run, and a second door for any language: print the scene as JSON
-- Components in JavaScript on top: buttons, fields, lists, menus, dialogs, cards, links and boards
+- Components in JavaScript on top: buttons, fields, lists, menus, dialogs, and the cards and links of a map
 - `e2d look` and `e2d test`, with which an author, or an agent, sees and tries its own work without a screen
 
 ## What is missing on purpose

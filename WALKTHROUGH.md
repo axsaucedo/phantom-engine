@@ -516,7 +516,7 @@ const save = ui.button("Save", { main: true, does: () => ui.dialog({ title: "Sav
 ui.app(ui.column([name, save], { pad: 20 }));
 ```
 
-They are about 390 lines of JavaScript on top of the engine. A second file has the parts of a map: a session, a link with lights, the orb, a board, the waiting mark and the counts. [All of them in pictures](.github/adrs/002-agent-tools/learnings/components.md), or by hand:
+They are about 390 lines of JavaScript on top of the engine. A second file has the parts of a map: a session, a link with lights, the sign of a state and the counts. [All of them in pictures](.github/adrs/002-agent-tools/learnings/components.md), or by hand:
 
 ```sh
 make gallery
