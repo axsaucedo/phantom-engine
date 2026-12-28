@@ -233,10 +233,16 @@ function tell(s) { passing = s; put(); clearTimeout(end); end = setTimeout(() =>
 /** A list that is caught half way through writing is whole a moment later, so only trouble that lasts is told. */
 function trouble(s) { clearTimeout(bad); if (!s) { ill = ""; put(); } else if (s !== ill) bad = setTimeout(() => { ill = s; put(); }, 1500); }
 const STEP = { ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0] };
+// As in Vim. Ctrl and d is the sign 4, and ctrl and u the sign 21.
+Object.assign(STEP, { h: STEP.ArrowLeft, j: STEP.ArrowDown, k: STEP.ArrowUp, l: STEP.ArrowRight });
+const HALF = { "\x04": 0.5, "\x15": -0.5 };
+let typed = "";
 on("key", e => {
+  const twice = typed === "g" && e.key === "g"; typed = twice ? "" : e.key;
   const from = shown(), queue = [...(lead?.waits ? [lead] : []), ...waiting, ...broken];
   if (e.key === "q" || e.key === "Q") return quit(0);
   if (e.key === "PageDown" || e.key === "PageUp") { scroll += (H - 80) * (e.key === "PageDown" ? 1 : -1); return show(); }
+  if (HALF[e.key]) { scroll += H * HALF[e.key]; return show(); }
   if (e.key === "Enter") return from && enter(from);
   // Escape first lets go of what a key or the hand has changed. A card that is only open under the pointer does not hold it up.
   if (e.key === "Escape" && (chosen || opened.size || pan.x || pan.y)) { chosen = over = null; opened.clear(); pan = { x: 0, y: 0 }; return show(); }
@@ -249,6 +255,9 @@ on("key", e => {
     const [dx, dy] = STEP[e.key], all = [...items.values()].map(i => i.p).filter(p => !p.group); let least = Infinity, to = from && items.has(from.id) ? null : queue[0] ?? lead ?? all[0];
     if (!to) for (const b of all) { const x = b.x - from.x, y = b.y - from.y, along = dx ? x * dx : y * dy, off = dx ? Math.abs(y) : Math.abs(x) * 3; if (along > 1 && along + off < least) { least = along + off; to = b; } }
     if (to) chosen = to.id;
+  } else if (twice || e.key === "G") {
+    const all = [...items.values()].map(i => i.p).filter(p => !p.group), end = twice ? 1 : -1; if (!all.length) return;
+    chosen = all.reduce((a, b) => (b.y - a.y) * end < 0 || b.y === a.y && b.x < a.x ? b : a).id; scroll = twice ? 0 : extent;
   } else return;
   over = null; seek = true; show();
 });

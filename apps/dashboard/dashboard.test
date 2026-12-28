@@ -459,3 +459,86 @@ size 105x61
 js made(l => l)
 wait 400
 expect rest
+
+# Vim's keys: h j k l go where the arrows go, also when a card has to come into view.
+copy 40.json live.json
+size 84x25
+wait 900
+js extent > H * 1.5
+js globalThis.edge = end => [...items.values()].map(i => i.p).filter(p => !p.group).every(p => (p.y - at(chosen).y) * end >= 0), globalThis.seen_ = () => at(chosen).y - scroll >= -9 && at(chosen).y + Math.min(at(chosen).h, H) - scroll <= H + 9, true
+key n
+wait 300
+js globalThis.first = chosen, true
+key ArrowDown
+key ArrowDown
+key ArrowLeft
+wait 300
+js globalThis.there = chosen, there !== first
+key Escape
+key n
+key j
+key j
+key h
+wait 300
+js chosen === there && seen_()
+key ArrowUp
+key ArrowRight
+wait 300
+js globalThis.up = chosen, up !== there
+key Escape
+key n
+key j
+key j
+key h
+wait 300
+js chosen === there
+key k
+key l
+wait 300
+js chosen === up && seen_()
+
+# G goes to the lowest card, and gg to the topmost. One g alone does nothing, and neither do two with another key between them.
+key G
+wait 300
+js edge(-1) && scroll === extent - H && seen_()
+js globalThis.low = chosen, true
+key g
+wait 300
+js chosen === low && scroll === extent - H
+key x
+key g
+wait 300
+js chosen === low
+key g
+wait 300
+js edge(1) && scroll === 0 && seen_()
+key g
+wait 300
+js edge(1) && scroll === 0
+
+# Ctrl and d is half a pane down, ctrl and u half a pane up, and neither leaves the map.
+key Escape
+wait 300
+js scroll === 0
+key Ctrl+d
+wait 300
+js Math.abs(scroll - H / 2) < 1
+key Ctrl+u
+wait 300
+js scroll === 0
+key Ctrl+u
+key Ctrl+d
+key Ctrl+d
+key Ctrl+d
+key Ctrl+d
+key Ctrl+d
+key Ctrl+d
+key Ctrl+d
+key Ctrl+d
+wait 300
+js scroll === extent - H
+key Escape
+size 105x61
+copy 27.json live.json
+wait 3000
+expect rest
