@@ -45,8 +45,8 @@ make gallery                                        # every component, page by p
 make towers                                         # a tower defence game
 make snake                                          # the snake. A game is kept when you quit
 make dashboard A="--data apps/dashboard/data/27.json"  # sessions as a map, made up
-make disk A=apps/disk/made.json                     # where the space of a folder goes, with a made-up folder
-make timeline A="--data apps/timeline/sample.json"  # what agents did over two days, made up
+make disk A=examples/disk/made.json                 # where the space of a folder goes, with a made-up folder
+make timeline A="--data examples/timeline/sample.json"  # what agents did over two days, made up
 make monitor                                        # a made build as it happens
 ```
 
@@ -58,13 +58,15 @@ make monitor                                        # a made build as it happens
 
 Every picture of these films was drawn by the engine itself, without a screen, from the keys and clicks in [docs/film.py](docs/film.py). `make film` draws them again. All names and numbers in them are made up.
 
+The dashboard and the snake are in `apps/`, with the gallery of the components. The other four are in `examples/`: they show what can be built, and each has a README and a test too.
+
 | Application | What it is | Needs |
 |---|---|---|
 | [dashboard](apps/dashboard/README.md) | the sessions of ph as a map, and who waits | ph, or a made list |
-| [timeline](apps/timeline/README.md) | the sessions of Claude Code over hours and days | session files under `~/.claude/projects`, or a made file |
-| [disk](apps/disk/README.md) | where the space of a folder goes | the scanner [phootprint](https://github.com/axsaucedo/phootprint), or a saved export of ncdu |
-| [monitor](apps/monitor/README.md) | a run of make as it happens | make |
-| [towers](apps/towers/README.md) | a tower defence game with three levels | nothing |
+| [timeline](examples/timeline/README.md) | the sessions of Claude Code over hours and days | session files under `~/.claude/projects`, or a made file |
+| [disk](examples/disk/README.md) | where the space of a folder goes | the scanner [phootprint](https://github.com/axsaucedo/phootprint), or a saved export of ncdu |
+| [monitor](examples/monitor/README.md) | a run of make as it happens | make |
+| [towers](examples/towers/README.md) | a tower defence game with three levels | nothing |
 | [snake](apps/snake/README.md) | the snake, for a pane beside agents that work | nothing |
 
 ## What works
@@ -94,9 +96,9 @@ A JavaScript file that e2d runs has all the rights of whoever runs it: it can st
 
 ## How it is checked
 
-`make test` runs 39 checks in `check/`. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
+There are 42 checks in `check/`. `make test` runs 33 of them, and the nine of the examples too when something in `src/` or `lib/` differs from main. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
 
-The last full run is of 27 December 2026, from a fresh clone, with ph and phootprint there: all 39 passed, the timed ones run on their own.
+The last full run is of 27 December 2026, from a fresh clone, with ph and phootprint there: all 39 that there were then passed, the timed ones run on their own.
 
 - Some checks are timed. `pace`, `tears` and `timeline` can fail on a busy machine, so run them alone then.
 - `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and say "skip" without it. `disk_scan` needs phootprint.
@@ -106,6 +108,7 @@ The last full run is of 27 December 2026, from a fresh clone, with ph and phootp
 ```sh
 make test            # about ten minutes
 make test C=guard    # one check
+make test-examples   # those of the four examples
 make lint            # clippy
 ```
 

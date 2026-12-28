@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test lint film clean install start serve tests spike spike-app spike-play spike-skia spike-measure
+.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test test-examples lint film clean install start serve tests spike spike-app spike-play spike-skia spike-measure
 
 install: setup
 start serve: run
@@ -19,18 +19,17 @@ build: ## build e2d into tmp/target/release
 run: build ## run an application in this pane: make run A=/path/of/app.js, F="--fps 30" for flags. Without A it is the gallery of the components
 	@$(E2D) $(F) $(or $(A),$(CURDIR)/apps/gallery/gallery.js)
 
-# Two at a time, but for those that measure time.
 timeline: build ## what the agents did over hours and days: make timeline A="--days 2"
-	@$(E2D) $(CURDIR)/apps/timeline/timeline.js $(A)
+	@$(E2D) $(CURDIR)/examples/timeline/timeline.js $(A)
 
 dashboard: build ## the sessions of this ph as a map from the phantom, and who waits for you: make dashboard A="--data FILE" for a made list
 	@$(E2D) $(CURDIR)/apps/dashboard/dashboard.js $(A)
 
 disk: build ## where the space of a folder goes: make disk A=FOLDER, else this one
-	@$(E2D) $(CURDIR)/apps/disk/disk.js $(or $(A),$(CURDIR))
+	@$(E2D) $(CURDIR)/examples/disk/disk.js $(or $(A),$(CURDIR))
 
 towers: build ## a tower defence game. It rests only after 15 minutes without a hand, since a player also watches
-	@$(E2D) --rest 900 $(CURDIR)/apps/towers/towers.js $(A)
+	@$(E2D) --rest 900 $(CURDIR)/examples/towers/towers.js $(A)
 
 snake: build ## the snake, for a pane beside agents that work. A game is kept when you quit
 	@$(E2D) $(CURDIR)/apps/snake/snake.js $(A)
@@ -38,12 +37,25 @@ snake: build ## the snake, for a pane beside agents that work. A game is kept wh
 gallery: build ## the components of the library to look at and to try, page by page
 	@$(E2D) $(CURDIR)/apps/gallery/gallery.js
 
-monitor: build ## a made build as it happens. For yours: python3 <this folder>/apps/monitor/monitor.py -j4 TARGET, in its folder
-	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/apps/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/apps/monitor/demo.mk) || :
+monitor: build ## a made build as it happens. For yours: python3 <this folder>/examples/monitor/monitor.py -j4 TARGET, in its folder
+	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/examples/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/examples/monitor/demo.mk) || :
 
-test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them
-	@bad=0; printf '%s\n' $(or $(C),guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers snake ui map spin ground gallery) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
-	for c in $(if $(C),,full pace glide tears spin_ph projects timeline dashboard); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done; exit $$bad
+CHECKS := guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory snake ui map spin ground gallery
+TIMED := full pace glide tears spin_ph projects dashboard
+EXAMPLES := monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers
+
+# The first list two at a time, and the second, which measures time, one by one.
+define check
+printf '%s\n' $(1) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
+	for c in $(2); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done
+endef
+
+test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them. Those of the examples run too if src/ or lib/ differs from main
+	@bad=0; $(call check,$(or $(C),$(CHECKS)),$(if $(C),,$(TIMED))); \
+	$(if $(C),,git -C $(CURDIR) diff --quiet main -- src lib || { $(call check,$(EXAMPLES),timeline); };) exit $$bad
+
+test-examples: build ## the checks of the examples
+	@bad=0; $(call check,$(EXAMPLES),timeline); exit $$bad
 
 lint: ## clippy, and every warning is a mistake
 	@sh $(CURDIR)/build.sh clippy -- -D warnings

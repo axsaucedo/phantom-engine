@@ -3,7 +3,7 @@
 import lib, shutil
 from lib import *
 
-APP = ROOT / "apps/monitor"
+APP = ROOT / "examples/monitor"
 os.environ["E2D"] = lib.E2D
 os.environ.pop("MAKEFLAGS", None), os.environ.pop("MAKELEVEL", None)
 

@@ -71,7 +71,7 @@ t = Test("run", sys.executable, prog); e = [v for v in t.events("wait 100", "cli
 ok("a program hears of a link", len(e) == 1 and e[0]["type"] == "link" and e[0]["id"] == "t" and e[0]["link"] == "https://example.org", e); t.end()
 
 # monitor is a program and cannot ask how wide a letter is, so it has a table. Expected: what a script is told by textWidth.
-sys.path.insert(0, str(ROOT / "apps/monitor")); import words as counted
+sys.path.insert(0, str(ROOT / "examples/monitor")); import words as counted
 letters = [chr(c) for c in range(33, 127)]; t = fresh(); wide = js(t, json.dumps(letters) + ".map(l => textWidth(l, 100, 600))"); t.end()
 ok("the letters of monitor are as wide as it thinks", len(wide) == len(letters) and all(abs(counted.letter(l) - w) <= 1 for l, w in zip(letters, wide)), [(l, w, counted.letter(l)) for l, w in zip(letters, wide)])
 

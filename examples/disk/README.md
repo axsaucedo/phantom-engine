@@ -6,7 +6,7 @@ Shows where the space of a folder went: blocks inside blocks, each as large as w
 make disk A=FOLDER
 ```
 
-This is run from the root of the repository, and without `A=` it shows the repository. A folder is scanned by [phootprint](https://github.com/axsaucedo/phootprint), which has to be in the path, or be named by `PHOOTPRINT`. A saved export of ncdu or of `phootprint --json` needs no scanner: `make disk A=apps/disk/made.json` shows a made one.
+This is run from the root of the repository, and without `A=` it shows the repository. A folder is scanned by [phootprint](https://github.com/axsaucedo/phootprint), which has to be in the path, or be named by `PHOOTPRINT`. A saved export of ncdu or of `phootprint --json` needs no scanner: `make disk A=examples/disk/made.json` shows a made one.
 
 | the hand | the key | |
 |---|---|---|

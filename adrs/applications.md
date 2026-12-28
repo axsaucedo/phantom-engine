@@ -1,6 +1,6 @@
 # Applications and components
 
-Scope: `docs/PAGE.md`, `lib/`, `apps/`, `skills/`
+Scope: `docs/PAGE.md`, `lib/`, `apps/`, `examples/`, `skills/`
 
 ## One page is the whole interface
 
@@ -31,9 +31,10 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 | snake | a script and a shader | its own rules, a kept game in `~/Library/Caches`, and `ph ls --json` for who waits | `make snake` |
 
 - dashboard needs ph, the terminal multiplexer for agent sessions, for live facts, and snake says who waits if it runs there. Every application but monitor also takes a made list or export, which is what the tests and the films use.
+- dashboard and snake are in `apps/`, since people have them open beside their work. The other four are in `examples/`. They are kept, since each strains the engine from another side, and their checks run when the engine or the libraries change.
 - Each application has a README with all of its keys, and a `.test` file that `e2d test` runs.
 - An application only reads what it shows. dashboard and snake change nothing in ph but the pane in front, when asked.
-- The data in `apps/*/data`, `sample.json` and `made.json` is invented. Real data of a person never goes into the repository.
+- The data in `apps/dashboard/data`, `sample.json` and `made.json` is invented. Real data of a person never goes into the repository.
 
 ## Known and left
 

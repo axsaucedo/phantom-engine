@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks apps/timeline/sessions.py on sessions that we made ourselves, so every expected number is known, and holds its large and its small way
+"""Checks examples/timeline/sessions.py on sessions that we made ourselves, so every expected number is known, and holds its large and its small way
 of reading a line against each other."""
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -17,7 +17,7 @@ human = dict(origin={"kind": "human"})
 def use(t, id, name): return line("assistant", t, [{"type": "tool_use", "id": id, "name": name, "input": {"a": 'fake "type":"tool_use","id":"no","name":"No"'}}])
 def result(t, id, bad=False, size=0): return line("user", t, [{"tool_use_id": id, "type": "tool_result", "content": 'x "timestamp":"2020-01-01T00:00:00.000Z" "is_error":true ' + "y" * size, "is_error": bad}])
 def run(*more, now=NOW):
-    a = time.time(); r = subprocess.run([sys.executable, str(ROOT / "apps/timeline/sessions.py"), "--home", str(T), "--cache", str(T / "cache"), "--now", str(now), *more], capture_output=True, text=True, timeout=120)
+    a = time.time(); r = subprocess.run([sys.executable, str(ROOT / "examples/timeline/sessions.py"), "--home", str(T), "--cache", str(T / "cache"), "--now", str(now), *more], capture_output=True, text=True, timeout=120)
     return (json.loads(r.stdout) if r.returncode == 0 else r), time.time() - a
 try:
     t = NOW - 7200

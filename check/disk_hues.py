@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The hues of apps/disk: clear of red, amber and green, and apart for every eye. The eyes are those of Machado, Oliveira and Fernandes (2009), the
+"""The hues of examples/disk: clear of red, amber and green, and apart for every eye. The eyes are those of Machado, Oliveira and Fernandes (2009), the
 distance is that of CIELAB. That 9 is enough is our own rule."""
 import itertools, pathlib, re, sys
 import numpy as np
@@ -19,7 +19,7 @@ def lab(l):
     f = np.where(x > .008856, np.cbrt(x), 7.787 * x + 16 / 116)
     return np.array([116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])])
 
-source = (ROOT / "apps/disk/disk.js").read_text()
+source = (ROOT / "examples/disk/disk.js").read_text()
 for table in "KINDS", "LIGHT":
     hues = dict(re.findall(r'(\w+): "(#\w{6})"', re.search(rf"const {table} = (.*?);", source)[1]))
     ok(f"{table}: seven kinds", len(hues) == 7, hues)

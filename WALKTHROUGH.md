@@ -172,9 +172,9 @@ Take disk, which is in the repository and works. It is three files, and most pro
 
 | File | Lines | What it is for |
 |---|---|---|
-| `apps/disk/scan.py` | 143 | gets the facts: it adds up a folder and prints the result. It knows nothing about pictures |
-| `apps/disk/disk.js` | 397 | the scene: turns those facts into blocks, and says what clicks and keys do |
-| `apps/disk/disk.test` | 224 | the test: clicks and types, and says what must be seen |
+| `examples/disk/scan.py` | 143 | gets the facts: it adds up a folder and prints the result. It knows nothing about pictures |
+| `examples/disk/disk.js` | 397 | the scene: turns those facts into blocks, and says what clicks and keys do |
+| `examples/disk/disk.test` | 224 | the test: clicks and types, and says what must be seen |
 
 **Step 1: get the facts.** The scene starts the helper and waits, while the picture goes on. In disk.js this is one call, shortened here:
 
@@ -202,7 +202,7 @@ on("key", ({ key }) => {
 **Step 4: watch it while you write.** Start it in one pane, and change the file in another. Each time you save, it starts anew by itself:
 
 ```sh
-make disk A=apps/disk/made.json
+make disk A=examples/disk/made.json
 ```
 
 ![Blocks as large as what they hold](docs/pictures/disk.png)
@@ -428,7 +428,7 @@ The body runs through its cells on curves, so it never jumps, and a shader light
 ![A session and its story](docs/pictures/timeline-story.png)
 
 ```sh
-make timeline A="--data apps/timeline/sample.json"
+make timeline A="--data examples/timeline/sample.json"
 ```
 
 ### Disk: smooth zoom, and ugly names
@@ -442,7 +442,7 @@ make timeline A="--data apps/timeline/sample.json"
 ![Blocks as large as what they hold](docs/pictures/disk.png)
 
 ```sh
-make disk A=apps/disk/made.json
+make disk A=examples/disk/made.json
 ```
 
 ### Monitor: is the second door real?
@@ -456,7 +456,7 @@ make disk A=apps/disk/made.json
 ![A build that failed](docs/pictures/monitor-failed.png)
 
 ```sh
-make monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"
+make monitor A="-j3 -f examples/monitor/demo.mk FAIL=1"
 ```
 
 ## 8. What we learned
@@ -543,7 +543,7 @@ ln -s "$PWD/skills/e2d" ~/.claude/skills/e2d
 ## 11. Where to read more
 
 - [docs/PAGE.md](docs/PAGE.md): the page, all that a scene can do.
-- [apps/timeline](apps/timeline/README.md), [apps/disk](apps/disk/README.md), [apps/monitor](apps/monitor/README.md), [apps/dashboard](apps/dashboard/README.md), [apps/towers](apps/towers/README.md), [apps/snake](apps/snake/README.md): each application with all of its keys.
+- [examples/timeline](examples/timeline/README.md), [examples/disk](examples/disk/README.md), [examples/monitor](examples/monitor/README.md), [apps/dashboard](apps/dashboard/README.md), [examples/towers](examples/towers/README.md), [apps/snake](apps/snake/README.md): each application with all of its keys.
 - [What the components showed](.github/adrs/002-agent-tools/learnings/ui-layer.md), [the dashboard](.github/adrs/002-agent-tools/learnings/dashboard.md), and [faster scenes and `js`](.github/adrs/002-agent-tools/adrs/ADR-001-faster-scenes-and-js.md).
 - [The three decision records](.github/adrs/001-engine-2d/adrs), with [all options that were weighed](.github/adrs/001-engine-2d/adrs/options-considered.md).
 - [The research](.github/adrs/001-engine-2d/research): what was tried and measured.

@@ -31,7 +31,7 @@ FILMS = {
         ]),
     ],
     "towers": [
-        (["apps/towers/towers.js", "--save", "tmp/film/save.json", "--seed", "3"], [
+        (["examples/towers/towers.js", "--save", "tmp/film/save.json", "--seed", "3"], [
             ("towers: a tower defence game, in JavaScript", [], 1200),
             ("The first level", ["key 1"], 1000),
             ("A click places a tower beside the road", ["click 228,355"], 1000),
@@ -41,13 +41,13 @@ FILMS = {
         ]),
     ],
     "apps": [
-        (["apps/disk/disk.js", "apps/disk/made.json"], [
+        (["examples/disk/disk.js", "examples/disk/made.json"], [
             ("disk: where the space of a folder goes", [], 1500),
             ("Arrows walk the blocks", ["key ArrowRight"], 1200),
             ("Enter glides into a folder", ["key Enter"], 1600),
             ("and Backspace out again", ["key Backspace"], 1400),
         ]),
-        (["apps/timeline/timeline.js", "--data", "apps/timeline/sample.json"], [
+        (["examples/timeline/timeline.js", "--data", "examples/timeline/sample.json"], [
             ("timeline: what agents did over two days", [], 1800),
             ("The wheel zooms in", ["wheel 800,500 -1", "wait 150", "wheel 800,500 -1", "wait 150", "wheel 800,500 -1"], 1800),
         ]),

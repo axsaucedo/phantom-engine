@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Checks apps/disk/scan.py. The expected sums come from macOS's own du on the same folder, and from trees whose sizes we made ourselves."""
+"""Checks examples/disk/scan.py. The expected sums come from macOS's own du on the same folder, and from trees whose sizes we made ourselves."""
 import json, os, pathlib, shutil, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCAN = [sys.executable, str(ROOT / "apps/disk/scan.py")]
+SCAN = [sys.executable, str(ROOT / "examples/disk/scan.py")]
 bad = 0
 def ok(what, is_ok, more=""):
     global bad; bad += not is_ok

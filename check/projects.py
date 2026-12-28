@@ -9,7 +9,7 @@ from tears import ROOT, PLAY, measure
 import numpy as np
 from PIL import Image
 
-A = ROOT / "apps"
+A, X = ROOT / "apps", ROOT / "examples"
 OUT = ROOT / "tmp/projects"; OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "shader.js").write_text('stage.add(shader({ code: "void mainImage(out vec4 c, in vec2 p) { vec2 q = p / iResolution.xy; c = vec4(q, 0.5 + 0.5 * sin(iTime + 9.0 * q.x), 1.0); }" }), text({ x: 60, y: 60, text: "It never stands still", fontSize: 40 }));')
 # Nobody works in it, since what turns is a picture of its own over the large one, which is what spin_ph.py looks at.
@@ -18,9 +18,9 @@ CASES = {
     # A shader that never stands still, in each picture anew, and a map that lets the terminal through.
     "shader": ([PLAY, OUT / "shader.js"], b""),
     "dashboard": ([PLAY, A / "dashboard/dashboard.js", "--data", OUT / "still.json"], b"n"),
-    "disk": ([PLAY, A / "disk/disk.js", A / "disk/made.json"], b""),
-    "monitor": ([sys.executable, A / "monitor/monitor.py", "-j3", "-f", A / "monitor/demo.mk"], b""),
-    "timeline": ([PLAY, A / "timeline/timeline.js", "--data", A / "timeline/sample.json"], b""),
+    "disk": ([PLAY, X / "disk/disk.js", X / "disk/made.json"], b""),
+    "monitor": ([sys.executable, X / "monitor/monitor.py", "-j3", "-f", X / "monitor/demo.mk"], b""),
+    "timeline": ([PLAY, X / "timeline/timeline.js", "--data", X / "timeline/sample.json"], b""),
 }
 
 

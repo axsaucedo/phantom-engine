@@ -6,7 +6,7 @@ There are three levels, and each opens when the one before is won. The Long Road
 
     make towers
 
-This is run from the root of the repository, and starts `tmp/target/release/e2d --rest 900 apps/towers/towers.js`. `--rest 900` is there because e2d rests after a minute without a hand, and a wave that somebody only watches can take longer.
+This is run from the root of the repository, and starts `tmp/target/release/e2d --rest 900 examples/towers/towers.js`. `--rest 900` is there because e2d rests after a minute without a hand, and a wave that somebody only watches can take longer.
 
 `make towers A="--seed 7"` plays the same game again.
 
@@ -34,4 +34,4 @@ At the end you write your name, and it stands in the table of the best 100 resul
 
 The rules are in `sim.js`, the picture of the map in `view.js`, the panel in `panel.js`, the hand and the clock in `towers.js`. What is saved is in `store.js`, the field for the name in `field.js`, the levels, the table and the question in `screens.js`. `bots.js` has two simulated players for the balance, which only the test loads. The checks, in about 30 seconds:
 
-    tmp/target/release/e2d test apps/towers/towers.js --save tmp/save.json < apps/towers/towers.test
+    tmp/target/release/e2d test examples/towers/towers.js --save tmp/save.json < examples/towers/towers.test

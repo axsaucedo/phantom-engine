@@ -7,10 +7,10 @@ A run of `make` as it happens: each step is a card that lights up, with links fr
 In the folder of the makefile, with the arguments that you give to make:
 
 ```sh
-python3 /path/of/phantom-engine/apps/monitor/monitor.py -j4 test
+python3 /path/of/phantom-engine/examples/monitor/monitor.py -j4 test
 ```
 
-A made build to look at, from the root of the repository. `make monitor A="-j3 -f apps/monitor/demo.mk FAIL=1"` is one that fails:
+A made build to look at, from the root of the repository. `make monitor A="-j3 -f examples/monitor/demo.mk FAIL=1"` is one that fails:
 
 ```sh
 make monitor

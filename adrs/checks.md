@@ -1,6 +1,6 @@
 # Checks
 
-Scope: `check/`, `apps/*/*.test`, `src/verify.rs`, `src/judge.rs`
+Scope: `check/`, `apps/*/*.test`, `examples/*/*.test`, `src/verify.rs`, `src/judge.rs`
 
 ## Checking is a part of the engine
 
@@ -12,7 +12,7 @@ An author, and above all an agent, has no eyes on the screen. So the program its
 
 ## The checks drive the real program from outside
 
-`make test` runs every file in `check/`, two at a time, and those that measure time one by one. `make test C=guard` runs one. Each prints `ok` or `FAIL` a line, and ends with the number that failed.
+`make test` runs the files in `check/`, two at a time, and those that measure time one by one. The nine of the examples are `make test-examples`, and `make test` runs them too when something in `src/` or `lib/` differs from main, since only then can they turn red by a change of ours. `make test C=guard` runs one. Each prints `ok` or `FAIL` a line, and ends with the number that failed.
 
 - `check/lib.py` gives them e2d in its test mode, and a pseudo terminal of their own that answers as ph does, so that pictures are counted and nothing is shown anywhere.
 - Each check says at its top where its expected answers come from: a real program run live (`du`, plain `make`, a ph of its own), recorded pictures in `check/pictures/`, or only our own rule.
