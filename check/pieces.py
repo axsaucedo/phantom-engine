@@ -70,6 +70,28 @@ for l in sys.stdin: pass
 t = Test("run", sys.executable, prog); e = [v for v in t.events("wait 100", "click 130,126") if v["type"] in ("click", "link")]
 ok("a program hears of a link", len(e) == 1 and e[0]["type"] == "link" and e[0]["id"] == "t" and e[0]["link"] == "https://example.org", e); t.end()
 
+# A program asks how large a text is, in the words of a text node. Expected: what a script is told by textWidth and textHeight. And the letters that monitor counts with.
+asks = [{"text": "Largest in work", "fontSize": 30, "fontWeight": 600}, {"text": "größe 日本 🙂", "fontSize": 24}, {"text": ["Run ", {"text": "make", "fontFamily": "mono", "fontSize": 20}], "fontSize": 40}, {"text": "lIl", "fontFamily": "mono"}, {"text": "one two three four", "fontSize": 40, "width": 200}]
+letters = [{"text": chr(c), "fontSize": 100, "fontWeight": 600} for c in range(33, 127)]
+prog = raw("""import json, sys
+print(json.dumps({"measure": json.loads(sys.argv[1])}), flush=True)
+for l in sys.stdin:
+    e = json.loads(l)
+    if e["type"] == "measured": open(sys.argv[2], "w").write(json.dumps(e["sizes"])); print(json.dumps({"width": 1600, "height": 1000, "children": [{"type": "text", "id": "said", "text": "all is measured"}]}), flush=True)
+""", "app.py")
+f = folder() / "sizes"
+def sizes(what):
+    f.unlink(missing_ok=True); t = Test("run", sys.executable, prog, json.dumps(what), str(f)); t.ask("wait 100"); seen = t.ask("expect text \"all is measured\""); wrong = t.wrong(); t.end()
+    return json.loads(f.read_text()) if f.exists() else [], wrong, seen
+got, wrong, seen = sizes(asks + letters); t = fresh("")
+want = js(t, json.dumps(asks) + ".map(a => [textWidth(a.text, a.fontSize, a.fontWeight, a.fontFamily), textHeight(a.text, a.fontSize, a.width ?? 100000, a.fontWeight, a.fontFamily)])"); t.end()
+ok("a program is told how wide and high a text is", len(got) == len(asks + letters) and not wrong and all(abs(g[1] - w[1]) < 0.1 and ("width" in a or abs(g[0] - w[0]) < 0.1) for a, g, w in zip(asks, got, want)), (got[:5], want, wrong))
+ok("  and with a width it is broken into lines", len(got) > 4 and got[4][1] > want[0][1] * 2 and got[4][0] <= 200, got[4:5])
+sys.path.insert(0, str(ROOT / "apps/monitor")); import words as counted
+ok("  and the letters of monitor are as wide as it thinks", all(abs(counted.letter(l["text"]) - g[0]) <= 1 for l, g in zip(letters, got[5:])) and len(got) > 5, [(l["text"], g[0], counted.letter(l["text"])) for l, g in zip(letters, got[5:]) if abs(counted.letter(l["text"]) - g[0]) > 1])
+for what, asked in (("no list", "a word"), ("a field that is none", [{"text": "a", "color": "red"}]), ("no text", [{"fontSize": 20}])):
+    ok(f"told: {what}", any("measure" in w for w in sizes(asked)[1]), sizes(asked)[1])
+
 for what, piece, *words in (("an unknown field", "{ text: 'a', color: 'red' }", 'no "color"', "back"), ("no text", "{ fill: '#fff' }", 'needs "text"'), ("a number", "5", "a piece of a text"), ("a wrong colour", "{ text: 'a', fill: 'tomatoe' }", "tomatoe"), ("a size of nothing", "{ text: 'a', fontSize: 0 }", '"fontSize"')):
     out, code = test(f"stage.add(text({{ text: ['b', {piece}] }}));", "wait 20"); ok(f"told: {what}", code == 1 and any(all(w in l for w in (*words, "app.js:1")) for l in out), out)
 end()

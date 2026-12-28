@@ -698,6 +698,20 @@ pub struct Program {
     screen: [u32; 4],
 }
 
+/// How wide and how high each of these texts is, told in the words of a text node.
+fn measured(all: &Value) -> Result<Vec<[f32; 2]>, String> {
+    let all = all.as_array().ok_or("it is a list of texts, such as [{\"text\": \"a word\", \"fontSize\": 24}]")?;
+    all.iter().map(|v| {
+        let o = v.as_object().filter(|o| o.contains_key("text")).ok_or(format!("each needs \"text\", and this is {v}"))?;
+        const HAS: [&str; 5] = ["text", "fontSize", "fontWeight", "fontFamily", "width"];
+        if let Some(k) = o.keys().find(|k| !HAS.contains(&k.as_str())) { return Err(format!("it has no \"{k}\". It has: {}", HAS.join(" "))) }
+        let num = |k: &str| o.get(k).and_then(Value::as_f64).map(|n| n as f32);
+        let (t, p) = crate::draw::told(&o["text"])?;
+        let l = crate::draw::lay(&t, &p, num("fontSize").unwrap_or(24.0), num("fontWeight").unwrap_or(450.0), num("width").map(|w| w.max(1.0)), 0.0, 1.3, 0, o.get("fontFamily").is_some_and(|f| f == "mono"));
+        Ok([l.width, l.area.height()])
+    }).collect()
+}
+
 impl Program {
     pub fn new(words: &[String]) -> Result<Program, String> {
         let (send, heard) = sync_channel(4);
@@ -756,6 +770,10 @@ impl Program {
                 // One that ends without a word after a scene leaves it standing.
                 Ok(Err(e)) if self.any && e.trim() == ENDED => None,
                 Ok(Ok(v)) if v.get("quit").is_some() => { self.any = true; QUIT.set(Some(v["quit"].as_i64().unwrap_or(0) as i32)); continue }
+                Ok(Ok(v)) if v.get("measure").is_some() => match measured(&v["measure"]) {
+                    Ok(s) => { let _ = self.tell(&json!({"type": "measured", "sizes": s})); continue }
+                    Err(e) => Some(Err(format!("\"measure\": {e}"))),
+                },
                 // The same scene again is no news.
                 Ok(Ok(v)) if v == self.last => { self.any = true; continue }
                 Ok(v) => { self.any = true; if let Ok(v) = &v { NEWS.set(true); self.last.clone_from(v) } else { self.last = Value::Null } Some(v) }

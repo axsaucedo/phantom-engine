@@ -3,8 +3,8 @@ import re, unicodedata
 
 import steps as facts
 
-# A program that prints scenes cannot ask how wide a text is, so these are the widths of the letters from space to ~ at size 100 and weight 600, measured with textWidth.
-WIDE = [20,30,44,63,63,85,69,23,36,36,44,63,27,44,27,36,64,47,59,62,63,61,63,56,63,63,27,27,63,63,63,52,88,67,63,70,69,57,54,72,72,25,54,65,54,85,71,75,60,75,63,62,59,70,66,95,67,65,63,36,36,36,44,63,49,53,58,53,58,54,34,58,57,23,23,52,23,84,56,56,58,58,35,50,34,56,52,77,51,53,49,36,36,36,63]
+# The widths of the letters from space to ~ at size 100 and weight 600. e2d would tell them, but each scene needs hundreds at once. check/pieces.py holds them against e2d.
+WIDE = [20,30,44,63,63,85,69,23,36,36,44,63,27,44,27,36,64,47,59,62,63,61,63,56,63,63,27,27,63,63,63,52,88,67,63,70,69,57,54,72,72,25,54,65,54,85,71,75,60,75,63,62,59,70,66,95,67,65,63,36,36,36,44,41,49,53,58,53,58,54,34,58,57,23,23,52,23,84,56,56,58,58,35,50,34,56,52,77,51,53,49,36,36,36,63]
 JOINERS = chr(0x200C) + chr(0x200D)
 
 

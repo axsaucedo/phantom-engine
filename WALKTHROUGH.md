@@ -149,7 +149,7 @@ for line in sys.stdin:
 - **`for line in sys.stdin`** waits for what comes back. When you click or change the size of the pane, e2d sends one line that says so.
 - **The `if` lines** remember the size of the pane, count a click on the ball, and leave out everything else. Then `show` prints the scene again, all of it. The program never says what changed: e2d sees that by itself, and `"transition": 300` lets the ball glide to its new place.
 
-**Why does Python not have the same `stage`?** The two doors are not equal. Through the second one there is no `stage`, no `ball.on("click")` and no `onFrame`. A program gets lines of text and has to sort them itself, and it cannot ask how wide a word will be. We built it as the smallest thing that works for every language, in about 60 lines.
+**Why does Python not have the same `stage`?** The two doors are not equal. Through the second one there is no `stage`, no `ball.on("click")` and no `onFrame`. A program gets lines of text and has to sort them itself. How wide a word will be it asks with a line, and the answer comes as an event. We built it as the smallest thing that works for every language, in about 60 lines.
 
 A small Python library could give the same words: `stage.add(circle(...))`, `ball.on("click", ...)`, `ball.to(...)`. Under it the same JSON would travel. It is not very complex, perhaps 200 to 300 lines, which is a guess. The real price is that every new word of the engine must be added twice, taught twice and checked twice. And it stays slower for motion in each picture, since every step goes from one program to another and back.
 
@@ -457,7 +457,7 @@ make disk A=apps/disk/made.json
 
 **Taught:** the second door was the weakest part of the engine. Nearly all that was wrong there came out here.
 
-**Found:** e2d did not end when the program ended, and killed it without a warning. Both are mended. Still open: a program cannot ask how wide a word is, so monitor carries its own table of letter widths. And a test of a program runs in real time, so it is slower and less exact.
+**Found:** e2d did not end when the program ended, and killed it without a warning. Both are mended. A test of a program runs in real time, so it is slower and less exact.
 
 ![A build that failed](docs/pictures/monitor-failed.png)
 

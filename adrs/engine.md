@@ -13,7 +13,7 @@ Scope: `src/`, `build.sh`, `Cargo.toml`
 ## Two ways to write an application, and one scene behind both
 
 - **A script.** `e2d app.js` runs a JavaScript file inside the program, in JavaScriptCore, which is a part of macOS. `prelude.js` gives it `stage`, the node functions, events, `onFrame`, `run`, `onFile` and the rest. There is no `import`, no network and no fence: a script can read and write files and start programs. A saved file starts anew.
-- **A program.** `e2d run PROGRAM` starts a program in any language that prints the whole scene as one line of JSON whenever it changes, and reads events as lines. It has less: no `onFrame` of its own, and it cannot ask how wide a word is.
+- **A program.** `e2d run PROGRAM` starts a program in any language that prints the whole scene as one line of JSON whenever it changes, and reads events as lines. It has less: no `onFrame` of its own. How large a text is it asks with the line `{"measure": [...]}`, and hears it as an event.
 - `host.rs` holds both. Three functions of JavaScriptCore that are not in Apple's headers are used: one stops a script after 2 seconds, one tells of failed promises, one tidies the memory of a script. Without the first an endless loop freezes the picture, and without the third a long run fills a gigabyte, which `check/memory.py` sees.
 - `build.sh` signs the program with `e2d.entitlements`, since macOS lets JavaScript be compiled to machine code only in a program that says so. That makes scripts about ten times as fast.
 
