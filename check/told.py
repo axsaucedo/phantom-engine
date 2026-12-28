@@ -85,6 +85,13 @@ def right(what, code, *words, commands=("wait 50",), args=(), **more):
 SPOT = "stage.add(shader({ code: `void mainImage(out vec4 c, in vec2 p) { c = vec4(p / iResolution.xy, %s, 1.0); }` }));"
 ok("right: a shader that knows no time lets the picture rest, and one that does goes on", [test(SPOT % k, "wait 100", "expect rest")[1] for k in ("0.5", "sin(iTime)")] == [0, 1])
 right("console.log with a line break stays apart from what the engine says", "console.log('a\\nwrong: b\\x1b[2J');", "log: a", "log: wrong: b[2J")
+# Ids, texts and mistakes hold words of the scene, and none of them may drive the terminal.
+odd = "stage.add(text({ id: 'a\\x1b]0;b\\x07', x: 50, y: 50, text: 'hi\\x1b[2Jthere\\x9b1m' }));"
+out, _ = test(odd, "wait 50", "texts", "find hi", "tree", "changes", "expect nobody", "expect text gone", "js stage.children[0].text")
+signs = lambda lines: [c for l in lines for c in l if (c < " " and c != "\t") or "\x7f" <= c < "\xa0"]
+ok("right: the words of a scene are printed without control characters", not signs(out) and sum("hi[2Jthere1m" in l for l in out) >= 3 and any("a]0;b" in l for l in out), out)
+out, _ = test("stage.add(rect({ 'no\\x1b[2Jfield': 1 }));", "wait 50")
+ok("right: a mistake is printed without them too", not signs(out) and any('no "no[2Jfield"' in l for l in out), out)
 right("dash with one number, as in SVG", "stage.add(line({ dash: [5] }));")
 right("a name of CSS", "stage.add(rect({ fill: 'rebeccapurple' }));")
 right("an empty id and one of a star", "stage.add(rect({ id: '' }), rect({ id: '*' }));")

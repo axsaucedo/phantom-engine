@@ -8,6 +8,7 @@ An author, and above all an agent, has no eyes on the screen. So the program its
 
 - `e2d look app.js` writes one picture with several moments and several sizes of a pane, and prints each mistake with its line, hints at what a careful person would point at, what a frame costs and whether it rests. `judge.rs` makes it.
 - `e2d test app.js < app.test` works a list of commands with a clock that only the commands move: the hand (`click`, `drag`, `key`, `wheel`, `paste`), expectations (`expect text`, `expect rest`, `expect no hints`), data (`set`, `copy`), pictures (`shot`, `sheet`) and `js`, which asks the running script anything. `verify.rs` is the same hand and the same scenes as in a pane.
+- Whatever both print goes through one function in `verify.rs` that leaves out control characters, since ids, texts and mistakes hold words of the scene, and a scene is only data.
 - Tried and not built: random clicks until a rule breaks, and going back in time. They found little that `js` does not.
 
 ## The checks drive the real program from outside

@@ -6,6 +6,14 @@ use crate::{Host, Play, gpu};
 use std::io::BufRead;
 use std::time::{Duration, Instant};
 
+/// Prints a line without control characters but tab and line break. Ids, texts and mistakes hold words of the scene, which could drive the terminal.
+fn say(line: std::fmt::Arguments) {
+    std::println!("{}", line.to_string().chars().filter(|c| !c.is_control() || matches!(c, '\t' | '\n')).collect::<String>())
+}
+
+/// Every line of this file goes that way.
+macro_rules! println { ($($t:tt)*) => { say(format_args!($($t)*)) } }
+
 /// A cell of the terminal in pixels, as on the screen this is made for.
 const CELL: (u32, u32) = (16, 33);
 /// The picture that a test begins with has the shape of a stage that nobody has given a size, and is as large as in a full tab.
