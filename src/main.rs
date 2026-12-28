@@ -262,15 +262,22 @@ fn main() {
     if test { return verify::run(&theirs, None) }
     if let Some(f) = ["--out", "--in"].iter().find(|f| (look || test) && theirs.contains(&f.to_string())) { fail(format!("{f} stands before the file: e2d {f} WHERE look app.js")) }
     if look { return verify::run(&theirs, Some(out.as_deref().unwrap_or("e2d-look.png"))) }
+    // Who starts us may have a row of its own for the last line, and keys that lead from there to its other screens: each with its first and last column, and whether it is this screen.
+    let floor = std::env::var("FLOOR_ROW").ok().map(|row| {
+        let keys = std::env::var("FLOOR_KEYS").unwrap_or("[]".into());
+        Floor { row, keys: serde_json::from_str(&keys).unwrap_or_else(|e| fail(format!("FLOOR_KEYS has to be a list of [key, from, to, own]: {e}"))) }
+    });
     // An argument that is wrong is said before the terminal is taken.
     let mut play = Play::new(&theirs, (16, 16));
     play.half = half;
-    show(play, neon, most, rests);
+    show(play, floor, neon, most, rests);
     end_all();
     std::process::exit(QUIT.get().unwrap_or(0));
 }
 
-fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
+struct Floor { row: String, keys: Vec<(String, f32, f32, bool)> }
+
+fn show(mut play: Play, floor: Option<Floor>, neon: bool, most: f32, rests: f32) {
     let mut p = Pane::open();
     let (start, mut spent, mut said_wrong, mut said) = (Instant::now(), 0f32, String::new(), String::new());
     let clock = || start.elapsed().as_secs_f32();
@@ -278,6 +285,8 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
     let (mut touched, mut slept, mut resting) = (0f32, 0f32, None::<f32>);
     // Until when a hand is at work.
     let mut hand = 0f32;
+    // The button is down in the row of the Floor, and on which of its keys.
+    let mut pressed = None::<Option<usize>>;
     loop {
         let (mut w, h) = p.pixels();
         let (mut cols, rows) = (p.cols.max(1), p.rows.max(2) - 1);
@@ -329,12 +338,15 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                 let mut out = p.place(1, w, h, cols, rows) + &back.unwrap_or_default();
                 if std::mem::take(&mut fresh) {
                     out = format!("\x1b[2J{out}{}", Pane::places(1, 0, 0, cols, rows));
+                    if let Some(f) = &floor { out += &p.row(&f.row) }
                     if neon { (1..=rows).for_each(|r| out += &format!("\x1b[{r};{}H\x1b[38;2;184;44;255m·\x1b[0m", cols + 1)) }
                 }
                 spent += (began.elapsed().as_secs_f32() * 1000.0 - spent) * 0.1;
                 let log: String = LOG.with(|l| { let mut l = l.borrow_mut(); let keep = l.len().saturating_sub(1); l.drain(..keep); l.last().cloned().unwrap_or_default() }).chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-                let foot = play.scene.foot.clone().unwrap_or_else(|| format!("{said} {spent:.1} ms a frame   ctrl-c ends"));
-                out += &p.line(&format!("{foot}   {log}"));
+                if floor.is_none() {
+                    let foot = play.scene.foot.clone().unwrap_or_else(|| format!("{said} {spent:.1} ms a frame   ctrl-c ends"));
+                    out += &p.line(&format!("{foot}   {log}"));
+                }
                 if let Some(s) = round.as_mut().and_then(|r| r.send(&mut p)) { out += &s }
                 p.frame(&out);
             }
@@ -368,6 +380,17 @@ fn show(mut play: Play, neon: bool, most: f32, rests: f32) {
                     Event::Gone => return,
                     Event::Resize => break 'draw,
                     _ => {}
+                }
+                if let Some(Floor { keys, .. }) = &floor {
+                    let at = |x: f32| keys.iter().position(|k| (k.1..k.2 + 1.0).contains(&(x / p.cell.0 as f32)));
+                    let chosen = match &e {
+                        Event::Key(k, shift) if !play.scene.typing => keys.iter().position(|o| o.0 == *k && (!shift || k.len() == 1)).map(Some),
+                        Event::Press(0, x, y) if *y >= (rows * p.cell.1) as f32 => { pressed = Some(at(*x)); Some(None) }
+                        Event::Release(0, x, y) => pressed.take().map(|k| k.filter(|_| *y >= (rows * p.cell.1) as f32 && at(*x) == k)),
+                        _ => None,
+                    };
+                    if let Some(Some(i)) = chosen && !keys[i].3 { QUIT.set(Some(10 + i as i32)); return }
+                    if chosen.is_some() { continue }
                 }
                 let t = clock();
                 touched = t;

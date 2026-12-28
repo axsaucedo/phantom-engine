@@ -280,6 +280,11 @@ impl Pane {
         format!("\x1b[{};1H\x1b[0m\x1b[38;2;168;112;255m{text}\x1b[K\x1b[0m", self.rows)
     }
 
+    /// A row that somebody else has made, colours included. What is too long is cut, since the terminal does not wrap it.
+    pub fn row(&self, text: &str) -> String {
+        format!("\x1b[{};1H\x1b[0m\x1b[2K\x1b[?7l{text}\x1b[0m\x1b[?7h", self.rows)
+    }
+
     /// What happened, and when it reached this program. None when the time is up.
     pub fn next(&mut self, wait: Duration) -> Option<(Event, Instant)> {
         let until = Instant::now() + wait;

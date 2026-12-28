@@ -31,6 +31,7 @@ Scope: `src/`, `build.sh`, `Cargo.toml`
 - A hand and a glide go at 60 pictures a second, what moves by itself at 20, and nothing is drawn when nothing changes. After a minute without a hand or news, frames and motion stop until the next one. `--rest N` changes that minute.
 - `spin.rs` is the one exception: what has `spin: true` is drawn whole for one round, and after that only letters change, so a mark that turns for ever costs a few percent of a core.
 - A key is answered at once and does not wait for the next beat.
+- **The last line can belong to whoever starts e2d.** With `FLOOR_ROW` it shows that text as it is, in place of `stage.foot`. `FLOOR_KEYS` is a list of `[key, from, to, own]`, with the first and last column of each: such a key, or a click between its columns, ends e2d with code 10 and its place in the list, and the application hears nothing. The one marked `own` does nothing. While `stage.typing` is true only the click counts. So several programs share one row of keys without a line of code in each.
 
 ## What it costs
 

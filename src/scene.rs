@@ -26,7 +26,7 @@ const TYPES: [(&str, &str); 13] = [
     ("particles", "rate burst stretch life speed direction spread gravity size sizeEnd color colorEnd width height"),
 ];
 /// Of the root only.
-const ROOT: &str = "width height background fps soft foot";
+const ROOT: &str = "width height background fps soft foot typing";
 
 /// The numbers that "animate" and "transition" can move, by place in Node::n. A scale has two, so the last is its second.
 const MOVES: [&str; 20] = ["x", "y", "rotation", "scale", "alpha", "width", "height", "radius", "r", "rx", "ry", "strokeWidth", "dashOffset", "fontSize", "x1", "y1", "x2", "y2", "start", "end"];
@@ -177,6 +177,8 @@ pub struct Scene {
     /// What the line at the bottom of the pane says, in place of the time of a frame and the key that ends.
     pub foot: Option<String>,
     pub soft: bool,
+    /// Whether a text is typed, so that letters are no keys of the row below.
+    pub typing: bool,
     pub background: Ink,
     images: HashMap<String, (Option<SystemTime>, Rc<Pic>)>,
     pub mouse: (f32, f32),
@@ -214,7 +216,7 @@ fn short(v: &Value) -> String {
 
 impl Scene {
     pub fn new() -> Scene {
-        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, foot: None, soft: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new(), step: 0 }
+        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, foot: None, soft: false, typing: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new(), step: 0 }
     }
 
     /// Takes a new scene. One with a mistake is not taken, and what is wrong is said.
@@ -261,6 +263,7 @@ impl Scene {
         self.foot = o.get("foot").and_then(Value::as_str).map(|s| s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect());
         self.fps = o.get("fps").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 60.0) as f32;
         self.soft = o.get("soft").and_then(Value::as_bool).unwrap_or(false);
+        self.typing = o.get("typing").and_then(Value::as_bool).unwrap_or(false);
         Ok(())
     }
 
@@ -347,7 +350,7 @@ impl Scene {
                 "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" | "foot" => ("a text", x.is_string()),
                 "children" | "points" => ("a list", x.is_array()),
                 "dash" => ("a list of numbers from 0 to 100000, such as [12, 8], and not all 0", numbers(x, 0, 1000) && x.as_array().unwrap().iter().all(|v| v.as_f64() >= Some(0.0)) && (x.as_array().unwrap().is_empty() || x.as_array().unwrap().iter().any(|v| v.as_f64() > Some(0.0)))),
-                "visible" | "interactive" | "draggable" | "clip" | "soft" | "spin" => ("true or false", x.is_boolean()),
+                "visible" | "interactive" | "draggable" | "clip" | "soft" | "typing" | "spin" => ("true or false", x.is_boolean()),
                 "fill" | "stroke" | "background" => ("a colour or a gradient", x.is_string() || x.is_object() || x.is_number()),
                 "color" | "colorEnd" => ("a colour, since sparks have no gradient", x.is_string() || x.is_number()),
                 "scale" => ("a number or [x, y], up to 100000", x.is_number() || numbers(x, 2, 2)),
