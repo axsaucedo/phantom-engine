@@ -20,6 +20,33 @@ ok("900 steps in a row are drawn", r.returncode == 0 and "wrong" not in r.stdout
 (d / "Makefile").write_text("all: t0\n" + "".join(f"t{i}: t{i + 1}\n" for i in range(29)) + "t29:\n\t@echo first\n")
 r = subprocess.run([E2D, "test", "run", sys.executable, APP / "monitor.py", "-C", d], input="size 100x30\nwait 3000\nexpect no step:t0\nkey f\nwait 400\nexpect step:t29\nexpect step:t0\nkey Escape\nwait 400\nexpect no step:t0\n", capture_output=True, text=True, timeout=60)
 ok("f shows the whole graph, and Escape goes back", r.returncode == 0 and "wrong" not in r.stdout, r.stdout[-400:])
+# The wheel, in the words that e2d and a program say to each other: what is under the pointer stays there, as in every map. 20 rows of 10 steps, more than fits.
+(d / "Makefile").write_text("all:" + "".join(f" r{r}c9" for r in range(20)) + "\n" + "".join(f"r{r}c{c}:" + (f" r{r}c{c - 1}" if c else "") + "\n\t@true\n" for r in range(20) for c in range(10)))
+p = subprocess.Popen([sys.executable, APP / "monitor.py", "-C", d], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+scenes = []
+threading.Thread(target=lambda: [scenes.append(json.loads(l)) for l in p.stdout], daemon=True).start()
+def say(**e):
+    p.stdin.write(json.dumps(e) + "\n"); p.stdin.flush(); time.sleep(0.4)
+    g = next(n for n in scenes[-1]["children"][0]["children"] if n.get("id") == "graph"); return g["x"], g["y"], g["scale"]
+# A graph that is long is drawn from a place near what is seen, and this one is short enough to be drawn from its corner.
+def under(g, x, y): return (x - g[0]) / g[2], (y - g[1]) / g[2]
+def wheel(by, x=1000, y=300, across=0, **more): return say(type="wheel", id="graph", x=x, y=y, deltaX=across, deltaY=by, **more)
+say(type="resize", width=1600, height=990); time.sleep(6)
+a = say(type="drop", id="graph", nodeX=-900, nodeY=-600)
+b = wheel(-1); near = lambda a, b, by=0.6: all(abs(i - j) < by for i, j in zip(a, b))
+ok("the wheel makes the graph of monitor larger", abs(b[2] / a[2] - 1.25) < 0.01, (a, b))
+ok("  and what is under the pointer stays there", near(under(a, 1000, 300), under(b, 1000, 300)), (a, b))
+c = wheel(-1, 400, 200); ok("  also at another place", c[2] > b[2] and near(under(b, 400, 200), under(c, 400, 200)), (b, c))
+c = wheel(1, 400, 200); ok("  and the other way it goes back", near(b, c, 1.5), (b, c))
+c = wheel(1, shift=True); ok("with shift it moves the graph across", c[2] == b[2] and c[0] < b[0] - 20 and abs(c[1] - b[1]) < 1.5, (b, c))
+c = wheel(0, across=-1); ok("  and so does a wheel that goes across", near(b, c, 1.5), (b, c))
+for _ in range(16): c = wheel(-1)
+ok("it ends at three times the size", 2.9 < c[2] <= 3.01, c)
+for _ in range(24): c = wheel(1)
+low = c[2]; say(type="key", key="f"); ok("  and where all of it is seen, as with f", abs(say(type="key", key="f")[2] - low) < 0.01, (low, c))
+c = wheel(-1); ok("from all of it the wheel goes on", abs(c[2] / low - 1.25) < 0.01, (low, c))
+say(type="key", key="Escape"); c = say(type="key", key="Escape"); ok("Escape gives the graph its own size again", abs(c[2] - a[2]) < 0.001, (a, c))
+p.stdin.close(); p.wait(10)
 (d / "Makefile").write_text("fine:\n\t@echo fine\nbad:\n\techo oh; exit 9\nlong:\n\t@trap '' TERM; echo $$$$ > pid; while :; do sleep 0.2; done\nask:\n\t@read x; echo \"got $$x.\"\n")
 lib.E2D = sys.executable   # so that the terminal starts monitor.py as a person does
 def run(goal, key, wait=2.5, *more):
