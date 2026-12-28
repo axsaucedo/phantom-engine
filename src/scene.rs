@@ -2,14 +2,14 @@
 use crate::draw::{self, Draw, Ink, Laid, Look, Pic, Piece};
 use crate::spin;
 use serde_json::{Map, Value};
-use skia_safe::{BlendMode, Contains, PaintCap, Path, PathBuilder, RRect, Rect};
+use skia_safe::{BlendMode, Contains, PaintCap, PaintJoin, Path, PathBuilder, RRect, Rect};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::SystemTime;
 
 const COMMON: &str = "id type x y rotation scale pivot alpha visible blend children interactive draggable glow animate transition spin data";
-const SHAPE: &str = "fill stroke strokeWidth dash dashOffset lineCap";
+const SHAPE: &str = "fill stroke strokeWidth dash dashOffset lineCap lineJoin";
 const TYPES: [(&str, &str); 13] = [
     ("group", "width height clip"),
     ("rect", "width height radius"),
@@ -345,7 +345,7 @@ impl Scene {
             let numbers = |x: &Value, least: usize, most: usize| x.as_array().is_some_and(|a| (least..=most).contains(&a.len()) && a.iter().all(|v| v.as_f64().is_some_and(|v| v.abs() <= MOST)));
             let want = match k.as_str() {
                 "text" => ("a text, or a list of texts and pieces", x.is_string() || x.is_array()),
-                "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" | "foot" => ("a text", x.is_string()),
+                "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "lineJoin" | "fontFamily" | "foot" => ("a text", x.is_string()),
                 "children" | "points" => ("a list", x.is_array()),
                 "dash" => ("a list of numbers from 0 to 100000, such as [12, 8], and not all 0", numbers(x, 0, 1000) && x.as_array().unwrap().iter().all(|v| v.as_f64() >= Some(0.0)) && (x.as_array().unwrap().is_empty() || x.as_array().unwrap().iter().any(|v| v.as_f64() > Some(0.0)))),
                 "visible" | "interactive" | "draggable" | "clip" | "typing" | "spin" => ("true or false", x.is_boolean()),
@@ -368,6 +368,7 @@ impl Scene {
         if let Some(a) = text("fontFamily").filter(|a| *a != "mono") { return Err(say(format!("\"fontFamily\" cannot be \"{a}\". It is \"mono\", for letters of one width, or left out"))) }
         if let Some(a) = text("align").filter(|a| !["left", "center", "right", "start", "middle", "end"].contains(a)) { return Err(say(format!("\"align\" cannot be \"{a}\". It is one of: left center right"))) }
         let cap = match text("lineCap") { None | Some("round") => PaintCap::Round, Some("butt") => PaintCap::Butt, Some("square") => PaintCap::Square, Some(c) => return Err(say(format!("\"lineCap\" cannot be \"{c}\". It is one of: round butt square"))) };
+        let join = match text("lineJoin") { None | Some("round") => PaintJoin::Round, Some("miter") => PaintJoin::Miter, Some("bevel") => PaintJoin::Bevel, Some(j) => return Err(say(format!("\"lineJoin\" cannot be \"{j}\". It is one of: round miter bevel"))) };
 
         // Its numbers, with those that nobody gave.
         let mut n = [f32::NAN; 21];
@@ -449,7 +450,7 @@ impl Scene {
             id: text("id").unwrap_or("").into(), v, kind, n, anims, glides: vec![], since: 0.0, path, pic, values, pieces: Rc::new(pieces), words: words.into(),
             pivot: o.get("pivot").and_then(Value::as_array).map_or((0.0, 0.0), |a| (a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32)),
             visible: is("visible").unwrap_or(true), drags: is("draggable").unwrap_or(false), hears: is("interactive").unwrap_or(false) || is("draggable").unwrap_or(false), clips: is("clip").unwrap_or(false), spins: is("spin").unwrap_or(false),
-            look: Look { fill, stroke, glow, dash, cap, blend: text("blend").map(draw::blend).transpose().map_err(say)? },
+            look: Look { fill, stroke, glow, dash, cap, join, blend: text("blend").map(draw::blend).transpose().map_err(say)? },
         })
     }
 

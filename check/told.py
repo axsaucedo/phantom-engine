@@ -141,4 +141,10 @@ a = t.shot()
 u = Test(script(code + "go(); n[30].fill = { type: 'linear', stops: ['red', 'lime'] };"))
 ok("what changed gives the same picture as all of it at once", np.abs(a - u.shot()).max() <= 2 and not t.wrong(), (np.abs(a - u.shot()).max(), t.wrong()))
 t.end(); u.end()
+
+# The corners of a line on a canvas. Expected: the picture of each lineJoin in the canvas of HTML. A line 80 wide turns by a right angle: only miter fills its outer corner, and only bevel cuts it off within the round one.
+t = Test(script("const c = canvas(); c.lineWidth = 80; c.strokeStyle = '#fff'; ['miter', 'round', 'bevel'].forEach((join, i) => { c.lineJoin = join; c.beginPath(); c.moveTo(100 + i * 500, 300); c.lineTo(300 + i * 500, 300); c.lineTo(300 + i * 500, 600); c.stroke(); });"))
+a = t.shot(); lit = [[bool(a[round((300 - d) * 1.47), round((300 + i * 500 + d) * 1.47)].min() > 200) for d in (36, 25, 10)] for i in range(3)]
+ok("a canvas draws the corners that lineJoin names", lit == [[True, True, True], [False, True, True], [False, False, True]] and not t.wrong(), (lit, t.wrong())); t.end()
+told("a corner that is none", "stage.add(rect({ lineJoin: 'sharp' }));", '"lineJoin"', "sharp", "miter")
 end()
