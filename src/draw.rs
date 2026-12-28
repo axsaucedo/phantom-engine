@@ -408,6 +408,9 @@ pub enum Pic {
     Svg(RefCell<svg::Dom>, bool, (f32, f32)),
 }
 
+/// The most points of a picture, which is more than the largest cameras in common use make. They take 600 MB.
+const MOST: i64 = 150_000_000;
+
 impl Pic {
     pub fn read(file: &str) -> Result<Pic, String> {
         let bytes = std::fs::read(file).map_err(|e| format!("\"src\" {file}: {e}"))?;
@@ -425,7 +428,11 @@ impl Pic {
                 _ => Err(format!("\"src\" {file}: this SVG says neither width and height nor a viewBox, so nobody knows its size")),
             };
         }
-        Image::from_encoded(Data::new_copy(&bytes)).and_then(|i| i.make_raster_image(None, None)).map(Pic::Pixels).ok_or(format!("\"src\" {file}: it must be a PNG, JPEG or SVG file"))
+        let none = || format!("\"src\" {file}: it must be a PNG, JPEG or SVG file");
+        let i = Image::from_encoded(Data::new_copy(&bytes)).ok_or_else(none)?;
+        // Its size stands at its start. A file of 400 KB can hold 400 million points, and each takes 4 bytes.
+        if i.width() as i64 * i.height() as i64 > MOST { return Err(format!("\"src\" {file}: it has {} by {} points, and {} million in all are the most", i.width(), i.height(), MOST / 1_000_000)) }
+        i.make_raster_image(None, None).map(Pic::Pixels).ok_or_else(none)
     }
     /// How large the picture in a file is. One of pixels says so at its start and is not unpacked for it.
     pub fn measure(file: &str) -> Result<(f32, f32), String> {

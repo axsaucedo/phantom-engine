@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every mistake is told, with its place. Expected: our own first law. Each case is a mistake that somebody made or that a fresh worker found, with words
 that the message must have. Then the other way round: what is right is not called wrong, and what a script finds is there."""
-import time
+import struct, time, zlib
 from lib import *
 
 def told(what, code, *words, commands=("wait 50",), args=()):
@@ -30,6 +30,14 @@ told("an unknown align", "stage.add(text({ text: 'a', align: 'justify' }));", "j
 told("glow on what cannot glow", "stage.add(group({ glow: 5 }));", "cannot glow")
 told("a path that is no path", "stage.add(path({ d: 'M0 0 X5 5' }));", "letter X", "app.js:1")
 told("a picture that is not there", "stage.add(image({ src: 'nothing.png' }));", "nothing.png", "app.js:1")
+def png(name, wide, high):
+    """A black picture, which is a small file whatever its size."""
+    part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    pack, row = zlib.compressobj(9), bytes(1 + wide)
+    data = b"".join(pack.compress(row) for _ in range(high)) + pack.flush()
+    (TMP / name).write_bytes(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 0, 0, 0, 0)) + part(b"IDAT", data) + part(b"IEND", b""))
+    return f"stage.add(image({{ src: '{TMP / name}', width: 90 }}));"
+told("a picture that is too large", png("large.png", 20000, 20000), "20000 by 20000", "150 million", "app.js:1")
 told("the same id twice", "stage.add(rect({ id: 'a' }), rect({ id: 'a' }));", '"a" is there twice', "app.js:1")
 told("a node in itself", "const g = stage.add(group({}));\ng.add(g);", "cannot be added to itself", "app.js:2")
 told("nodes too deep in each other", "let at = stage; for (let i = 0; i < 100; i++) at = at.add(group({ id: 'deep' + i }));", "too deep", '"deep')
@@ -93,6 +101,7 @@ ok("right: the words of a scene are printed without control characters", not sig
 out, _ = test("stage.add(rect({ 'no\\x1b[2Jfield': 1 }));", "wait 50")
 ok("right: a mistake is printed without them too", not signs(out) and any('no "no[2Jfield"' in l for l in out), out)
 right("dash with one number, as in SVG", "stage.add(line({ dash: [5] }));")
+right("a picture as large as from a good camera", png("camera.png", 9504, 6336))
 right("a name of CSS", "stage.add(rect({ fill: 'rebeccapurple' }));")
 right("an empty id and one of a star", "stage.add(rect({ id: '' }), rect({ id: '*' }));")
 right("the canvas, promises and glides", "const c = canvas(); onFrame(t => { c.clearRect(); c.fillStyle = 'red'; c.fillRect(10, 10, 50, 50); }); const r = stage.add(rect({})); r.to({ x: 100 }, 200).then(() => console.log('there', r.x));", "log: there 100", commands=("wait 400",))
