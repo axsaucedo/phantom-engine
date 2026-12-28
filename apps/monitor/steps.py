@@ -48,6 +48,8 @@ def rules(args, cwd, program="make"):
             return ""
     db = ask("-pq", *rest, NONE)
     shell = re.findall(r"^SHELL :?= (.+)$", db, re.M)
+    # Those of single targets stand only here, since below ours is in the place of all.
+    shells = {t: s for t, s in re.findall(r"^([^\s#:=][^:=\n]*?):(?!=).*\n(?:#.*\n)*?# SHELL :?= ([^$\n]+)$", db, re.M)}
     # Only with the real goals does make look for what its patterns, such as %.o, lead to.
     with tempfile.TemporaryDirectory(prefix="e2d-make-") as t:
         os.symlink(HERE / "line.sh", t + "/line")
@@ -70,7 +72,7 @@ def rules(args, cwd, program="make"):
                         break
                     block.append(l)
                 # What has neither a line to run nor a need is a file that is simply there.
-                known[m[1]] = {"needs": needs, "runs": any(l.startswith("\t") for l in block)}
+                known[m[1]] = {"needs": needs, "runs": any(l.startswith("\t") for l in block), "shell": shells.get(m[1])}
             no_target = False
     steps, todo = {}, [g for g in (want or first[:1])]
     while todo:
@@ -81,6 +83,14 @@ def rules(args, cwd, program="make"):
         todo += known[n]["needs"]
     for s in steps.values():
         s["needs"] = [n for n in dict.fromkeys(s["needs"]) if n in steps]
+    # A shell for one target is also that of what it needs, unless make has come there by another way before.
+    seen, todo = set(), [(g, None) for g in reversed(want or first[:1])]
+    while todo:
+        n, above = todo.pop()
+        if n in steps and n not in seen:
+            seen.add(n)
+            steps[n]["shell"] = steps[n]["shell"] or above
+            todo += [(k, steps[n]["shell"]) for k in reversed(steps[n]["needs"])]
     return steps, (shell[-1] if shell else "/bin/sh")
 
 
@@ -94,6 +104,7 @@ class Make:
         self.steps = {n: self.new(s["needs"], s["runs"]) for n, s in found.items()}
         self.folder = pathlib.Path(tempfile.mkdtemp(prefix="e2d-make-"))
         (self.folder / "events").touch()
+        (self.folder / "shells").write_text("".join(f"{s['shell']}\t{n}\n" for n, s in found.items() if s["shell"]), errors="surrogateescape")
         self.read, self.ids, self.outs, self.text, self.log = 0, {}, {}, {}, open(log, "a", errors="replace") if log else None
         self.began, self.ended, self.code = time.time(), None, None
         # How many steps make runs at once, and the steps that wait for a make they have called, which take no place among these.
@@ -102,7 +113,7 @@ class Make:
         env = os.environ | {"E2D_STEPS": str(self.folder), "E2D_SHELL": shell}
         if env.pop("MAKELEVEL", None):   # started by a make itself, which has told us its own flags, and that ours would be one below it
             env.pop("MAKEFLAGS", None), env.pop("MFLAGS", None)
-        env.pop("E2D_LINE", None)
+        env.pop("E2D_LINE", None), env.pop("E2D_LEVEL", None)
         # A folder with a blank in its name would be cut in two by make, so it finds us by a link without one.
         link = self.folder / "line"
         os.symlink(HERE / "line.sh", link)

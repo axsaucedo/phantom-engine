@@ -30,9 +30,9 @@ It ends with the code of make. It starts `e2d` by itself: the one that `E2D` nam
 | red | failed, with its code |
 | pale | up to date, or not reached because something before it failed |
 
-Steps of a make that a step calls come up when they begin. If its output goes through a pipe, as in `$(MAKE) x | tee log`, they do not.
+Steps of a make that a step calls come up when they begin, also if its output goes through a pipe, as in `$(MAKE) x | tee log`. Then their words stand with the step that called it.
 
-The lines of recipes run in a small shell script of ours, so a makefile that prints or compares `$(SHELL)` sees that, and a `SHELL` set for one target alone is not heeded.
+The lines of recipes run in a small shell script of ours, so a makefile that prints or compares `$(SHELL)` sees that. The lines themselves run in the shell that the makefile wants, also in one that it sets for a single target. Only one set for a pattern such as `%.o`, or in a makefile that a step calls, is not heeded.
 
 ## Keys
 

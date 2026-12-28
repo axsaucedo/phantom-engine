@@ -18,6 +18,9 @@ CASES = {
   "keeps on": (["-k", "all"], "all: a b\na:\n\t@exit 3\nb:\n\t@echo b\n"),
   "forgiven": (["all"], "all:\n\t-@rm no-such-file 2>/dev/null\n\t@echo on\n"),
   "bash": (["all"], "SHELL := /bin/bash\nall:\n\t@shopt -q posix && echo posix || echo real bash\n"),
+  "a shell for one target": (["all"], "all: c b a d\n\t@echo $@ $$0\na: SHELL := /bin/bash\na: c e\n\t@echo $@ $$0 $(shell echo asked $$0)\nd: SHELL = /bin/bash\nb c d e:\n\t@echo $@ $$0\n"),
+  "a called make behind a pipe": (["all"], "V = $(shell echo asked)\nall:\n\t@$(MAKE) -s one two 2>&1 | tr a-z A-Z\none:\n\t@echo one $(V)\ntwo: one\n\t@echo two; echo wrong >&2; $(MAKE) -s three | cat\nthree:\n\t@echo three $(V)\n"),
+  "a failure behind a pipe": (["all"], "all:\n\t@$(MAKE) -s x 2>&1 | cat\nx:\n\t@exit 3\n"),
   "asks the shell": (["all"], "V := $(shell echo from the shell)\nall:\n\t@echo $(V) $(shell echo late)\n"),
   "calls itself": (["all"], "all: one\n\t@$(MAKE) -s two\none:\n\t@echo one\ntwo:\n\t@echo two level $$MAKELEVEL\n"),
   "calls a make that runs two at once": (["-j3", "all"], "all:\n\t@$(MAKE) -s one two\none two:\n\t@touch $@.here; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do [ -e one.here ] && [ -e two.here ] && exec echo $@ met the other; sleep 0.1; done; echo $@ was alone\n"),
@@ -58,6 +61,8 @@ try:
         if name == "fails": ok("the failed step is told, and what never ran", {n: s["state"] for n, s in last.steps.items()} == {"all": "skipped", "a": "error", "b": "skipped"}, last.steps)
         if name == "only told": ok("what was only told is not up to date", not any(s["fresh"] for s in last.steps.values()), last.steps)
         if name == "forgiven": ok("a line that may fail does not", last.steps["all"]["state"] == "done", last.steps)
+        if name == "a called make behind a pipe": ok("  and its steps are seen", {n: s["state"] for n, s in last.steps.items()} == {"all": "done", "one (2)": "done", "two (2)": "done", "three (3)": "done"}, last.steps)
+        if name == "a failure behind a pipe": ok("  and the step that failed is told", {n: s["state"] for n, s in last.steps.items()} == {"all": "done", "x (2)": "error"}, last.steps)
         if name == "in a folder": ok("a make in a folder has its own steps", any("sub" in n and "x" in n for n in last.steps), list(last.steps))
     d = T / "side by side"; d.mkdir(); (d / "Makefile").write_text("all: " + " ".join(f"t{i}" for i in range(12)) + "\n" + "".join(f"t{i}:\n\t@sleep 0.2; echo {i}; sleep 0.2\n" for i in range(12)))
     m = steps.Make(["-j6"], d); most = 0; t = time.time()

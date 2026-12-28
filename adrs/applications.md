@@ -39,5 +39,5 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 ## Known and left
 
 - In timeline a question for permission does not show as waiting.
-- monitor does not heed a `SHELL` that is set for one target alone, and does not show steps of a make behind a pipe.
+- monitor does not heed a `SHELL` that is set for a pattern of targets, or in a makefile that a step calls.
 - With 80 agents in a very small pane the map of home has no names.

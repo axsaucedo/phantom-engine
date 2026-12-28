@@ -6,7 +6,13 @@ target=${1#:}; shift
 [ "$target" ] || exec "$E2D_SHELL" "$@"
 # Whoever only asks for the rules wants no line to run.
 [ "$E2D_STEPS" ] || exit 0
-if [ -p /dev/fd/1 ]; then exec "$E2D_SHELL" "$@"; fi
+shell=$E2D_SHELL
+# A target of the make that we have started can have a shell of its own.
+if [ ! "$E2D_LINE" ] && [ -s "$E2D_STEPS/shells" ]; then
+  while IFS='	' read -r one name; do [ "$name" != "$target" ] || shell=$one; done < "$E2D_STEPS/shells"
+fi
+# The answer to $(shell ...) goes into a pipe. So does what a make says that a line has put before one, and only its lines are one level deeper than it is.
+if [ -p /dev/fd/1 ] && { [ ! "$E2D_LINE" ] || [ "${MAKELEVEL:-0}" -le "${E2D_LEVEL:-0}" ]; }; then exec "$shell" "$@"; fi
 id=$$ out=$E2D_STEPS/$$.out
 # Not 3 and 4: by those a make -j lends its places to the makes that it calls.
 exec 8>>"$out" 9>>"$out"
@@ -18,10 +24,10 @@ if [ "$E2D_LINE" ]; then
 fi
 printf 'start\t%s\t%s\t%s\t%s\t%s\n' "$id" "$MAKELEVEL" "$PWD" "$target" "$E2D_LINE" >> "$E2D_STEPS/events"
 # A make that this line calls says so with its own lines.
-export E2D_LINE=$id
+export E2D_LINE=$id E2D_LEVEL=${MAKELEVEL:-0}
 # Of a line that is killed the shell would say so with our own name.
 exec 2>/dev/null
-"$E2D_SHELL" "$@" >&8 2>&9 8>&- 9>&-
+"$shell" "$@" >&8 2>&9 8>&- 9>&-
 code=$?
 printf 'end\t%s\t%s\n' "$id" "$code" >> "$E2D_STEPS/events"
 exit $code
