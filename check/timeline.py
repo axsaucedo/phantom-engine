@@ -41,7 +41,7 @@ try:
     few = [[NOW - 500 + i / 10, 0.1, 0, int(i == 50)] for i in range(100)]
     _, out = test("key 0\nwait 250\ntree\n", "--data", data("red.json", [lane(1, calls=few)])); red = re.search(r'path n\d+ at \S+ d="([^"]*)[^\n]* fill="#ff3b4e"', out)
     ok("one failure among a hundred calls is a small part of the mark", red and "v4h" in red[1], red and red[1])
-    holds("what said no is not a failure", 'key Enter\nwait 250\nexpect no text "failed 1"\nkey Escape\nwait 250\nkey n\nwait 250\nexpect text "Bash said no"\n', "--data", data("no.json", [lane(1, calls=[[NOW - 500, 1, 0, 2]])]))
+    holds("what said no is not a failure", 'key Enter\nwait 250\nexpect no text "failed 1"\nkey Backspace\nwait 250\nkey n\nwait 250\nexpect text "Bash said no"\n', "--data", data("no.json", [lane(1, calls=[[NOW - 500, 1, 0, 2]])]))
     lanes = [lane(i, project=f"/a/{i % 200}", work=[[NOW - 900 - i * 200, NOW - 100 - i * 200]]) for i in range(3000)]
     holds("3,000 sessions, to the last", 'key End\nwait 250\nexpect text "lane 2999"\nexpect no hints\nsize 60x41\nkey End\nwait 250\nexpect text "lane 2999"\nkey Home\nwait 250\nexpect text "lane 0"\nexpect no text "lane 2999"\n', "--data", data("lanes.json", lanes))
     said = [lane(1, work=[[NOW - 600000, NOW]], asks=[[NOW - 600000 + i * 200, f"request {i} of many"] for i in range(3000)])]

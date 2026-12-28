@@ -24,7 +24,7 @@ export(("n.mov", int(1023.7 * M)), ("t.txt", 1048525))
 holds("a size just under the next unit is said in the next", 'expect text "1.0 GiB"', 'expect no text "1024 MiB"', 'expect text "1.0 MiB"', 'expect no text "1024 KiB"')
 export(("huge.iso", 100 << 30), ["src", ("a.js", 300 * M), ("b.js", 200 * M)])
 for size in ("149x50", "300x110"):
-    holds(f"going into a very thin block and out again, at {size}", "size " + size, "wait 300", "key /", "key s", "key r", "key c", "key Enter", "wait 400", "key Enter", *["wait 20"] * 15, 'expect text "Largest in src"', "key Escape", *["wait 20"] * 15, 'expect text "Largest in r"')
+    holds(f"going into a very thin block and out again, at {size}", "size " + size, "wait 300", "key /", "key s", "key r", "key c", "key Enter", "wait 400", "key Enter", *["wait 20"] * 15, 'expect text "Largest in src"', "key Backspace", *["wait 20"] * 15, 'expect text "Largest in r"')
 export(("huge.iso", 100 << 30), ("other.iso", 50 << 30), ("tinyneedle.txt", 3 * M))
 holds("the arrows go on from something that is too small to have a block", "key /", "key n", "key e", "key e", "key Enter", "wait 400", "expect text /r/tinyneedle.txt", "key ArrowLeft", "wait 300", "expect no text /r/tinyneedle.txt", "expect text /r/huge.iso")
 shutil.copy(APP / "made.json", made)

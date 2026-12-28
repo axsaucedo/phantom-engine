@@ -193,7 +193,7 @@ root = JSON.parse(out).tree;
 on("key", ({ key }) => {
   if (key === "r") return scan();
   if (key === "Enter") enter(picked);
-  else if (key === "Escape") out();
+  else if (key === "Backspace") out();
 });
 ```
 
@@ -378,7 +378,7 @@ DASHBOARD_NOW=1798300000 make dashboard A="--data apps/dashboard/data/27.json"
 
 Without `A=...` it asks ph for its sessions. To open it at the right of a pane of ph, give ph the full paths: `ph new --right -- "$PWD/tmp/target/release/e2d" "$PWD/apps/dashboard/dashboard.js"`.
 
-The mark of who works turns. Hold and drag to move the map, and `Escape` brings it back. `n` goes to the next that waits, `Enter` or a click to its pane, and `Tab` or `q` ends the map.
+The mark of who works turns. Hold and drag to move the map, and `Backspace` brings it back. `n` goes to the next that waits, `Enter` or a click to its pane, and `Tab` or `q` ends the map.
 
 **What it costs,** extra beside a talk that stands still. This is for our program, ph and Ghostty together, in percent of one processor core:
 

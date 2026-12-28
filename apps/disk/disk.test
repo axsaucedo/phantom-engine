@@ -68,7 +68,7 @@ expect ring y 3
 key Backspace
 wait 300
 
-# Enter in and Escape out, which picks the folder that was left. A hard link counts once
+# Enter in and Backspace out, which picks the folder that was left. A hard link counts once
 move 1300,430
 key Enter
 wait 300
@@ -78,8 +78,11 @@ expect text one.zip
 expect no text two.zip
 key Escape
 wait 300
+expect text "Largest in code"
+key Backspace
+wait 300
 expect text "30.0% of work"
-key Escape
+key Backspace
 wait 300
 expect text "Largest in work"
 

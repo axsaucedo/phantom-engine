@@ -349,7 +349,7 @@ function layWords() {
 // The hints of a view, in as many rows as they need.
 function hintRows(map, more) {
   // The smallest panes have room for one row, and what is read there covers the map.
-  const items = tiny ? map && chosen ? [["Escape", "map"], ["U D", "read on"]] : [["Space", map ? "back" : "all agents"], ["Tab", "next that waits"]]
+  const items = tiny ? map && chosen ? [["Backspace", "map"], ["U D", "read on"]] : [["Space", map ? "back" : "all agents"], ["Tab", "next that waits"]]
     : map ? [["Space", "back"], ["Arrows", "walk"], ["Tab", "next that waits"], ["Enter", "go to its pane"], ["Drag", "move"], ["Wheel + -", "zoom"], ["F", "fit all"], ...(more ? [["U D", "read on"]] : [])]
     : [["Space", "or a click: all agents"], ["Tab", "next that waits"], ["Enter", "go to its pane"]];
   const rows = [[]]; let w = 0;
@@ -485,7 +485,7 @@ on("key", e => {
   if (key === "Tab") return next();
   if (key === "Enter") { const id = view ? chosen : me?.id; if (id) open(id); return; }
   if (!view) return;
-  if (key === "Escape") return chosen ? pick(null) : show(false);
+  if (key === "Backspace") return chosen ? pick(null) : show(false);
   if (STEP[key]) return walk(...STEP[key]);
   if (key === "+" || key === "=") zoom(1.25); else if (key === "-") zoom(0.8);
   else if (key === "f") { free = false; arrange(true); }

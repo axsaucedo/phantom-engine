@@ -31,9 +31,9 @@ ph does not say since when an agent is in its state, so home notes when it saw t
 | | drag | move the ground |
 | F | | fit all |
 | U D | wheel over the side | read on in a long message |
-| Escape | click on the ground | let go. Escape once more goes back to the orb |
+| Backspace | click on the ground | let go. Backspace once more goes back to the orb |
 
-In a pane of less than 20 rows what you read covers the map: Escape brings it back.
+In a pane of less than 20 rows what you read covers the map: Backspace brings it back.
 
 ## Checks
 

@@ -49,7 +49,7 @@ expect ring alpha 1
 click card-shader
 wait 200
 expect text "there is no pane to go to"
-key Escape
+key Backspace
 wait 400
 expect no detail
 wait 4000
@@ -70,7 +70,7 @@ expect wait-planner
 expect text ", just now"
 wait 125000
 expect text "2 min"
-key Escape
+key Backspace
 wait 300
 expect no detail
 
@@ -114,12 +114,12 @@ wait 800
 up 1400,300
 wait 200
 expect no detail
-key Escape
+key Backspace
 wait 400
 click light-ledger
 wait 400
 expect detail
-key Escape
+key Backspace
 wait 300
 copy agents/12.json live.json
 wait 800
@@ -235,7 +235,7 @@ wait 300
 key -
 wait 300
 expect card-home
-key Escape
+key Backspace
 wait 400
 expect ball
 size 60x41
@@ -259,10 +259,17 @@ click card-ledger
 wait 300
 expect detail
 expect text "Bash: make release"
+# Escape is for typing and marking, and takes back nothing
 key Escape
+wait 300
+expect detail
+key Backspace
 wait 300
 expect no detail
 expect card-ledger
 key Escape
+wait 400
+expect card-ledger
+key Backspace
 wait 400
 expect ball

@@ -17,7 +17,7 @@ A bar is work, brighter where a call ran and brightest where many did. A light t
 | up and down the lanes | drag, shift and wheel, or the wheel over the names | `j` `k` or down and up, `page down` `page up` `home` `end` |
 | the story of a session | click | `enter` |
 | read on in the story | wheel or drag | `page down` `page up` `home` `end` |
-| close it, let go | click beside it | `escape` |
+| close it, let go | click beside it | `backspace` |
 | what something is | point at it | `n` `p` go from mark to mark, `a` `A` from request to request |
 | find a project or words of a request | click the field | `/`, then `enter` keeps and `escape` clears |
 | back to now, all of it | | `space`, `f` or `0` |

@@ -161,7 +161,7 @@ let over = null, overSpots = [];
 const empty = g => (g.children ?? []).slice().forEach(n => n.remove());
 stage.background = GROUND;
 
-const HINTS = [["Enter", "in", () => enter(picked)], ["Esc", "out", () => out()], ["arrows", "move"], ["/", "find", () => { find = { q: "", at: 0 }; overlay(true); }], ["c", "path", () => { showPath = !!picked; overlay(true); }], ["r", "scan again", scan], ["f", "all", () => go(root)], ["q", "end", () => quit(0)]];
+const HINTS = [["Enter", "in", () => enter(picked)], ["Backspace", "out", () => out()], ["arrows", "move"], ["/", "find", () => { find = { q: "", at: 0 }; overlay(true); }], ["c", "path", () => { showPath = !!picked; overlay(true); }], ["r", "scan again", scan], ["f", "all", () => go(root)], ["q", "end", () => quit(0)]];
 // Puts things one after the other and into the next line where one is full. Gives their places and the height of all.
 function flow(widths, room, gap, line) {
   let x = 0, y = 0;
@@ -390,7 +390,6 @@ on("key", ({ key }) => {
   if (!root) return;
   if (MOVES[key]) step(...MOVES[key]);
   else if (key === "Enter") enter(picked);
-  else if (key === "Escape" || key === "Backspace") out();
   else HINTS.find(h => h[0] === key)?.[2]();
 });
 on("resize", draw);

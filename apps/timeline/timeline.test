@@ -106,14 +106,18 @@ expect text "Waits for you since 12:06"
 key ArrowUp
 wait 250
 expect text "At work now"
+# Escape is for typing, and takes back nothing else
 key Escape
+wait 250
+expect text "Calls by tool"
+key Backspace
 wait 250
 expect no text "Calls by tool"
 # n goes from mark to mark
 key n
 wait 250
 expect text "asked Sun"
-key Escape
+key Backspace
 # finding, by words of a request too, in any order and with a blank
 key /
 key t
@@ -132,6 +136,20 @@ expect text "No session has these words in it"
 key Escape
 wait 100
 expect text "night build"
+# what was typed and kept goes by Backspace
+key /
+key t
+key o
+key o
+key Enter
+wait 100
+expect no text "night build"
+key Escape
+wait 100
+expect no text "night build"
+key Backspace
+wait 100
+expect text "night build"
 # every size of pane, with the story too
 size 211x61
 expect no hints
@@ -147,7 +165,7 @@ expect no hints
 expect text "What was asked"
 size 100x31
 expect no hints
-key Escape
+key Backspace
 wait 250
 expect rest
 # 0 does what f does, and q ends it

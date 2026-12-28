@@ -149,8 +149,8 @@ function layout() {
 }
 function hint() {
   empty(hints); let x = 20;
-  const say = typing ? [["type", "to find"], ["enter", "keep"], ["escape", "clear"]] : narrow && goal.p ? [["escape", "back"], ["wheel page down", "read on"], ["a", "next request"], ["j k", "sessions"]]
-    : [...goal.p ? [["escape", "close"]] : [], ["wheel + -", "zoom"], ["drag h l", "move"], [W > 1800 ? "shift wheel j k" : "j k", "lanes"], ["click enter", "story"], ["/", "find"], ["space", "now"], ["f", "all"], ["q", "end"], ["n p", "step"], ["a", "requests"]];
+  const say = typing ? [["type", "to find"], ["enter", "keep"], ["escape", "clear"]] : narrow && goal.p ? [["backspace", "back"], ["wheel page down", "read on"], ["a", "next request"], ["j k", "sessions"]]
+    : [...goal.p ? [["backspace", "close"]] : [], ["wheel + -", "zoom"], ["drag h l", "move"], [W > 1800 ? "shift wheel j k" : "j k", "lanes"], ["click enter", "story"], ["/", "find"], ["space", "now"], ["f", "all"], ["q", "end"], ["n p", "step"], ["a", "requests"]];
   for (const [key, does] of say) {
     const a = textWidth(key, 20, 600), b = textWidth(does, 20);
     if (x + a + b + 28 > W) break;
@@ -433,7 +433,7 @@ on("key", ({ key }) => {
   if (by) return look({ a: goal.a + by * wide, b: goal.b + by * wide });
   ({ j: () => go(1), ArrowDown: () => go(1), k: () => go(-1), ArrowUp: () => go(-1), "+": () => zoom(1 / 1.5, at), "=": () => zoom(1 / 1.5, at), "-": () => zoom(1.5, at), n: () => step(1), p: () => step(-1), a: () => step(1, true), A: () => step(-1, true),
     " ": () => look({ a: now() - wide * 0.96, b: now() + wide * 0.04 }), 0: () => look({ a: now() - widest(), b: now() + wide }), f: () => look({ a: now() - widest(), b: now() + wide }), PageDown: () => leaf(1), PageUp: () => leaf(-1), Home: () => leaf(-1e6), End: () => leaf(1e6), Enter: () => goal.p ? shut() : choose(chosen ?? laneRows().find(r => r.y >= goal.y), true),
-    Escape: () => goal.p ? shut() : query ? type(() => { query = ""; }) : (chosen = probe = null, draw()) })[key]?.();
+    Backspace: () => goal.p ? shut() : query ? type(() => { query = ""; }) : (chosen = probe = null, draw()) })[key]?.();
 });
 
 on("resize", layout); layout();

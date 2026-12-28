@@ -12,7 +12,7 @@ This is run from the root of the repository, and without `A=` it shows the repos
 |---|---|---|
 | move over a block or a row | arrows, or `h j k l` | path, size, share and number of files |
 | click a block or a row | `Enter` | go into the folder, or the folder that a file is in |
-| click a name in the path at the top | `Esc`, `Backspace` | go out |
+| click a name in the path at the top | `Backspace` | go out |
 | click "find" | `/` | find by a part of the name; `Tab` or the arrows for the next, `Enter` goes there |
 | click "path" | `c` | show the path as a shell takes it. Nothing is copied |
 | click "scan again" | `r` | scan again and stay where you are |
