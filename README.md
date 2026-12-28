@@ -50,7 +50,7 @@ make timeline A="--data examples/timeline/sample.json"  # what agents did over t
 make monitor                                        # a made build as it happens
 ```
 
-[WALKTHROUGH.md](WALKTHROUGH.md) explains the idea, the interface and each application, with pictures. [docs/PAGE.md](docs/PAGE.md) is the whole interface on one page, and `e2d page` prints it.
+[WALKTHROUGH.md](WALKTHROUGH.md) explains the idea, how to write an application and how to check it, with pictures. [docs/PAGE.md](docs/PAGE.md) is the whole interface on one page, and `e2d page` prints it.
 
 ## What is built on it
 

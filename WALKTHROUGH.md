@@ -1,98 +1,35 @@
-# A walk through e2d and its six applications
+# A walk through e2d
 
-Every command here is run from the root of the repository, after `make setup` and `make build`. The engine is then `tmp/target/release/e2d`. [README.md](README.md) says what the build needs.
+This page says what e2d is, why it is built this way, and how to build something with it. Every command is run from the root of the repository, after `make setup` and `make build`. [README.md](README.md) says what the build needs.
 
-## 1. What it is
+## What it is
 
-`e2d` is a program that draws a moving, clickable 2D scene inside a terminal pane. You, or an agent, write one short file that says what is in the scene, and e2d does the drawing, the motion and the mouse. Six applications are built with it: **the dashboard** (the sessions of ph as a map, and who waits for you), **timeline** (what your agents did), **disk** (where the space of a folder goes), **monitor** (a run of make as it happens), **towers** (a game) and **snake** (a small one, for a pane beside your work).
+`e2d` draws a moving, clickable 2D scene inside a terminal pane. **Think of a web browser.** A browser is a large program, written once, and a page is a small file that it opens. e2d is that for a terminal pane, with no HTML and no network. A page here is a list of shapes, texts and lights, which we call a **scene**.
 
-This is the dashboard, with 26 made-up agents. Amber waits for you, red failed, green is done, a ring that turns works, and pale is idle.
-
-![The map of the agents](docs/pictures/dashboard.png)
-
-## 2. The idea, and the big decisions
-
-**Think of a web browser.** A browser is a large program, written once. A web page is a small file that the browser opens. The page says "here is a box, and when it is clicked do this", and never how a box is drawn. e2d is that for a terminal pane: e2d is the browser, and a project such as the dashboard is the page. There is no HTML in it, and no network. A page here is a list of shapes, texts and lights, which we call a **scene**.
-
-So there are two layers, and they are written in different languages:
-
-- **The engine, e2d, is written in Rust.** It is one program file of 13 MB, from about 5,000 lines of ours. You start it, and you never change it to build something.
-- **A project is most often written in JavaScript.** It is a file of 5 to 500 lines, or a few of them,, and e2d runs it.
+- **The engine** is one program of 13 MB, from about 5,300 lines of Rust. You never change it to build something.
+- **An application** is most often one JavaScript file, or a few of them, that the engine runs. It can also be a program in any language that prints its scene.
 
 ![The parts and what flows between them](docs/pictures/parts.png)
 
-```mermaid
-flowchart TD
-    facts["What it shows<br/>ph, sessions, a folder, make"]
-    project["A project<br/>dashboard, timeline, disk, monitor"]
-    engine["e2d, the engine<br/>draws, and knows what is hit"]
-    pane["ph, then Ghostty<br/>the pane and the window"]
-    agent["An agent that builds a project"]
-    facts -->|facts| project
-    project -->|a scene of shapes| engine
-    engine -->|clicks, keys, sizes| project
-    engine -->|whole pictures| pane
-    pane -->|mouse and keys| engine
-    engine -->|a sheet and hints| agent
-    agent -->|mends the code| project
-```
+This is one of them, the dashboard, with 26 made-up agents. Amber waits for you, red failed, green is done, a ring that turns works, and pale is idle.
 
+![The map of the agents](docs/pictures/dashboard.png)
 
-A sheet is one picture of a scene at several moments and in several sizes of a pane. An agent looks at it as you would look at the screen.
+## The big decisions
 
-**What we built, and what is borrowed.** Ours are the scene, the motion, the mouse, the way a picture gets into the pane, the light effects, and all of the checking. Borrowed are two things: **Skia**, the library with which Chrome draws, and the JavaScript that macOS has built in for Safari.
+- **A general engine, not a kit for diagrams.** It knows shapes, text, light and motion. A card or a graph is JavaScript on top, so a new idea needs no change in the engine.
+- **Skia draws, on the graphics card.** A panel of moving waves took 93% of a processor core with drawing of our own, and takes 8% with Skia. The price is a larger program, and 110 to 260 MB of memory for each open scene.
+- **Mac only.** It speaks to Apple's graphics directly, and runs scripts in the JavaScript that macOS has built in. This is a choice.
+- **JavaScript, with the words of the web.** The authors are mostly agents, and they write `circle` with `x`, `y`, `r` and `fill` from memory. Words of our own would have to be taught each time.
+- **A second door for every other language.** A program prints its scene as JSON. It gets less than a script, and costs the engine little.
+- **A whole picture each time, and none when nothing moves.** Up to 60 pictures a second under your hand, 20 for what moves by itself, and none at rest.
+- **Checking is a part of the engine.** An agent has no eyes on your screen, so the engine runs a scene without one, clicks in it, and says what is wrong.
 
-These are the decisions that shape everything else.
+The reasons in full, with the options that lost, are in [the decision records](.github/adrs/001-engine-2d/adrs).
 
-1. **A general engine, not a kit for diagrams.** The first design had six fixed parts, such as cards, links and forms. It lost, since each new idea would have needed a change in the engine. Now the engine knows only shapes, text, light and motion, and a card or a graph is 80 lines of JavaScript on top. The other option was to put web technology into the pane. We ran such a program, PixelGUI: it managed 5 pictures a second of a scene for which ours manages 54.
+## Write one
 
-2. **Skia draws, on the graphics card.** The option that lost was to write all of the drawing ourselves. That would be a program of 2 MB with nothing from others in it, and it ran. But a panel of moving waves took 93% of a processor core, and with Skia it takes 8%. The price is a larger program, 110 to 260 MB of memory, and that we cannot mend a fault inside Skia.
-
-3. **Rust for the engine.** C and Zig were a little faster in one test. But they bring no library that Rust cannot use too, and all that we had was in Rust. It ties the engine to Macs, since it speaks to Apple's graphics directly. **Mac only is a design choice,** and not something left undone.
-
-4. **JavaScript for the projects, and not a language of our own.** Godot, a well-known game engine, has a language of its own, which is pleasant for people who use it for years. Here the authors are agents. They have read more JavaScript for pictures than anything else, so they write it from memory. And every Mac has it built in, so there is nothing to install.
-
-5. **A second door for every other language.** A program in Python, Go or anything else can print its scene as text, and e2d draws that. Having only this door lost, since it is clumsy for smooth motion. Having only JavaScript lost, since some things exist in another language already: monitor is a Python program. Both doors lead to the same scene, and the second costs about 60 lines.
-
-6. **The words are those that agents know already.** A circle has `x`, `y`, `r` and `fill`, as in the pictures of web pages. The option that lost was neat words of our own. Every one of them would have to be taught in each session, and guessed wrong before.
-
-7. **A whole picture each time, and none when nothing moves.** e2d paints the full pane as one picture and hands it to the terminal, up to 60 times a second under your hand, 20 times for what moves by itself, and never when nothing changes. The option that lost sends only the part that changed. It is cheaper for small things, but ph sometimes showed new parts beside old ones.
-
-8. **Checking is a part of the engine and not an extra.** An agent has no eyes on your screen. So the engine itself can run a scene without a screen, click in it, and say what is wrong. The options that lost were screenshots of a real window, which are slow and take your focus, and asking you each time. Part 5 shows how it works, and where it is still thin.
-
-## 3. The interface
-
-**Did we build a JavaScript SDK?** No, if you mean a package that you install and import into a program of yours. It is the other way round: your file does not call e2d, e2d runs your file. About forty words are simply there in that file, such as `stage`, `circle`, `text` and `onFile`, as `document` is there in a web page. All of them are explained on **one page** of 130 lines, and that page is what an agent reads before it builds. It is the whole interface:
-
-```sh
-tmp/target/release/e2d page
-```
-
-**Is this Node?** No. macOS has the JavaScript of Safari built in, as a library named JavaScriptCore, and e2d carries your file into it. So there is no `import`, no npm package and no web page. A file may read and write files, start programs and load other files beside it. It has no network of its own, and no fence: a script can do all that you can do.
-
-**Does the speed of JavaScript hold the engine back? No, and now we have numbers.** With 10,000 shapes that all move, the script itself takes 0.2 milliseconds a picture. What was slow was our own handing over of the changes, and that is mended:
-
-| Shapes that all move | A picture took | It takes now |
-|---|---|---|
-| 5,000 | 16 ms | 6 ms |
-| 10,000 | 31 ms | 8 ms |
-| 20,000 | 65 ms | 17 ms |
-
-60 pictures a second leave 16 milliseconds. So about 20,000 moving shapes are the limit, where it was 5,000. PixiJS, a fast engine for browsers, takes 7 for 10,000 when it draws a shape for each.
-
-The program itself has five commands:
-
-| Command | What it does | Who uses it |
-|---|---|---|
-| `e2d FILE.js` | shows the scene in this pane, and starts it anew when you save the file | you |
-| `e2d run PROGRAM` | the same for a program in any language | you |
-| `e2d look FILE.js` | makes one picture of it from all sides, and lists what is wrong | an agent |
-| `e2d test FILE.js` | clicks, types and drags as it is told, says whether what should happen did, and answers questions about what is inside | an agent |
-| `e2d page` | prints the page | an agent |
-
-In the commands of this guide e2d stands with its path from the root of the repository, since it is not installed anywhere else.
-
-**The whole of a small example.** This is a complete project, and the first thing on the page. A ball falls and bounces, you can drag it, and a click throws it up and counts.
+This is a complete application. A ball falls and bounces, you can drag it, and a click throws it up and counts.
 
 ```js
 const ball = stage.add(circle({ id: "ball", x: stage.width / 2, y: 200, r: 60, fill: "#ff5e87", glow: 40, draggable: true }));
@@ -111,355 +48,80 @@ ball.on("click", async () => {
 });
 ```
 
-- **`const ball = ...`** puts a circle on the `stage`, which is what the pane shows. Yes, `stage` is a global that the engine puts there before your file runs, like `document` in a browser. So are `circle`, `onFrame` and the others. The stage is as large as your pane, so `stage.width / 2` is its middle. `draggable: true` is all that it takes to follow your hand. `ball` is now a living thing: change `ball.y`, and it stands elsewhere.
-  It is a circle only because a ball is round. There are also `rect`, `ellipse`, `arc`, `line`, `polyline`, `polygon`, `path` for any outline as in SVG, `text`, `image`, `particles` and `shader`, and `group` to hold several. Many engines cut all of these into triangles and show the corners when you zoom. Skia draws the true curve at every size, so a circle stays a circle.
-- **`const label = ...`** puts the words "0 hits" at the top, in the middle.
-- **`let speed = 0, hits = 0`** are two plain numbers of our own.
-- **`onFrame(...)`** is called for each picture. `dt` is the time since the last one, in seconds.
-- **`if (pointer.down) return`** lets the ball rest in your hand while you hold it.
-- **`speed += 1800 * dt; ball.y += speed * dt`** is gravity: it gets faster, and moves by its speed.
-- **`const floor = ...`** is a line 100 pixels above the lower edge, and the next line lets the ball bounce there: it turns round and loses a fifth of its speed.
-- **`ball.on("click", ...)`** says what a click does. This is the events framework, and it is small: `click`, `pointerdown`, `pointerup`, `wheel`, `drag` and `drop` on any shape, and `key`, `resize` and `pointermove` for the whole. A click goes to the shape, then to the group round it, as on a web page. The next line throws it upwards and writes the new count.
-- **`await ball.to({ scale: 1.4 }, 100)`** makes it larger, in 100 milliseconds, and waits for that. The last line brings it back in 500, with a bounce.
+- **`stage`** is what the pane shows. It is there before your file runs, as `document` is in a browser, and so are `circle`, `text` and `onFrame`. There is nothing to import.
+- **`ball`** is a living thing: change `ball.y`, and it stands elsewhere. `draggable: true` is all that it takes to follow your hand.
+- **`onFrame`** is called for each picture, and `dt` is the time since the last one in seconds. Without it, and with no motion, nothing is drawn.
+- **`ball.on("click", ...)`** says what a click does. A click goes to the shape, then to the group round it, as on a web page.
+- **`ball.to(...)`** glides there in so many milliseconds, and can be waited for.
 
-There is no window to open, no drawing, and nothing about terminals.
-
-**The same kind of thing through the second door,** in Python, also from the page:
-
-```python
-import json, sys
-
-hits, y, size = 0, 200, {"width": 2352, "height": 1470}
-
-def show():
-    print(json.dumps({"width": size["width"], "height": size["height"], "children": [
-        {"type": "text", "x": size["width"] / 2, "y": 40, "text": f"{hits} hits", "fontSize": 40, "align": "center"},
-        {"type": "circle", "id": "ball", "x": size["width"] / 2, "y": y, "r": 60, "fill": "#ff5e87", "glow": 40, "interactive": True, "transition": 300}]}), flush=True)
-
-show()
-for line in sys.stdin:
-    e = json.loads(line)
-    if e["type"] == "resize": size = e
-    elif e["type"] == "click" and e["id"] == "ball": hits, y = hits + 1, size["height"] - y
-    else: continue
-    show()
-```
-
-- **`show`** prints the whole scene as one line of text, in JSON, which is a common way to write data down. e2d reads that line and draws it.
-- **`for line in sys.stdin`** waits for what comes back. When you click or change the size of the pane, e2d sends one line that says so.
-- **The `if` lines** remember the size of the pane, count a click on the ball, and leave out everything else. Then `show` prints the scene again, all of it. The program never says what changed: e2d sees that by itself, and `"transition": 300` lets the ball glide to its new place.
-
-**Why does Python not have the same `stage`?** The two doors are not equal. Through the second one there is no `stage`, no `ball.on("click")` and no `onFrame`. A program gets lines of text and has to sort them itself. How wide a word will be it cannot ask. We built it as the smallest thing that works for every language, in about 60 lines.
-
-A small Python library could give the same words: `stage.add(circle(...))`, `ball.on("click", ...)`, `ball.to(...)`. Under it the same JSON would travel. It is not very complex, perhaps 200 to 300 lines, which is a guess. The real price is that every new word of the engine must be added twice, taught twice and checked twice. And it stays slower for motion in each picture, since every step goes from one program to another and back.
-
-**It is not built, for now.** A trial on 2026-12-26 gave a tool of 137 lines in place of 195, and it was not faster to write. It can come back when more tools are written in Python.
-
-**Which application uses which door:**
-
-| Project | Written as | Where its facts come from |
-|---|---|---|
-| the dashboard | JavaScript file | asks ph for its agents, every two seconds |
-| timeline | JavaScript file | a small Python helper reads the session files |
-| disk | JavaScript file | a small Python helper adds up the folder |
-| monitor | Python program | runs make itself and listens to it |
-| towers | JavaScript files | has its own rules, and keeps a saved game |
-| snake | JavaScript file | has its own rules, keeps its game, and asks ph who waits |
-
-## 4. What building looks like
-
-Take disk, which is in the repository and works. It is three files, and most projects look like this:
-
-| File | Lines | What it is for |
-|---|---|---|
-| `examples/disk/scan.py` | 143 | gets the facts: it adds up a folder and prints the result. It knows nothing about pictures |
-| `examples/disk/disk.js` | 397 | the scene: turns those facts into blocks, and says what clicks and keys do |
-| `examples/disk/disk.test` | 224 | the test: clicks and types, and says what must be seen |
-
-**Step 1: get the facts.** The scene starts the helper and waits, while the picture goes on. In disk.js this is one call, shortened here:
-
-```js
-const out = await run("python3", here + "/scan.py", source);
-root = JSON.parse(out).tree;
-```
-
-**Why does JavaScript start Python here?** The script inside e2d draws, and it has no word to walk through a folder. Any program can do that part. We took Python since every Mac with the developer tools has it, and it could be Go or a shell line. `run` starts any program and gives back what it printed. `here` is the folder of the script. The dashboard does the same with `ph ls --json`, every two seconds.
-
-**Step 2: draw them.** For each folder and file, a function adds a rectangle and a name to the stage, with `rect` and `text`, as in the small example. When you go into a folder, it draws that one. **What draws them:** disk.js only adds them to the stage. After that e2d sees that the stage has changed, and Skia paints it. No line of disk.js draws.
-
-**Step 3: say what the hand does.** This is from disk.js, also shortened:
-
-```js
-on("key", ({ key }) => {
-  if (key === "r") return scan();
-  if (key === "Enter") enter(picked);
-  else if (key === "Backspace") out();
-});
-```
-
-`scan`, `enter` and `out` are **not** words of the engine. They are functions that stand further up in disk.js: `scan` is step 1, `enter` goes into the block that is chosen, and `out` goes up one folder. From the engine come only `on`, and which key it was.
-
-**Step 4: watch it while you write.** Start it in one pane, and change the file in another. Each time you save, it starts anew by itself:
+Start it, change the file in another pane, and each time you save it starts anew:
 
 ```sh
-make disk A=examples/disk/made.json
+make run A=docs/ball.js
 ```
 
-![Blocks as large as what they hold](docs/pictures/disk.png)
+**All other words are on one page,** [docs/PAGE.md](docs/PAGE.md), which `e2d page` prints. It is all that an agent reads before it builds, and it has an example of the second door in Python.
 
-**How it reaches the world outside.** There are three ways, and the applications live on them:
+**Facts come from outside.** A script starts a program with `run("ph", "ls", "--json")`, or hears of a changed file with `onFile("data.json", ...)`. It has no network of its own, so it uses `run("curl", ...)`. It also has no fence: a script can do all that you can do, so run only those that you trust.
 
-- **From JavaScript, start a program:** `run("ph", "ls", "--json")`. This is how the dashboard knows the agents.
-- **From JavaScript, watch a file:** `onFile("data.json", ...)` is called when somebody else changes it. So an agent can steer a scene by writing a file.
-- **From outside, be the program:** monitor runs make itself, and prints scenes about it.
+**Buttons, fields, lists, menus and dialogs are finished.** `load("ui.js")` brings them, and you say what is there but no colour, size or place. `load("map.js")` adds the parts of a map of sessions. [lib/ui.md](lib/ui.md) and [lib/map.md](lib/map.md) say how, and `make gallery` shows all of them.
 
-For anything on a network you take one of these, for example `run("curl", ...)`.
-
-**Step 5: look at it.** This is where `e2d look` comes in, before any test. It makes a picture for the agent and lists what is wrong. Part 5 shows it.
-
-**Step 6: write down what must be true.** A test is a list of plain commands. This is the beginning of disk.test, for a made-up folder whose sizes we chose by hand, so that the right answers are known:
-
-```
-expect text "1000 MiB"
-expect text "12 files"
-expect text "60.0% of work"
-...
-key l
-wait 300
-expect text "30.0% of work"
-```
-
-The last three lines press `l`, which goes to the block at the right, wait 300 milliseconds, and look whether the side now speaks of that block. This runs all of it, in about two seconds:
+**A skill for agents** says when to take e2d, how to work, and what has to be true before they say "done". To give it to Claude Code, link it once:
 
 ```sh
-make test C=disk
+ln -s "$PWD/skills/e2d" ~/.claude/skills/e2d
 ```
 
-```
-== disk
-ok    disk.test, 75 expectations
-...
-0 failed
-```
-
-## 5. How an agent checks its work
-
-An agent has no eyes on your screen. So the engine shows it pictures, does what it says, and answers its questions.
+## Check it without a screen
 
 ![The loop of an agent](docs/pictures/loop.png)
 
-```mermaid
-flowchart TD
-    write["the agent writes or mends the file"]
-    look["e2d look"]
-    eyes["a picture: moments and sizes"]
-    data["text: mistakes with their line, hints, cost"]
-    test["e2d test: clicks, types, asks"]
-    facts["text: each shape and value, what changed, ok or wrong"]
-    breaker["another agent tries to break it"]
-    you["you look and feel"]
-    checks["the checks of the engine itself"]
-    write --> look
-    look --> eyes
-    look --> data
-    eyes --> test
-    data --> test
-    test --> facts
-    facts -->|something is wrong| write
-    facts -->|all is as expected| breaker
-    breaker -->|found a fault| write
-    breaker -->|found nothing| you
-    checks -.->|say that look and test can be trusted| test
-```
-
-### What the agent gets back
-
-**Is `look` a picture, or can a program read it? Both.** It writes one picture for the eyes of the agent, and prints lines that it can read:
-
-```
-scene: 3 nodes on a stage of 1600 by 1000, in a pane of 2352 by 1470 pixels
-time: 1.2 ms a frame, 0.1 of them for the application and its scene
-hints: none
-motion: at rest, which costs nothing
-```
+**`e2d look app.js`** writes one picture of several moments and several sizes of a pane, and prints what a program can read: each mistake with its line, hints, what a frame costs, and whether the scene rests.
 
 ![What an agent looks at](docs/pictures/hello-look.png)
 
-**`test` is also the debugger.** An agent can stop at any moment and ask. `tree` prints every shape with its values, and `find` says where one is:
+**`e2d test app.js < app.test`** does what a list of commands says, on a clock that only the commands move:
 
 ```
-group stage at 0.0,0.0 background="#0d0718" height=1000 width=1600
-  text n2 at 800.0,90.0 align="center" fill="#f1eaff" fontSize=56 text="Drag me, or click"
-  circle ball at 800.0,500.0 draggable=true fill="#a870ff" glow=60 interactive=true r=90
-circle ball from 710,410 to 890,590 on the stage
+expect text "60.0% of work"
+key l
+wait 300
+expect text "30.0% of work"
+expect rest
 ```
 
-There are also `texts` for all words, `changes 500` for what is another half a second later, `time` for the cost, and `console.log` in the script.
+It also answers questions: `tree` prints every shape with its values, `changes 500` what is another half a second later, and `js items.size` whatever you ask the running script.
 
-**New: `js` asks the running scene anything.** It runs JavaScript inside the application and prints the answer. This is the dashboard with its made-up agents:
+A test finds only what its author thought of. So after each piece of work, somebody who did not build it tries to break it, with data of their own.
 
-```
-js [items.size, waiting.map(p => p.name)]
-js: [25,["stations","basket","stock","lexer"]]
-```
+## What happens at a click
 
-`items` and `waiting` are variables of the dashboard itself. So an agent can see why something did not happen, and not only that it did not. The builder of the game used it more than any other command: it let two made-up players play dozens of whole games in moments, to find out whether the game is fair. It works for applications in JavaScript, so not for monitor. A question that takes more than 2 seconds is stopped, and then the test has to be started again.
-
-**A mistake is told with its place.** This one was made on purpose:
-
-```
-wrong: Error: a node has no event "clik". It has: click pointerdown pointerup wheel drag drop. Keys come to on("key", f) (wrong.js:13:11)
-```
-
-### Where the tests sit
-
-There are two kinds.
-
-- **Tests of a project,** such as disk.test above. The agent that builds the project writes them.
-- **The 39 checks of the engine and the applications.** They run e2d from outside, and ask whether a click hits the right shape, whether a picture arrives whole, whether memory stays flat, whether a loop without an end is stopped. Without them an agent could not trust what `look` and `test` say.
-
-### What is strong, and what is thin
-
-**Strong:** it needs no screen, takes less than a second, runs on a clock of its own, and names each mistake. An agent that has only the page can build an application with it.
-
-**Thin:** the tests of a project find only what its author thought of. Again and again, somebody with data of their own found faults in applications whose own tests all passed: 15 in the game and 8 in the dashboard.
-
-**So the best tool we have is a habit and not a program:** after each piece of work, somebody who did not build it tries to break it.
-
-### What was tried and not built
-
-| Tool | What came of it |
-|---|---|
-| `js`, to ask a running scene | **Built.** Those who tried it used it again and again |
-| `hunt`, random clicks until a rule breaks | Not built. It found two old faults in seconds, but none of nine real ones |
-| Going back in time, variants side by side, who set a value | Not built. They worked, and were hardly used |
-
-## 6. How it fits together, in one click
-
-What happens when you click a card, from top to bottom. It takes about 7 ms from your hand to the new picture leaving e2d.
+It takes about 7 ms from your hand to the new picture leaving e2d.
 
 ![What happens at a click](docs/pictures/click.png)
 
-```mermaid
-sequenceDiagram
-    participant you as You
-    participant ph as ph
-    participant engine as e2d
-    participant project as The project
-    you->>ph: click
-    ph->>engine: the place in pixels
-    Note over engine: which shape is there?
-    engine->>project: click on the card "parser"
-    Note over project: chooses the card, the side shows its words
-    project->>engine: what changed in the scene
-    Note over engine: draws the whole picture on the graphics card
-    engine->>ph: the picture
-    ph->>you: shown in the window
-    Note over engine: nothing moves any more, so no more pictures and no cost
-```
+## Six applications, and what each taught
 
-## 7. The six applications: what each taught
+| Start | What it is | What it taught |
+|---|---|---|
+| `make dashboard A="--data apps/dashboard/data/27.json"` | the sessions of ph as a map, and who waits | What is cheap is not a faster picture but none at all. The marks that turn are sent once |
+| `make snake` | a small game beside your work | A game that rests costs nothing, so it can stay open |
+| `make towers` | a tower defence game | Even a game is nearly half user interface, which led to the components |
+| `make timeline A="--data examples/timeline/sample.json"` | what your agents did | One `path` with all marks of a colour is cheap, also with 100,000 of them |
+| `make disk A=examples/disk/made.json` | where the space of a folder goes | One file name with a broken letter made the whole picture fail |
+| `make monitor A="-j3 -f examples/monitor/demo.mk FAIL=1"` | a run of make as it happens, a Python program | The second door was the weakest part of the engine, and most of its faults came out here |
 
-Each was built to test the engine from another side. Ctrl-c ends each.
+Each has a README with all of its keys: [dashboard](apps/dashboard/README.md), [snake](apps/snake/README.md), [towers](examples/towers/README.md), [timeline](examples/timeline/README.md), [disk](examples/disk/README.md), [monitor](examples/monitor/README.md).
 
-### The dashboard: who needs you?
+![The tenth wave of towers](docs/pictures/towers.png)
 
-**Tests:** whether a scene can stand beside your work all day and cost next to nothing.
+![A session and its story in timeline](docs/pictures/timeline-story.png)
 
-**What you see:** from left to right the phantom, which is ph's master session, what it started, and what those started. Who waits for you is amber and large, with its question, and the longest is at the top.
+![Blocks of disk, as large as what they hold](docs/pictures/disk.png)
 
-With a made list of 27 sessions, in the pane you are in:
+![A build that failed, in monitor](docs/pictures/monitor-failed.png)
 
-```sh
-DASHBOARD_NOW=1798300000 make dashboard A="--data apps/dashboard/data/27.json"
-```
-
-Without `A=...` it asks ph for its sessions. To open it at the right of a pane of ph, give ph the full paths: `ph new --right -- "$PWD/tmp/target/release/e2d" "$PWD/apps/dashboard/dashboard.js"`.
-
-The mark of who works turns. Hold and drag to move the map, and `Backspace` brings it back. `n` goes to the next that waits, `Enter` or a click to its pane, and `Tab` or `q` ends the map.
-
-**What it costs,** extra beside a talk that stands still. This is for our program, ph and Ghostty together, in percent of one processor core:
-
-| | Extra |
-|---|---|
-| Nothing happens, 13 marks turn | 6 |
-| A change every 10 seconds | 12 |
-| A change every second | 38 |
-| A hand drags the map | 64 |
-
-An ordinary morning of work has a change about every 30 seconds.
-
-A shader that always moves takes 26 all the time. **Taught:** what is cheap is not a faster picture but none at all. The marks turn without a single new picture: their steps are sent once, and then only letters change. It has about 270 lines, since all that it draws is a component. [The whole page about it](.github/adrs/002-agent-tools/learnings/dashboard.md).
-
-### Towers: can it carry a game?
-
-**Tests:** many things that move for minutes, and much that goes on behind the picture.
-
-![The tenth wave](docs/pictures/towers.png)
-
-```sh
-make towers
-```
-
-A tower defence game with three levels, a saved game and a table of results. A picture in the largest wave takes 5 to 6 milliseconds, so there is room.
-
-**Taught:** even a game is nearly half user interface. Buttons, lists, a text field and a table took about 315 of the 660 lines that it had then, and 10 of its 15 faults were there. That led to the components of part 10. [What it taught](.github/adrs/002-agent-tools/learnings/game-learnings.md).
-
-### Snake: can a game wait beside your work?
-
-**Tests:** 60 pictures a second under a hand, and nothing at all while it waits.
-
-```sh
-make snake
-```
-
-The body runs through its cells on curves, so it never jumps, and a shader lights the ground round the head and the berry. Space stops it, and the game is kept when you quit. In ph it says who waits for you.
-
-**Taught:** a game that rests costs nothing, so it can stay open. What moves is what costs, and not in our program but in the window: 6% of a processor core at rest, and 35% with a shader over much of the pane at 20 pictures a second.
-
-### Timeline: how much can it draw?
-
-**Tests:** very wide scenes, long text, and 100,000 marks at once.
-
-**Taught:** drawing small shapes one by one was slow then. One `path` with all marks of a colour is cheap as long as they stand still, and 100,000 marks then take 6.7 milliseconds.
-
-**Found:** no number may be over 100,000, which one meets when zooming far in. What scrolls needs a cover above and below, since cutting off does not cut the glow.
-
-![A session and its story](docs/pictures/timeline-story.png)
-
-```sh
-make timeline A="--data examples/timeline/sample.json"
-```
-
-### Disk: smooth zoom, and ugly names
-
-**Tests:** many nested blocks, gliding into one, and every odd file name there is.
-
-**Taught:** real data breaks what made-up data does not. A file name with a broken letter made the whole picture fail.
-
-**Found:** a glide could not change width and height by different amounts, which is mended. A scene copies with `copy(text)`, which none of these applications does yet. And text in a picture cannot be selected.
-
-![Blocks as large as what they hold](docs/pictures/disk.png)
-
-```sh
-make disk A=examples/disk/made.json
-```
-
-### Monitor: is the second door real?
-
-**Tests:** a Python program that prints scenes, a graph that changes fast, and output that never ends.
-
-**Taught:** the second door was the weakest part of the engine. Nearly all that was wrong there came out here.
-
-**Found:** e2d did not end when the program ended, and killed it without a warning. Both are mended. A test of a program runs in real time, so it is slower and less exact.
-
-![A build that failed](docs/pictures/monitor-failed.png)
-
-```sh
-make monitor A="-j3 -f examples/monitor/demo.mk FAIL=1"
-```
-
-## 8. What we learned
+## What we learned
 
 - **One page is enough for an agent.** With words that it knows from the web, it writes a working scene without an example of ours.
 - **The terminal is the dear part, not our drawing.** Ghostty's cost follows the number of dots a second. So the best picture is the one that is not sent.
@@ -469,70 +131,15 @@ make monitor A="-j3 -f examples/monitor/demo.mk FAIL=1"
 - **Most of what we build is user interface,** also when it is a game.
 - **The engine must protect the Mac.** It refuses a shader whose end it cannot see, and stops a script after 2 seconds.
 
-## 9. Limits, and what is open
-
-### Limits of the engine
+## Limits
 
 - **About 20,000 moving shapes** at 60 pictures a second. Shapes that stand still are cheap.
-- **It does not know when you let go of a key.** ph drops that. For a game in which you hold an arrow to run, it is a real gap.
-- **No selecting of text in a scene with the mouse.** A script can copy with `copy(text)`, paste works, and there is a finished text field.
-- **No sound, no physics, no 3D.** This is by choice.
-- **Memory:** 110 to 260 MB for each scene that is open.
-- **Two windows on the same ph:** if one is slow, a picture could still break into lines there. Nobody has seen it.
-- **A script can do all that you can do.** There is no fence, so run only scripts that you trust.
+- **It does not know when you let go of a key,** since ph drops that. For a game in which you hold an arrow to run, it is a real gap.
+- **No selecting of text in a scene with the mouse.** A script can copy with `copy(text)`, and paste works.
+- **No sound, no physics, no 3D, and no library for Python.** This is by choice.
+- **Tried only in ph in Ghostty.** Ghostty alone should work, and nobody has tried it. iTerm2 is too slow today. tmux works in [a trial](.github/adrs/001-engine-2d/research/tmux.md), and not yet in e2d.
 
-From the projects, one line: timeline shows a week's total of tool calls that is 48 too high in about 33,000. This is a small counting mistake in our display.
-
-### Where it runs
-
-e2d needs three things from a terminal: that it shows pictures which stand in a file, that it lets special letters mark their place, and that it tells the mouse to the pixel.
-
-| Where | Does it work? |
-|---|---|
-| ph in Ghostty | Yes. All was tried there |
-| Ghostty without ph | It should. Nobody has tried it |
-| iTerm2 | Not today. It was tried: 33 pictures a second where 60 were asked for, and once it stopped reading |
-| tmux | Not yet. A trial of 2026-12-26 works with a small change: pictures, clicks, dragging, two scenes side by side, detaching. The mouse is exact only to one letter. [The report](.github/adrs/001-engine-2d/research/tmux.md) |
-
-### Decisions that shape what is there
-
-- **Mac only** is a design choice.
-- **Scripts are not restricted.**
-- **`q` ends timeline and disk, and `F` shows all in timeline, disk and monitor.**
-- **`js` is in the engine, `hunt` is not.**
-- **There is no library for Python, and SVG is not a second way to draw.**
-- **A whole picture each time.** Think of a page that is changed in four places at once. If e2d sent ph four small pictures and then a mark that says "that was all", ph would wait for the mark before it shows new letters, but it shows each picture as soon as it comes. So for a moment two new pieces would stand beside two old ones. To avoid that e2d always sends one large picture of the whole pane, also when only a small sign in it turns. If a terminal waited for the mark with pictures too, a small thing that moves would cost 44% less.
-
-## 10. Components, a skill, and what could come next
-
-### Finished components
-
-**Components** are buttons, text fields, lists, tables, menus and dialogs that look finished by themselves. An author writes what is there, and no colour, size or place:
-
-```js
-load("ui.js");
-const name = ui.field({ label: "Name", value: "Hanna" });
-const save = ui.button("Save", { main: true, does: () => ui.dialog({ title: "Saved", text: name.value }) });
-ui.app(ui.column([name, save], { pad: 20 }));
-```
-
-They are about 390 lines of JavaScript on top of the engine. A second file has the parts of a map: a session, a link with lights, the sign of a state and the counts. [All of them in pictures](.github/adrs/002-agent-tools/learnings/components.md), or by hand:
-
-```sh
-make gallery
-```
-
- The find list of disk, written anew with them as a trial, needs 9 lines in place of 27.
-
-**Is e2d the right base for applications, and not only for games?** Yes, as far as we can tell. An engine made only for applications would be about a fifth smaller, and not much simpler. What was missing is the layer of components, and a new scene that begins as large as the pane. Both are there now.
-
-**A skill for agents** tells them when to take e2d, how to work, and what has to be true before they say "done". It is in [skills/e2d](skills/e2d/SKILL.md), and knows the components. To give it to Claude Code, link it once:
-
-```sh
-ln -s "$PWD/skills/e2d" ~/.claude/skills/e2d
-```
-
-### What could come next
+## What could come next
 
 | | What | Why |
 |---|---|---|
@@ -540,12 +147,7 @@ ln -s "$PWD/skills/e2d" ~/.claude/skills/e2d
 | 2 | tmux | The trial in tmux works |
 | 3 | A key that is let go | Begins in the terminal |
 
-## 11. Where to read more
+## Where to read more
 
-- [docs/PAGE.md](docs/PAGE.md): the page, all that a scene can do.
-- [examples/timeline](examples/timeline/README.md), [examples/disk](examples/disk/README.md), [examples/monitor](examples/monitor/README.md), [apps/dashboard](apps/dashboard/README.md), [examples/towers](examples/towers/README.md), [apps/snake](apps/snake/README.md): each application with all of its keys.
-- [What the components showed](.github/adrs/002-agent-tools/learnings/ui-layer.md), [the dashboard](.github/adrs/002-agent-tools/learnings/dashboard.md), and [faster scenes and `js`](.github/adrs/002-agent-tools/adrs/ADR-001-faster-scenes-and-js.md).
-- [The three decision records](.github/adrs/001-engine-2d/adrs), with [all options that were weighed](.github/adrs/001-engine-2d/adrs/options-considered.md).
-- [The research](.github/adrs/001-engine-2d/research): what was tried and measured.
-- [What we learned about checking](.github/adrs/001-engine-2d/learnings/verification-learnings.md) and [about speed](.github/adrs/001-engine-2d/learnings/speed-learnings.md).
 - [adrs/](adrs/README.md): the architecture as it is today.
+- [.github/adrs/](.github/adrs/README.md): how it came to be, with [what the components showed](.github/adrs/002-agent-tools/learnings/ui-layer.md), and what we learned about [checking](.github/adrs/001-engine-2d/learnings/verification-learnings.md) and [speed](.github/adrs/001-engine-2d/learnings/speed-learnings.md).
