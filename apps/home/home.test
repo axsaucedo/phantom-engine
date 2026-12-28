@@ -212,9 +212,22 @@ expect no hints
 size 60x41
 wait 300
 expect no hints
+# many in a small pane keep their names, on cards that have nothing else
+expect text "lantern 41"
+expect text "otter 79"
 size 45x61
 wait 300
 expect no hints
+expect text "lantern 41"
+expect text "otter 79"
+size 100x20
+wait 300
+expect no hints
+expect text "lantern 41"
+size 60x20
+wait 300
+expect no hints
+expect no text "lantern 41"
 size 149x50
 wait 300
 

@@ -82,7 +82,8 @@ const clockOf = ms => new Date(ms).toTimeString().slice(0, 5);
 
 // ---- where everything stands
 
-const KINDS = [{ w: 340, h: 122, lines: 2, gap: 20, gut: 38, drop: 32 }, { w: 300, h: 88, lines: 1, gap: 18, gut: 36, drop: 30 }, { w: 208, h: 44, lines: 0, gap: 11, gut: 28, drop: 22 }];
+const KINDS = [{ w: 340, h: 122, lines: 2, gap: 20, gut: 38, drop: 32 }, { w: 300, h: 88, lines: 1, gap: 18, gut: 36, drop: 30 }, { w: 208, h: 44, lines: 0, gap: 11, gut: 28, drop: 22 },
+  { w: 132, h: 28, lines: 0, gap: 5, gut: 14, drop: 9, size: 21 }];   // only a name, for many in a small pane
 const MOST = 1.5, PAD = 36;
 let heldId = null, W = 0, H = 0, foot = 60, wide = true, tiny = false, room = {}, side = {}, O = {};
 let view = false, chosen = null, free = false, plan = null, eye = { x: 0, y: 0, z: 1 };
@@ -132,6 +133,7 @@ function place(kids, { kind, all, first, deeper }) {
   };
   return pack(kids.get(null).map(a => { const b = block(a, 0); if (b.at.length > 1) b.h += GAP; return b; }), all * 3, (K.w + GUT) / 3);
 }
+const legible = ({ kind, z }) => z * (KINDS[kind].size ?? (KINDS[kind].lines ? 21 : 26)) >= (KINDS[kind].size ? 18 : 17.6);
 const zoomFor = p => Math.min((room.w - 2 * PAD) / p.w, (room.h - 2 * PAD) / p.h);
 // The largest cards on which all of them can still be read, in the columns that fill the room best. This is much to try,
 // so only when there is another family tree or another room, and not at each word of an agent.
@@ -141,13 +143,15 @@ function best(kids) {
   if (key === tried) return got;
   tried = key; got = null;
   for (let kind = 0; kind < KINDS.length; kind++) {
-    got = null;
+    const before = got; got = null;
     for (let all = 1; all <= Math.min(list.length, 24); all++) for (const first of new Set([all, all >> 1, (all / 3) | 0, 1])) for (const deeper of [1, 2, 3, 5]) {
       if (!first || deeper > first) continue;
       const how = { kind, all, first, deeper }, z = Math.min(MOST, zoomFor(place(kids, how)));
       if (!got || z > got.z * 1.01) got = { ...how, z };
     }
-    if (!got || got.z >= 0.9) break;
+    // The densest is for names. Where not even those can be read, the signs of the one before are larger.
+    if (kind === 3 && !legible(got)) got = before;
+    if (!got || got.z >= 0.9 || kind === 2 && legible(got)) break;
   }
   return got ??= { kind: 0, all: 1, first: 1, deeper: 1 };
 }
@@ -248,16 +252,17 @@ function ring() {
 const clear = n => { for (const c of [...(n.children ?? [])]) c.remove(); };
 const label = (s, x, y, fontSize, fill, o) => text({ text: s, x, y, fontSize, fill, ...o });
 function dress(a) {
-  const K = KINDS[plan.kind], small = eye.z * (K.lines ? 21 : 26) < 17.6, quiet = a.state === "idle" || a.state === "unknown";
+  const K = KINDS[plan.kind], small = !legible({ kind: plan.kind, z: eye.z }), dense = !!K.size, quiet = a.state === "idle" || a.state === "unknown";
   const key = [plan.kind, small, a.state, a.name, what(a)].join("\n");
   if (a.key === key) return;
   a.key = key;
   if (!a.node) { a.node = cards.add(group({ id: "card-" + a.id, x: a.x, y: a.y, alpha: a.a })); a.node.on("click", () => { if (!dragged) pick(a.id); }); a.node.on("pointerdown", () => { heldId = a.id; }); }
   a.body?.remove();
-  const hue = quiet ? "#553f87" : hueOf(a.state), body = a.body = a.node.add(group({}, [rect({ width: K.w, height: K.h, radius: 16, fill: { type: "linear", x2: 0, y2: 1, stops: quiet ? [[0, "#1a0f2e"], [1, "#130a22"]] : [[0, "#27164a"], [1, "#170c2b"]] }, stroke: hue, strokeWidth: quiet ? 1.5 : 2.5, ...(quiet ? {} : { glow: { size: 20, color: typeof hue === "string" ? hue : "#a870ff", strength: 0.7 } }) })]));
+  const hue = quiet ? "#553f87" : hueOf(a.state), body = a.body = a.node.add(group({}, [rect({ width: K.w, height: K.h, radius: dense ? 9 : 16, fill: { type: "linear", x2: 0, y2: 1, stops: quiet ? [[0, "#1a0f2e"], [1, "#130a22"]] : [[0, "#27164a"], [1, "#170c2b"]] }, stroke: hue, strokeWidth: quiet ? 1.5 : 2.5, ...(quiet ? {} : { glow: { size: 20, color: typeof hue === "string" ? hue : "#a870ff", strength: 0.7 } }) })]));
   // Letters that nobody can read are no letters: from far away the sign alone is there, and large.
-  const R = small ? K.h * 0.3 : 12, s = body.add(sign(a.state, R));
+  const R = small ? K.h * 0.3 : dense ? 7 : 12, s = body.add(sign(a.state, R));
   if (small) { s.x = K.w / 2 - R; s.y = K.h / 2 - R; return; }
+  if (dense) { s.x = 7; s.y = K.h / 2 - R; body.add(label(a.name, 26, 0, K.size, quiet ? "#cdbfe6" : INK, { width: K.w - 30, maxLines: 1, fontWeight: 600 })); return; }
   const top = K.lines ? 14 : 5;
   s.x = 18; s.y = top + 4;
   body.add(label(a.name, 54, top, K.lines ? 24 : 26, quiet ? "#cdbfe6" : INK, { width: K.w - 64, maxLines: 1, fontWeight: 600 }));

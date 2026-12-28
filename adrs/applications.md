@@ -40,4 +40,4 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 
 - In timeline a question for permission does not show as waiting.
 - monitor does not heed a `SHELL` that is set for a pattern of targets, or in a makefile that a step calls.
-- With 80 agents in a very small pane the map of home has no names.
+- With 80 agents in a pane of about 80 by 31 cells or less the map of home shows signs and no names.
