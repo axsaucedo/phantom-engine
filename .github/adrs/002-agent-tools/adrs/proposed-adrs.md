@@ -262,7 +262,7 @@ Two agents made the same three things. One used our shapes, the other wrote SVG 
 
 # Replies
 
-## "ok and did you run them vs the real projects? ie the ones we said we'd build after? or still todo"
+## Did the tools run on the real projects?
 
 **Half done, half still to do.**
 
@@ -272,7 +272,7 @@ Two agents made the same three things. One used our shapes, the other wrote SVG 
 
 That is what the plan now ends with.
 
-## "The rust sounds interesting as its native, so whether theres more to it"
+## Is there more to Rust than the library?
 
 **There is more to it than the library, but less than the word "native" promises.**
 
@@ -286,14 +286,14 @@ So it is a candidate for the day when a real project calculates more than JavaSc
 
 ## What you decided
 
-| | Your word | So |
-|---|---|---|
-| Numbers in place of text | "ok" | **Yes.** It is being built |
-| Dots in one step | "If really too mch then eya skip. I dont want brittle stuf at this stage" | **Skipped** |
-| `js` | "ok lets first se if its useful for an actual real project(s)" | **Yes,** and a real project is its test |
-| `hunt`, `back`, `why`, `fork` | "may be useless" | **Not built** |
-| A third round with 60 runs | "we may be overthinking it, let's just see if useful in more complex projects" | **No** |
-| Library for Python | "stll not super convinced of thsi one, but maybe" | **Not now** |
-| Rust inside the engine | "sounds interesting" | **Later, if a project needs it** |
-| SVG | "ok" to my no | **No** |
-| More of the hand and the keys, two kinds of motion | no note | **Open.** I do not take silence as a yes |
+| | So |
+|---|---|
+| Numbers in place of text | **Yes.** It is being built |
+| Dots in one step | **Skipped** |
+| `js` | **Yes,** and a real project is its test |
+| `hunt`, `back`, `why`, `fork` | **Not built** |
+| A third round with 60 runs | **No** |
+| Library for Python | **Not now** |
+| Rust inside the engine | **Later, if a project needs it** |
+| SVG | **No** |
+| More of the hand and the keys, two kinds of motion | **Open.** I do not take silence as a yes |

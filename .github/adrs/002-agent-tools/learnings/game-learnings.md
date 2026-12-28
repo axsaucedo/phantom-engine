@@ -131,7 +131,7 @@ With 1 or 2 the two new things in the engine need your yes as well: where a lett
 
 # Replies
 
-## "is this a problem tho? or are you saying that we could use qt instead here?"
+## Is this a problem, and would Qt be the answer?
 
 **It is a small problem today, and no, I do not mean that we should use Qt.**
 
@@ -156,7 +156,7 @@ With 1 or 2 the two new things in the engine need your yes as well: where a lett
 
 So a small layer of our own is right as long as it stays small. **If you ever want whole forms with dozens of kinds of fields, ask again.** Then something ready-made is worth a spike.
 
-## "Should we also build a skill? Sounds like if we want to have a first class for agents it would be via this no?"
+## Should there be a skill too?
 
 **Yes.** The page tells an agent what the engine can do. A skill also tells it when to use the engine, and how to work until the result is good. Without one, an agent in another repository does not even know that e2d exists.
 

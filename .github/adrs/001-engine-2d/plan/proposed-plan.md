@@ -1,6 +1,6 @@
 # Plan: the engine, made solid, with real projects on it
 
-**Approved by the owner on 2026-12-25:** "yes and proceed end to end; do not stop until everything finalised for first version with all the projects on top working. and tested verified by the verification loop. everything must work." He adds: "ensure that everything is validated and working correctly; you have all the tools. diff resolutions, and contexts to ensure it's resilient. not just toy test."
+**Approved by the owner on 2026-12-25:** the first version with all projects on it, tested at several sizes and not only as a toy.
 
 **Yours to choose**
 1. **The projects** in part 4. Change the list as you like.

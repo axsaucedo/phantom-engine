@@ -1,6 +1,6 @@
 # Proposed research, round 3
 
-**Approved by the owner on 2026-12-25 and under way:** "ok test all these", with a wider look at languages. **The downloads are approved too, on the same day, all four:**
+**Approved by the owner on 2026-12-25 and under way**, with a wider look at languages. **The downloads are approved too, on the same day, all four:**
 
 | | Source | Exact version | Size | Why |
 |---|---|---|---|---|

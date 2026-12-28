@@ -1,6 +1,6 @@
 # Round 3: what a yes to the downloads would fetch
 
-**The owner approved all four on 2026-12-25:** "ok yes download the 2d. ... if not i am approving now". Exactly this list, under `tmp` and nowhere else.
+**The owner approved all four on 2026-12-25.** Exactly this list, under `tmp` and nowhere else.
 
 Worked out on 2026-12-25 from the package index of crates.io and the GitHub API alone. Nothing of it was fetched. Crates that are not listed are in the cargo cache of this Mac already. Everything goes under `tmp`, with the versions pinned.
 
