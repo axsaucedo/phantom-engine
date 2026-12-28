@@ -21,7 +21,7 @@ Scope: `src/`, `build.sh`, `Cargo.toml`
 
 - `draw.rs` draws with Skia (the crate `skia-safe`, pinned to one version) into a Metal texture that `gpu.rs` owns. The price is a program of 13 MB and 110 to 260 MB of memory for each scene that is open.
 - A node with a shader is a pass of our own on Metal between Skia's drawings. `glsl.rs` reads the author's text in the language of Shadertoy and writes it anew for Metal.
-- **The engine protects the machine.** A shader is read before it runs: loops need a counter with a fixed end, `while`, `do` and recursion are refused, and so are more than 100,000 rounds. One that takes more than 200 ms for a picture is stopped.
+- **The engine protects the machine.** A shader is read before it runs: loops need a counter with a fixed end, `while`, `do` and recursion are refused, and so are more than 100,000 rounds. One that takes more than 200 ms for a picture is stopped. The time is its own: beside each piece an empty one is measured, and only what is more counts, since on a card that others fill even nothing takes 7 ms.
 - It speaks to Metal directly, so it runs on a Mac with an Apple chip only. That is a choice and not something left undone.
 
 ## A whole picture each time, and none when nothing moves

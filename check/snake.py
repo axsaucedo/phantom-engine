@@ -28,8 +28,9 @@ ok("the card is gone in a tenth of a second, and is never seen empty", seen[5][0
 
 save.unlink(missing_ok=True)
 def start(*more): p = Pane(APP / "snake.js", "--alone", "--seed", "5", "--save", save, *more, cols=105, rows=46, cell=(16, 33)); p.go(8, b"\x1b_Ga=T"); p.go(0.5); return p
+full = calm()
 p = start(); n = len(p.times); p.go(3); ok("before the first key nothing is drawn", len(p.times) == n, len(p.times) - n)
-p.type("l"); n = len(p.times); p.go(2); ok(f"then {(len(p.times) - n) / 2:.0f} pictures a second", (len(p.times) - n) / 2 > 30, len(p.times) - n)
+p.type("l"); n = len(p.times); p.go(2); ok(f"then {(len(p.times) - n) / 2:.0f} pictures a second", (len(p.times) - n) / 2 > 30, full + str(len(p.times) - n))
 p.type("j"); p.go(0.6); p.type("q"); ok("q ends it", p.gone() and p.code == 0, p.code); p.kill()
 o = json.loads(save.read_text())["game"]
 ok("  and the game is kept", o and len(o["body"]) == 5 and o["way"] == [0, 1], o)
