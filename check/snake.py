@@ -26,6 +26,23 @@ t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "card.json");
 seen = [json.loads(l[4:]) for _ in range(12) for l in t.ask("wait 16", "js [plate.alpha, says.text]") if l.startswith("js: ")]; t.end()
 ok("the card is gone in a tenth of a second, and is never seen empty", seen[5][0] == 0 and all(a == 0 or s for a, s in seen), seen)
 
+# What was eaten runs through the body as a knot: towards the tail on the ground too, never wider than the body where it bends, smaller towards the tail, and gone while the body is still thick.
+KNOT = """js (() => { const n = knots.children[0], h = headAt(); if (!n || !n.visible) return [g.score, null, h[0], h[1], 0, 0]; const p = n.children?.at(-1), v = p && p.d.replace(/[MQ]/g, " ").trim().split(/[ ,]+/).map(Number);
+  return [g.score, p ? p.strokeWidth : 2 * n.r, h[0], h[1], p ? (v[0] + v.at(-2)) / 2 : n.x, p ? (v[1] + v.at(-1)) / 2 : n.y]; })()""".replace("\n", "")
+def knot(body, way, berry, frames):
+    f = d / "knot.json"; f.write_text(json.dumps({"best": 9, "game": {"cols": 30, "rows": 14, "body": body, "way": way, "score": 5, "grow": 0, "berry": berry, "spark": None, "eaten": 1}}))
+    t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", f); t.ask("wait 200", 'js mode = "ready", 1', "key " + ("ArrowUp" if way[1] else "ArrowRight"))
+    rows = [json.loads(l[4:]) for _ in range(frames) for l in t.ask("wait 16", KNOT) if l.startswith("js: ")]; t.end(); return [r for r in rows if r[0] == 6]
+rows = knot([[13 - i, 7] for i in range(13)], [1, 0], [14, 7], 130); there = [r for r in rows if r[1]]; x = [r[4] for r in there][6:]; tail = there[-1][2] - 14
+ok("a knot runs to the tail while the snake runs on", len(x) > 30 and x[0] - x[-1] > 1 and all(b < a for a, b in zip(x, x[1:])), x)
+wide = [r[1] for r in there]; top = wide.index(max(wide))
+ok("  it gets smaller, and is gone before the body gets thinner", 0.9 < max(wide) <= 1 and wide[-1] < 0.79 and all(b <= a for a, b in zip(wide[top:], wide[top + 1:])) and there[-1][4] - tail > 3.6 and rows[-1][1] is None, (max(wide), wide[-1], there[-1][4] - tail))
+# It eats on its way to the right, and the body bends twice behind it.
+rows = knot([[9, 7], [8, 7], *[[8, y] for y in range(8, 12)], *[[x, 11] for x in range(7, 0, -1)], *[[1, y] for y in range(10, 2, -1)]], [1, 0], [10, 7], 130)
+bends = [r for r in rows if r[1] and abs(r[4] - 8.5) < 0.5 and abs(r[5] - 7.5) < 0.5]; long = [r for r in rows if r[1] and abs(r[4] - 8.5) < 0.1 and 9 < r[5] < 10]
+ok("  in a turn it stays inside the body", max([r[1] for r in rows if r[1]]) > 0.9 and all(r[1] <= 0.77 for r in bends), [r[1] for r in bends])
+ok("  and is seen again behind it", max([r[1] for r in long] or [0]) > 0.85, [r[1] for r in rows])
+
 # Each arrow begins. For the one to the left nothing has moved yet, so the snake lies the other way round, and its head is where it was.
 for key, way in (("ArrowLeft", [-1, 0]), ("h", [-1, 0]), ("a", [-1, 0]), ("ArrowUp", [0, -1]), ("ArrowDown", [0, 1]), ("ArrowRight", [1, 0])):
     (d / "begins.json").unlink(missing_ok=True); t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "begins.json")

@@ -38,7 +38,6 @@ function step() {
   g.body.unshift(to);
   if (g.grow > 0) g.grow--; else g.body.pop();
   part -= 1;
-  bulges = bulges.map(b => b + 1).filter(b => b < g.body.length);
   if (g.spark && --g.spark[2] <= 0) g.spark = null;
   const ate = same(to, g.berry) ? 1 : g.spark && same(to, g.spark) ? 3 : 0;
   if (ate) {
@@ -74,7 +73,9 @@ const bow = ([a, b, c], t) => [0, 1].map(k => (1 - t) ** 2 * a[k] + 2 * t * (1 -
 const cut = ([a, b, c], t0, t1) => { const p = bow([a, b, c], t0), q = bow([a, b, c], t1); return [p, [0, 1].map(k => mix(mix(a[k], b[k], t0), mix(b[k], c[k], t0), t1)), q]; };
 const headAt = () => bow(curve(0), clamp(part, 0, 1));
 const heading = () => { const c = curve(0), a = bow(c, clamp(part - 0.03, 0, 1)), b = bow(c, clamp(part + 0.03, 0, 1)); return Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; };
-const along = d => { const i = Math.floor(d + 1 - part), t = part - d + i; return i < g.body.length ? bow(curve(i), clamp(t, 0, 1)) : null; };
+// The body between two places on it, counted in cells from the head on, and how long all of it is.
+const total = () => g.body.length - 1 + (g.grow ? part : 0);
+function stretch(a, b) { let s = "", m = true; for (let i = Math.min(g.body.length - 1, Math.ceil(b - part)); i >= 0 && i >= a - part; i--) { const t0 = clamp(part + i - b, 0, 1), t1 = clamp(part + i - a, 0, i ? 1 : part); if (t1 > t0) { s += d(cut(curve(i), t0, t1), m); m = false; } } return s || "M0 0"; }
 
 // ---- what is seen
 const GROUND = `void mainImage(out vec4 o, in vec2 p) {
@@ -92,7 +93,7 @@ const GROUND = `void mainImage(out vec4 o, in vec2 p) {
 const COLORS = [[255, 94, 135], [198, 92, 255], [150, 100, 255], [60, 140, 255], [0, 176, 255]], hue = t => { const x = clamp(t, 0, 0.999) * (COLORS.length - 1), i = Math.floor(x); return "#" + COLORS[i].map((v, k) => Math.round(mix(v, COLORS[i + 1][k], x - i)).toString(16).padStart(2, "0")).join(""); };
 const PIECES = 48, TAIL = 5;
 const field = stage.add(group({})), ground = field.add(shader({ code: GROUND, values: { cols: 1, rows: 1, hx: 0, hy: 0, fx: 0, fy: 0, rx: 0, ry: 0, age: 2, beat: 1, dead: 0 } })), frame = field.add(rect({ stroke: { type: "linear", x2: 1, y2: 1, stops: ["#00b0ff", "#ff5e87", "#a870ff"] }, strokeWidth: 3, radius: 18, glow: { size: 26, color: "#a870ff", strength: 0.5 } }));
-const world = field.add(group({})), light = world.add(path({ d: "M0 0", stroke: "#a870ff", strokeWidth: 0.5, glow: { size: 0.75, color: "#b06cff", strength: 0.75 } })), shade = world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85 })), pieces = Array.from({ length: PIECES }, () => world.add(path({ d: "M0 0", visible: false }))), knots = world.add(group({})), shine = world.add(path({ d: "M0 0", stroke: "#ffffff", alpha: 0.2 }));
+const world = field.add(group({})), light = world.add(path({ d: "M0 0", stroke: "#a870ff", strokeWidth: 0.5, glow: { size: 0.75, color: "#b06cff", strength: 0.75 } })), shade = world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85 })), knots = world.add(group({})), pieces = Array.from({ length: PIECES }, () => world.add(path({ d: "M0 0", visible: false }))), shine = world.add(path({ d: "M0 0", stroke: "#ffffff", alpha: 0.2 }));
 const berry = world.add(group({}, [circle({ r: 0.34, fill: "#ff5e87", glow: { size: 1, color: "#ff5e87" } }), circle({ x: -0.1, y: -0.12, r: 0.1, fill: "#ffffff", alpha: 0.75 })]));
 const spark = world.add(group({ visible: false }, [arc({ r: 0.46, start: -90, end: 270, stroke: "#00b0ff", strokeWidth: 0.07 }), polygon({ points: [[0, -0.32], [0.1, -0.1], [0.32, 0], [0.1, 0.1], [0, 0.32], [-0.1, 0.1], [-0.32, 0], [-0.1, -0.1]], fill: "#e8f7ff" })]));
 const eye = y => group({ x: 0.14, y }, [circle({ r: 0.15, fill: "#ffffff" }), circle({ r: 0.08, fill: "#12061f" })]);
@@ -150,9 +151,15 @@ function draw() {
     const left = g.body.length - i - 1 + (u0 + u1) / 2 - (g.grow ? 0 : part);
     Object.assign(p, { visible: true, d: d(cut(curve(i), Math.max(u0, from), u1), true), stroke: hue((i + part - u1) / Math.max(12, g.body.length)), strokeWidth: 0.76 * clamp(0.2 + left * 0.22, 0.2, 1) });
   });
-  // What was eaten goes through it as a knot.
-  while (knots.children.length < bulges.length) knots.add(circle({ r: 0.5 })); while (knots.children.length > bulges.length) knots.children.at(-1).remove();
-  bulges.forEach((b, j) => { const p = along(b + part), node = knots.children[j]; node.visible = !!p && n > b; if (p) Object.assign(node, { x: p[0], y: p[1], r: 0.38 + 0.16 * Math.max(0, 1 - (b + part) / 14), fill: hue((b + part) / Math.max(12, g.body.length)) }); });
+  // What was eaten runs through it as a knot: the body swells there, by strokes that get shorter and wider. It is flat in a turn, where it would look like a break, and gone before the body gets thinner.
+  while (knots.children.length < bulges.length) knots.add(group({}, Array.from({ length: 6 }, () => path({ d: "M0 0" })))); while (knots.children.length > bulges.length) knots.children.at(-1).remove();
+  bulges.forEach((b, j) => {
+    const node = knots.children[j], i = Math.floor(b + 1 - part), bent = c => { const p = g.body[c - 1] ?? next(), q = g.body[c + 1]; return q && g.body[c] && p[0] !== q[0] && p[1] !== q[1] ? 1 : 0; };
+    let swell = clamp(b / 0.8, 0, 1) * clamp((total() - 4.4 - b) / 3, 0, 1);
+    for (let c = Math.max(0, i - 2); c <= i + 2; c++) if (bent(c)) swell *= clamp((Math.abs(b - (part + c - 0.5)) - 0.9) / 0.8, 0, 1);
+    node.visible = swell > 0.02 && n > b + 1;
+    if (node.visible) node.children.forEach((p, l) => Object.assign(p, { d: stretch(Math.max(0, b - 0.75 * Math.cos((l + 1) / 7 * Math.PI / 2)), b + 0.75 * Math.cos((l + 1) / 7 * Math.PI / 2)), strokeWidth: 0.76 + 0.24 * swell * (l + 1) / 6, stroke: hue(b / Math.max(12, g.body.length)) }));
+  });
   const at = headAt(), turned = heading(), food = g.berry ? middle(g.berry) : at, look = Math.atan2(food[1] - at[1], food[0] - at[0]) - turned * Math.PI / 180, near = Math.hypot(food[0] - at[0], food[1] - at[1]);
   Object.assign(head, { x: at[0] + slip[0], y: at[1] + slip[1], rotation: turned, visible: n > 0, scale: near < 1.6 && mode === "play" ? 1.12 : 1 });
   const shut = mode === "over" || mode === "play" && clock % 4.3 < 0.12; for (const e of head.children.slice(2)) { e.scale = [1, shut ? 0.15 : 1]; Object.assign(e.children[1], { x: Math.cos(look) * 0.065, y: Math.sin(look) * 0.065 }); }
@@ -177,7 +184,8 @@ function tick(t, dt) {
   if (mode === "count") { count -= dt; ring.end = -90 + 360 * clamp(1 - count / 0.9, 0.01, 1); if (count <= 0) { mode = "play"; ring.visible = false; } }
   else if (mode === "play") {
     // Right before a wall or its own body time is slow for a moment: long enough to turn, and not long enough to rest.
-    const slow = part > 0.2 && part < 0.42 && !queue.length && deadly(next()) ? 0.3 : 1; part += dt * speed() * slow;
+    const slow = part > 0.2 && part < 0.42 && !queue.length && deadly(next()) ? 0.3 : 1; const way = dt * speed() * slow; part += way;
+    bulges = bulges.map(b => b + way * 1.4).filter(b => b < total() - 4.4);
     if (part >= 1) step();
   } else if (mode === "over") {
     const was = Math.ceil(g.at - dying * Math.max(26, g.at / 1.3)); dying += dt; const now = Math.max(0, Math.ceil(g.at - dying * Math.max(26, g.at / 1.3)));
