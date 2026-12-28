@@ -47,7 +47,8 @@ The lines of recipes run in a small shell script of ours, so a makefile that pri
 | f | | all of the graph, however long. Escape makes it readable again |
 | r | | run it again, when it is over |
 | q, ctrl-c | | end, with all that make has started |
-| | drag, wheel | move the graph |
+| | wheel | make the graph larger or smaller, round the pointer. Escape gives it its own size again |
+| | drag, or shift and wheel | move the graph |
 
 The words at the bottom can be clicked too.
 

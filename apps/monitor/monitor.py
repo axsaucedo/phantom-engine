@@ -25,6 +25,7 @@ class Monitor:
         self.chosen = None          # a step, "" for make itself, or None for whatever runs
         self.hand = False           # the hand has moved the graph, so it stays
         self.middle = [0, 0]        # of the view, as a place in the graph
+        self.wheel = None           # the size that the wheel gave the graph
         self.big, self.top, self.whole = False, None, False
         self.at = {}
         self.make = None
@@ -100,7 +101,8 @@ class Monitor:
                         self.own = fit if best else self.size / 22
         # A graph that has no room at a size that can be read goes out of the view, until f asks for all of it.
         # Below a seventh the cards are specks, and the numbers of a very long one grow too large for e2d.
-        self.scale = min(self.own, max(0.15, self.across / 22000, min((self.across - 2 * SIDE) / max(1, self.long), (self.view - 56) / max(1, self.tall)))) if self.whole else self.own
+        self.least = min(self.own, max(0.15, self.across / 22000, min((self.across - 2 * SIDE) / max(1, self.long), (self.view - 56) / max(1, self.tall))))
+        self.scale = self.least if self.whole else self.own
         beside = self.across < w
         # What a low graph leaves free is for the output.
         self.rows = lines(full) if self.big or beside else max(rows, lines(full - 12 - max(full * 0.3, self.tall * self.scale + 80)))
@@ -108,6 +110,9 @@ class Monitor:
         self.view = full if beside else full - (high(rows) if self.big else low) - 12
         # Its place: x, y, width and height.
         self.at_output = (0, TOP, w, full) if self.big else (self.across, TOP, w - self.across, full) if beside else (0, h - FOOT - low, w, low)
+        # The wheel changes only the graph, and the output keeps its place.
+        if self.wheel:
+            self.scale = self.wheel
         if near in self.at:
             self.middle = [m + b - a for m, a, b in zip(self.middle, was, centre(near))]
         self.look_at()
@@ -277,7 +282,7 @@ class Monitor:
 
     def keys(self):
         m = self.make
-        return [("arrows", "choose", None), *([("Esc", "follow", "Escape")] if self.hand or self.chosen is not None or self.top is not None or self.whole else []), *([("r", "again", "r")] if m.code is not None else []),
+        return [("arrows", "choose", None), *([("Esc", "follow", "Escape")] if self.hand or self.chosen is not None or self.top is not None or self.whole or self.wheel else []), *([("r", "again", "r")] if m.code is not None else []),
                 ("q", "end", "q"), ("Enter", "graph" if self.big else "all output", "Enter"), ("m", "make's output", "m"), ("f", "all", "f"),
                 *([("Tab", "next that runs" if m.code is None else "next that failed", "Tab")] if any(s["state"] == ("working" if m.code is None else "error") for s in m.steps.values()) else [])]
 
@@ -316,9 +321,13 @@ class Monitor:
         elif kind == "wheel" and id == "output":
             self.scroll(3 * e["deltaY"])
         elif kind == "wheel":
-            across = e["deltaX"] or (e["deltaY"] if e.get("shift") or self.tall * self.scale <= self.view - 32 else 0)
+            across = e["deltaX"] or (e["deltaY"] if e.get("shift") else 0)
             self.middle[0] += across * 80
-            self.middle[1] += 0 if across else e["deltaY"] * 60
+            if not across:   # what is under the pointer stays there
+                was, self.wheel = self.scale, min(max(self.scale * 1.25 ** -e["deltaY"], self.least), max(self.own, 3))
+                self.scale = self.wheel
+                for i, off in enumerate((e["x"] - self.across / 2, e["y"] - TOP - self.view / 2)):
+                    self.middle[i] += off / was - off / self.scale
             self.hand = True
         else:
             return False
@@ -334,11 +343,11 @@ class Monitor:
             self.hand, self.top = False, None
             self.start()
         elif key == "Escape":
-            self.chosen, self.hand, self.top, self.big, self.whole = None, False, None, False, False
+            self.chosen, self.hand, self.top, self.big, self.whole, self.wheel = None, False, None, False, False, None
         elif key == "Enter":
             self.big = not self.big
         elif key in ("f", "F"):
-            self.whole, self.big = True, False
+            self.whole, self.big, self.wheel = True, False, None
         elif key == "m":
             self.choose(None if self.chosen == "" else "")
         elif key in ("PageUp", "PageDown"):
