@@ -64,6 +64,13 @@ time.sleep(1)
 ok("e2d in a script ends with its pane", len(before) == 1 and not mine(), (before, mine()))
 for k in mine(): os.kill(k, signal.SIGKILL)
 
+# Who reads the answers of a test may have enough, as head has. Expected: the code of a program that ends by SIGPIPE, as cat has it, and no word.
+def enough(*command):
+    r = subprocess.run(["/bin/bash", "-c", '"$@" | head -1 >/dev/null; echo "${PIPESTATUS[0]}"', "bash", *map(str, command)], input="tree\n" * 400, capture_output=True, text=True, timeout=60); return r.stdout.strip(), r.stderr
+big = folder() / "big"; big.write_text("line\n" * 200000)
+mine_, cats = enough(E2D, "test", script("for (let i = 0; i < 200; i++) stage.add(rect({ x: i }));")), enough("/bin/cat", big)
+ok("head ends a test without a fault", mine_ == cats == ("141", ""), (mine_, cats))
+
 # A fault in the engine itself. Somebody takes the folder of the pictures away, so it cannot write the next one, which is a panic. The terminal is not its to keep.
 # It keeps up to eight files open and would go on in those, so the pane gets larger than they are and it needs a new one.
 look("a panic", lambda p: (shutil.rmtree(pictures(p.pid)), p.size(300, 200), p.go(1.5)), seconds=8)

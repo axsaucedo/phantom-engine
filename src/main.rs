@@ -229,6 +229,8 @@ fn main() {
     std::panic::set_hook(Box::new(|what| {
         pane::leave();
         end_all();
+        // Who reads what we print has enough, as head does. That is no fault, and it ends as other programs do then.
+        if what.to_string().contains("failed printing to stdout") { std::process::exit(128 + libc::SIGPIPE) }
         eprintln!("e2d has a fault and ends. {what}");
         std::process::exit(101);
     }));

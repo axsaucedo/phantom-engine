@@ -85,7 +85,7 @@ ok(f"  and when it rests on empty ground the card closes: {len(t)} pictures in {
 n = len(p.times); p.mouse("down", 1300, 1820)
 for i in range(30): p.mouse("drag", 1300 - i * 8, 1820 - i * 5); p.go(1 / 60)
 n = len(p.times) - n; p.mouse("up", 1300 - 232, 1820 - 145); ok(f"30 moves of a hand that holds the map draw {n} pictures", n >= 10, n)
-p.type("\x1b"); p.go(3)
+p.type("\x7f"); p.go(3)
 # It is looked at after 50 ms and again after 100: by then this one is 540 pixels further down, on another card or on none.
 n = hand(p, 2, lambda i: (500, 300 + i % 16 * 90)); ok("a pointer that passes over the sessions draws nothing", n == 0, n)
 p.type("q"); ok("q ends it", p.gone() and p.code == 0, p.code); p.kill()
@@ -96,10 +96,11 @@ def shown():
 p = shown(); w, high, f = p.picture(); a = pathlib.Path(f).read_bytes()[:w * high * 4][3::4]
 ok("the ground of the terminal is seen in more than a third of the map", a.count(0) > len(a) / 3, a.count(0) / len(a))
 ok("  and through its cards, which are a tone of 8 percent", sum(a.count(v) for v in (19, 20, 21)) > len(a) / 10, [round(a.count(v) / len(a), 3) for v in (19, 20, 21, 255)])
-ok("its foot names the key that goes back, and no time", b"m goes back" in p.got and b"ms a frame" not in p.got and b"ctrl-c ends" not in p.got)
+ok("its foot names the key that goes back, and no time", b"backspace goes back" in p.got and b"ms a frame" not in p.got and b"ctrl-c ends" not in p.got)
 p.type("m"); ok("m ends it", p.gone() and p.code == 0, p.code); p.kill()
-p = shown(); p.type("n"); p.go(0.5); p.type("\x1b"); ok("Escape lets go of a card and does not end it", not p.gone(1.5))
-p.type("\x1b"); ok("  and with nothing to let go of it ends", p.gone() and p.code == 0, p.code); p.kill()
+p = shown(); p.type("\x1b"); ok("Escape does not end it", not p.gone(1.5))
+p.type("n"); p.go(0.5); p.type("\x7f"); ok("Backspace lets go of a card and does not end it", not p.gone(1.5))
+p.type("\x7f"); ok("  and with nothing to let go of it ends", p.gone() and p.code == 0, p.code); p.kill()
 
 # No ph at all.
 os.environ["PH_BIN"] = str(d / "no-such-ph")
