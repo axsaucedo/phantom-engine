@@ -491,7 +491,7 @@ e2d needs three things from a terminal: that it shows pictures which stand in a 
 |---|---|
 | ph in Ghostty | Yes. All was tried there |
 | Ghostty without ph | It should. Nobody has tried it |
-| iTerm2 | Perhaps. It has learned such pictures. Nobody has tried it |
+| iTerm2 | Not today. It was tried: 33 pictures a second where 60 were asked for, and once it stopped reading |
 | tmux | Not yet. A trial of 2026-12-26 works with a small change: pictures, clicks, dragging, two scenes side by side, detaching. The mouse is exact only to one letter. [The report](.github/adrs/001-engine-2d/research/tmux.md) |
 
 ### Decisions that shape what is there
@@ -537,7 +537,7 @@ ln -s "$PWD/skills/e2d" ~/.claude/skills/e2d
 | | What | Why |
 |---|---|---|
 | 1 | Only the changed part of a picture, once the terminal can wait | Up to 44% cheaper for small motion |
-| 2 | tmux, and a try in iTerm2 | The trial in tmux works |
+| 2 | tmux | The trial in tmux works |
 | 3 | A key that is let go | Begins in the terminal |
 
 ## 11. Where to read more

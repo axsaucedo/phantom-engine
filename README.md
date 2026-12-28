@@ -15,7 +15,7 @@ ball.on("click", () => ball.to({ scale: 1.4 }, 200));
 
 - A Mac with an Apple chip. The engine speaks to Metal and to the JavaScript that macOS has built in, so it builds nowhere else. That is a choice.
 - Xcode's command line tools (`xcode-select --install`) and [Rust](https://rustup.rs). It is built with Rust 1.95, and older ones are untried.
-- A terminal that shows pictures by the graphics protocol of kitty, with its placeholder characters, and tells the mouse to the pixel. **It was tried only in ph, a terminal multiplexer for agent sessions, inside [Ghostty](https://ghostty.org).** Ghostty alone should work, and nobody has tried it.
+- A terminal that shows pictures by the graphics protocol of kitty, with its placeholder characters, and tells the mouse to the pixel. **It was tried only in ph, a terminal multiplexer for agent sessions, inside [Ghostty](https://ghostty.org).** Ghostty alone and [kitty](https://sw.kovidgoyal.net/kitty/) should work, and nobody has tried them. **iTerm2 is not supported today.** Version 3.7.9 shows the pictures, but it reached 33 a second where 60 were asked for, on up to 1.9 processor cores, and once it stopped reading after 35 seconds. The Mac was busy when that was measured.
 - Python 3 for the applications disk, timeline and monitor. The checks and the films also need numpy and Pillow.
 
 `e2d look` and `e2d test` draw without a screen, so they work in any terminal.
