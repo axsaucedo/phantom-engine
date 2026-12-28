@@ -168,7 +168,8 @@ function tick(t, dt) {
   }
   draw();
 }
-function show(a, b) { says.text = a; more.text = b; says.y = -48; more.y = 14; plate.to({ alpha: a ? 1 : 0 }, 200); }
+// The card goes at once when a game begins, and keeps its words until it is gone.
+function show(a, b) { if (a) { says.text = a; more.text = b; } says.y = -48; more.y = 14; plate.to({ alpha: a ? 1 : 0 }, a ? 200 : 60); }
 function pause() { if (mode !== "play" && mode !== "count") return; mode = "pause"; ring.visible = false; store(); show("Paused", "Space goes on. The game is kept, also when you quit"); run_(false); draw(); }
 function begin() { show("", ""); if (mode === "pause") { mode = "count"; count = 0.9; const h = headAt(); Object.assign(ring, { x: field.x + h[0] * k, y: field.y + h[1] * k, visible: true }); } else mode = "play"; run_(true); }
 function again() { fresh(); burned = 0; for (const c of [...sky.children]) c.remove(); mode = "ready"; layout(); begin(); }

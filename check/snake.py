@@ -22,6 +22,10 @@ for long in (5, 6, 7, 12):
     jump = max(abs(int(a[x][k:k + 2], 16) - int(b[x][k:k + 2], 16)) for a, b in zip(hues, hues[1:]) for x in a if x in b for k in (1, 3, 5))
     ok("  and no place of it jumps to another colour", jump < 20, jump)
 
+t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "card.json"); t.ask("wait 300", "key ArrowRight")
+seen = [json.loads(l[4:]) for _ in range(12) for l in t.ask("wait 16", "js [plate.alpha, says.text]") if l.startswith("js: ")]; t.end()
+ok("the card is gone in a tenth of a second, and is never seen empty", seen[5][0] == 0 and all(a == 0 or s for a, s in seen), seen)
+
 save.unlink(missing_ok=True)
 def start(*more): p = Pane(APP / "snake.js", "--alone", "--seed", "5", "--save", save, *more, cols=105, rows=46, cell=(16, 33)); p.go(8, b"\x1b_Ga=T"); p.go(0.5); return p
 p = start(); n = len(p.times); p.go(3); ok("before the first key nothing is drawn", len(p.times) == n, len(p.times) - n)
