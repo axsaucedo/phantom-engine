@@ -113,24 +113,28 @@ function layout() {
 }
 const d = (c, move) => (move ? "M" + c[0].map(v => v.toFixed(3)) : "") + "Q" + c[1].map(v => v.toFixed(3)) + " " + c[2].map(v => v.toFixed(3));
 // The body from the head on: the first cell up to the head, the last one from where the tail is.
-function pieceOf(i) { const n = g.body.length, c = curve(i), t1 = i ? 1 : clamp(part, 0.001, 1), t0 = i === n - 1 && !g.grow ? clamp(part, 0, 0.999) : 0; return t1 > t0 ? cut(c, t0, t1) : null; }
+function pieceOf(i, last = i === g.body.length - 1) { const c = curve(i), t1 = i ? 1 : clamp(part, 0.001, 1), t0 = last && !g.grow ? clamp(part, 0, 0.999) : 0; return t1 > t0 ? cut(c, t0, t1) : null; }
 function draw() {
   const n = mode === "over" && !g.won ? Math.max(0, Math.ceil(g.at - dying * Math.max(26, g.at / 1.3))) : g.body.length, lines = [];
   for (let i = g.body.length - 1; i >= 0; i--) lines[i] = pieceOf(i);
-  const some = (a, b) => { let s = "", m = true; for (let i = b - 1; i >= a; i--) if (lines[i] && i < n) { s += d(lines[i], m); m = false; } return s || "M0 0"; };
-  const all = some(0, g.body.length); Object.assign(light, { d: some(0, Math.max(1, g.body.length - 3)), visible: n > 3 }); Object.assign(shade, { d: some(0, Math.max(1, g.body.length - 3)), strokeWidth: 0.86, visible: n > 0, y: 0.09 }); Object.assign(shine, { d: some(0, Math.max(1, g.body.length - 4)), strokeWidth: 0.1, x: -0.13, y: -0.15, visible: n > 0 });
+  const some = (a, b, end) => { let s = "", m = true; for (let i = b - 1; i >= a; i--) { const line = end && i === b - 1 ? pieceOf(i, true) : lines[i]; if (line && i < n) { s += d(line, m); m = false; } } return s || "M0 0"; };
+  // Light, shadow and shine end where the body begins to get thinner. They move with it, so they end inside a cell and not at its side.
+  const thick = some(0, Math.max(2, g.body.length - 3), true);
+  Object.assign(light, { d: thick, visible: n > 3 }); Object.assign(shade, { d: thick, strokeWidth: 0.86, visible: n > 0, y: 0.09 }); Object.assign(shine, { d: thick, strokeWidth: 0.1, x: -0.13, y: -0.15, visible: n > 0 });
   // The last cells are drawn in thirds, each a little thinner, and all before them in as many pieces as there are colours to see.
   const long = g.body.length - TAIL, per = Math.max(1, Math.ceil(long / (PIECES - TAIL * 3)));
   pieces.forEach((p, j) => {
     const t = j - (PIECES - TAIL * 3); p.visible = false;
-    if (t < 0) { const a = j * per, b = Math.min(long, a + per); if (a < Math.min(n, long)) Object.assign(p, { visible: true, d: some(a, b), stroke: hue(a / Math.max(12, g.body.length)), strokeWidth: 0.76 }); return; }
-    const i = long + Math.floor(t / 3), u1 = 1 - (t % 3) / 3, u0 = u1 - 1 / 3, from = i === g.body.length - 1 && !g.grow ? part : 0; if (i < 0 || i >= n || u1 <= from) return;
+    if (t < 0) { const a = j * per, b = Math.min(long, a + per); if (a < Math.min(n, long)) Object.assign(p, { visible: true, d: some(a, b), stroke: hue((a + part - 0.5) / Math.max(12, g.body.length)), strokeWidth: 0.76 }); return; }
+    const i = long + Math.floor(t / 3), end = 1 - (t % 3) / 3, u0 = end - 1 / 3, from = i === g.body.length - 1 && !g.grow ? part : 0;
+    // The cell of the head belongs to the last ones too while the snake is short, and nothing of it is in front of the head.
+    const u1 = i ? end : Math.min(end, part); if (i < 0 || i >= n || u1 <= Math.max(u0, from)) return;
     const left = g.body.length - i - 1 + (u0 + u1) / 2 - (g.grow ? 0 : part);
-    Object.assign(p, { visible: true, d: d(cut(curve(i), Math.max(u0, from), u1), true), stroke: hue((i + 1 - u1) / Math.max(12, g.body.length)), strokeWidth: 0.76 * clamp(0.2 + left * 0.22, 0.2, 1) });
+    Object.assign(p, { visible: true, d: d(cut(curve(i), Math.max(u0, from), u1), true), stroke: hue((i + part - u1) / Math.max(12, g.body.length)), strokeWidth: 0.76 * clamp(0.2 + left * 0.22, 0.2, 1) });
   });
   // What was eaten goes through it as a knot.
   while (knots.children.length < bulges.length) knots.add(circle({ r: 0.5 })); while (knots.children.length > bulges.length) knots.children.at(-1).remove();
-  bulges.forEach((b, j) => { const p = along(b + part), node = knots.children[j]; node.visible = !!p && n > b; if (p) Object.assign(node, { x: p[0], y: p[1], r: 0.38 + 0.16 * Math.max(0, 1 - b / 14), fill: hue(b / Math.max(12, g.body.length)) }); });
+  bulges.forEach((b, j) => { const p = along(b + part), node = knots.children[j]; node.visible = !!p && n > b; if (p) Object.assign(node, { x: p[0], y: p[1], r: 0.38 + 0.16 * Math.max(0, 1 - (b + part) / 14), fill: hue((b + part) / Math.max(12, g.body.length)) }); });
   const at = headAt(), turned = heading(), food = g.berry ? middle(g.berry) : at, look = Math.atan2(food[1] - at[1], food[0] - at[0]) - turned * Math.PI / 180, near = Math.hypot(food[0] - at[0], food[1] - at[1]);
   Object.assign(head, { x: at[0] + slip[0], y: at[1] + slip[1], rotation: turned, visible: n > 0, scale: near < 1.6 && mode === "play" ? 1.12 : 1 });
   const shut = mode === "over" || clock % 4.3 < 0.12; for (const e of head.children.slice(2)) { e.scale = [1, shut ? 0.15 : 1]; Object.assign(e.children[1], { x: Math.cos(look) * 0.065, y: Math.sin(look) * 0.065 }); }
