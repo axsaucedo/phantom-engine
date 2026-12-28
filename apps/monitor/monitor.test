@@ -13,7 +13,7 @@ expect title text "unit"
 expect text "3 of 40"
 expect text "up to date"
 expect text "2 of 6"
-# the arrows choose along the links, and Escape follows again
+# the arrows choose along the links, and Backspace follows again
 key ArrowUp
 key ArrowLeft
 key ArrowUp
@@ -21,6 +21,9 @@ wait 300
 expect title text "gen"
 expect text "gen is over"
 key Escape
+wait 300
+expect title text "gen"
+key Backspace
 wait 300
 expect title text "unit"
 expect no text "follow"
@@ -33,14 +36,14 @@ expect title text "gen"
 key j
 wait 300
 expect title text "old.txt"
-key Escape
+key Backspace
 wait 300
 expect title text "unit"
 click step:old.txt
 wait 300
 expect title text "old.txt"
 expect text "It said nothing."
-click key:Escape
+click key:Backspace
 # it ends with a failure
 write go-unit x
 wait 8000
@@ -85,7 +88,7 @@ wheel output 1
 wait 400
 expect text "page 4"
 key Enter
-key Escape
+key Backspace
 wait 400
 # At every size in which all of it has room. In a smaller one the cards at the edge go out of the view, which is a hint and meant so.
 size 149x49
@@ -99,7 +102,7 @@ click step:docs
 wait 400
 expect text "page 60"
 expect text "page 30"
-key Escape
+key Backspace
 wait 400
 size 100x30
 wait 400

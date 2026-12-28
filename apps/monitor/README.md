@@ -40,14 +40,14 @@ The lines of recipes run in a small shell script of ours, so a makefile that pri
 |---|---|---|
 | arrows, or `h j k l` | click on a card | choose a step |
 | Tab | | the next that runs, or that failed |
-| Escape | click on "follow" | follow what runs again |
+| Backspace | click on "follow" | follow what runs again |
 | Enter | click on the output | all of the pane for the output, and back |
 | PageUp PageDown | wheel over the output | read back |
 | m | | what make itself said |
-| f | | all of the graph, however long. Escape makes it readable again |
+| f | | all of the graph, however long. Backspace makes it readable again |
 | r | | run it again, when it is over |
 | q, ctrl-c | | end, with all that make has started |
-| | wheel | make the graph larger or smaller, round the pointer. Escape gives it its own size again |
+| | wheel | make the graph larger or smaller, round the pointer. Backspace gives it its own size again |
 | | drag, or shift and wheel | move the graph |
 
 The words at the bottom can be clicked too.

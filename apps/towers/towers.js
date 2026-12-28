@@ -98,7 +98,7 @@ const mine = () => sel || under();
 function fresh() { sel = null; pick = "spark"; fx = []; shake = 0; paused = false; left = 0; cur = { x: 3, y: 4 }; at = { x: 3, y: 4, r: 0 }; field = { text: kept.name, at: kept.name.length }; }
 function play(i) { begin(seed++, i); fresh(); opened = true; kept.game = null; go("game"); }
 const KEYS = {
-  Enter: use, Space: use, Escape: () => { if (sel) sel = null; else pick = null; },
+  Enter: use, Space: use, Backspace: () => { if (sel) sel = null; else pick = null; },
   n: call, p: () => { paused = !paused && !g.over; }, f: () => { speed = 3 - speed; }, q: () => { keep(); quit(0); }, m: () => { keep(); paused = g.wave > 0; go("start"); },
   u: () => better(0), i: () => better(1), x: () => drop(sel),
   t: () => { const t = sel; if (t) t.aim = AIMS[(AIMS.indexOf(t.aim) + 1) % 3]; },

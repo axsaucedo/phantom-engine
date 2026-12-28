@@ -24,7 +24,7 @@ All of it works with the mouse: click a tower at the right, then a place on the 
 | x | sell for 70 percent |
 | n | send the next wave now, which gives coins for the time that is left |
 | p, f | pause, double speed |
-| Escape | choose nothing |
+| Backspace | choose nothing, and go back from the table of results. In a name it deletes, and Escape ends it without one |
 | m | the levels; the game waits |
 | q | quit |
 

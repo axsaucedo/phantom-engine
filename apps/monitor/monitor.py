@@ -282,7 +282,7 @@ class Monitor:
 
     def keys(self):
         m = self.make
-        return [("arrows", "choose", None), *([("Esc", "follow", "Escape")] if self.hand or self.chosen is not None or self.top is not None or self.whole or self.wheel else []), *([("r", "again", "r")] if m.code is not None else []),
+        return [("arrows", "choose", None), *([("Backspace", "follow", "Backspace")] if self.hand or self.chosen is not None or self.top is not None or self.whole or self.wheel else []), *([("r", "again", "r")] if m.code is not None else []),
                 ("q", "end", "q"), ("Enter", "graph" if self.big else "all output", "Enter"), ("m", "make's output", "m"), ("f", "all", "f"),
                 *([("Tab", "next that runs" if m.code is None else "next that failed", "Tab")] if any(s["state"] == ("working" if m.code is None else "error") for s in m.steps.values()) else [])]
 
@@ -342,7 +342,7 @@ class Monitor:
             self.make.end()
             self.hand, self.top = False, None
             self.start()
-        elif key == "Escape":
+        elif key == "Backspace":
             self.chosen, self.hand, self.top, self.big, self.whole, self.wheel = None, False, None, False, False, None
         elif key == "Enter":
             self.big = not self.big

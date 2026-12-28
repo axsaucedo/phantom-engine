@@ -6,7 +6,7 @@ const underWay = () => opened && !g.over && begun() ? snap() : kept.game;
 const openLevel = i => i === 0 || !!(kept.best[i - 1] && kept.best[i - 1].won);
 const HOMEKEYS = {
   start: { ArrowLeft: () => stepLane(-1), ArrowRight: () => stepLane(1), ArrowUp: () => stepLane(-1), ArrowDown: () => stepLane(1), Enter: () => want(lane), Space: () => want(lane), 1: () => want(0), 2: () => want(1), 3: () => want(2), c: () => goOn(), b: () => { mark = -1; ended = null; scroll = 0; go("table"); }, q: () => quit(0) },
-  table: { ArrowUp: () => scrollBy(-1), ArrowDown: () => scrollBy(1), PageUp: () => scrollBy(-rows.seen), PageDown: () => scrollBy(rows.seen), Home: () => scrollBy(-1000), End: () => scrollBy(1000), m: () => go("start"), Escape: () => go("start"),
+  table: { ArrowUp: () => scrollBy(-1), ArrowDown: () => scrollBy(1), PageUp: () => scrollBy(-rows.seen), PageDown: () => scrollBy(rows.seen), Home: () => scrollBy(-1000), End: () => scrollBy(1000), m: () => go("start"), Backspace: () => go("start"),
     r: () => ended && play(ended.level), n: () => ended && ended.level < 2 && openLevel(ended.level + 1) && play(ended.level + 1), q: () => quit(0) },
 };
 function go(to) { view = to; hot = null; asking = null; seek = to === "table"; layout(); if (to !== "game") { home.alpha = 0; home.to({ alpha: 1 }, 200, "ease-out"); } }
@@ -24,7 +24,7 @@ function goOn() {
   paused = g.wave > 0; go("game");
 }
 function homeKey(key) {
-  if (asking) { const a = asking; if (key === "Enter" || key === "y") { asking = null; a.yes(); } else if (key === "Escape" || key === "n") { asking = null; layout(); } }
+  if (asking) { const a = asking; if (key === "Enter" || key === "y") { asking = null; a.yes(); } else if (key === "Backspace" || key === "n") { asking = null; layout(); } }
   else if (HOMEKEYS[view][key]) HOMEKEYS[view][key]();
 }
 
