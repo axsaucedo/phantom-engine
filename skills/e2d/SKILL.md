@@ -32,16 +32,18 @@ Finished components come with the engine and have that look. Take them before yo
 - Buttons, text fields, lists, tables, menus, dialogs, panels: `load("ui.js")`. Read `lib/ui.md` in that folder first.
 - Things that belong together, with a state each, such as sessions, jobs or services: `load("ui.js"); load("map.js")`. It has cards, links with lights, an orb and boards. Read `lib/map.md` too.
 
-For a chart or a picture of your own there are plain cards that hold any shape:
+For a chart or a picture of your own, a panel holds a place in which you draw. It says how large it is, and says it again when the pane changes:
 
 ```js
-load("widgets.js");
-const a = stage.add(card([text({ text: "parser", fontSize: 26 }), text({ text: "Reads the report", fontSize: 21 })], { state: "working", w: 300, x: 60, y: 60 }));
-const b = stage.add(card([row([sign("blocked"), text({ text: "ledger", fontSize: 26 })])], { state: "blocked", w: 300, x: 520, y: 60 }));
-stage.add(link(a, b, stage, { state: "blocked" }));
+load("ui.js");
+const COUNTS = [12, 30, 22, 41], plot = ui.space({ onSize: draw }), bars = plot.add(group({}));
+function draw(w, h) {
+  const wide = w / COUNTS.length, k = h / Math.max(...COUNTS);
+  bars.children = [];
+  COUNTS.forEach((n, i) => bars.add(rect({ x: i * wide + 4, y: h - n * k, width: wide - 8, height: n * k, radius: 6, fill: "#00b0ff" })));
+}
+ui.app(ui.column([ui.panel([plot], { title: "Builds a day", grow: 1 })], { pad: 40 }));
 ```
-
-A state is `working`, `blocked`, `done`, `error` or `idle`. `working` has a light that runs for ever, which costs: leave the state out where nothing has to move. `NEON` is the paint of the rim, for shapes of your own: `stroke: NEON`.
 
 ## 4. Make data that hurts
 

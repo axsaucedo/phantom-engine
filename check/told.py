@@ -94,7 +94,7 @@ right("the canvas, promises and glides", "const c = canvas(); onFrame(t => { c.c
 here = folder()
 (here / "sub").mkdir()
 (here / "sub/part.js").write_text("const part = 'loaded';")
-app = script("load('part.js'); console.log(part, JSON.stringify(args), here, env('E2D_CHECK'), env('NOT_THERE')); console.log(readText('data.txt')); load('widgets.js'); stage.add(card([text({ text: 'hi' })]));", at=here / "sub")
+app = script("load('part.js'); console.log(part, JSON.stringify(args), here, env('E2D_CHECK'), env('NOT_THERE')); console.log(readText('data.txt')); load('ui.js'); stage.add(ui.panel([ui.label('hi')]));", at=here / "sub")
 (here / "data.txt").write_text("from the present folder")
 os.environ["E2D_CHECK"] = "seen"
 t = Test(app, "one", "--fps", "two words", cwd=here)
