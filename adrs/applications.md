@@ -38,6 +38,6 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 
 ## Known and left
 
-- timeline counts 0.14% more calls than a count by hand (33,582 and 33,534 in 7 days). The likely cause is calls that are written twice, which is not proven. A question for permission does not show as waiting.
+- In timeline a question for permission does not show as waiting.
 - monitor does not heed a `SHELL` that is set for one target alone, and does not show steps of a make behind a pipe.
 - With 80 agents in a very small pane the map of home has no names.

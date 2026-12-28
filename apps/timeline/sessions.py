@@ -6,7 +6,7 @@ what is new is read. Of what was said it keeps the first 80 characters of what t
 import argparse, concurrent.futures, glob, hashlib, json, os, re, sys, time
 from calendar import timegm
 
-VERSION = 4
+VERSION = 5
 # A session that was silent for longer than this, with no call running, was not at work.
 PAUSE = 300
 # Calls that wait for the person.
@@ -38,7 +38,7 @@ def event(s, t):
 def close(s, id, t, failed):
     if id in s["open"]:
         began, name = s["open"].pop(id)
-        s["calls"].append([began, round(max(0, t - began), 1), name, failed])
+        s["calls"].append([began, round(max(0, t - began), 1), name, failed, id])
         # It was at work all the time that the call ran, unless the call waited for the person.
         if name not in WAITS and s["seen"]:
             s["seen"][-1][1] = max(s["seen"][-1][1], began)
@@ -195,15 +195,17 @@ def main():
     # Two at once: more would only crowd the disk and the owner's other work.
     with concurrent.futures.ProcessPoolExecutor(2) as pool:
         all = dict(zip([f for f, _ in found], pool.map(summary, [f for f, _ in found], [a.cache] * len(found), chunksize=4)))
-    names, sessions, helpers, held = {}, {}, {}, open_now(a.home)
-    for path, parent in found:
+    names, sessions, helpers, held, counted = {}, {}, {}, open_now(a.home), set()
+    # A session that goes on from another can begin with a copy of it that says nothing of that. The one that ended first is where a call was made.
+    for path, parent in sorted(found, key=lambda f: all[f[0]]["seen"][-1][1] if all[f[0]] and all[f[0]]["seen"] else 0):
         s = all[path]
         if not s or not s["seen"]:
             continue
         if parent:
             helpers.setdefault(parent, []).append([s["seen"][0][0], s["seen"][-1][1], len(s["calls"])])
             continue
-        calls = [[t, d, names.setdefault(n, len(names)), bad] for t, d, n, bad in s["calls"] if t + d >= since]
+        calls = [[t, d, names.setdefault(n, len(names)), bad] for t, d, n, bad, id in s["calls"] if t + d >= since and id not in counted]
+        counted.update(c[4] for c in s["calls"])
         running = [[t, names.setdefault(n, len(names))] for t, n in s["open"].values() if t >= since]
         last = s["seen"][-1][1]
         if last >= since:

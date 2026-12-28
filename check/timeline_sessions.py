@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks apps/timeline/sessions.py on sessions that we made ourselves, so every expected number is known, and holds its large and its small way
 of reading a line against each other."""
-import json, os, pathlib, shutil, subprocess, sys, tempfile, time
+import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 bad = 0
 def ok(what, is_ok, more=""):
@@ -26,7 +26,8 @@ try:
         s += line("user", t + 23, [{"type": "text", "text": "<task-notification> no person"}], origin={"kind": "task-notification"})
         s += use(t + 30, "c3", "Bash") + result(t + 1230, "c3", size=size)                       # twenty minutes at work in one call
         s += line("assistant", t + 1240, [{"type": "text", "text": "done"}]) + "{broken\n" + line("user", t + 4000, "and now this", **human) + use(t + 4010, "c4", "AskUserQuestion")
-        (P / f"{name}.jsonl").write_text(s)
+        # No two calls have the same id, as in real files.
+        (P / f"{name}.jsonl").write_text(re.sub(r'"c(\d)"', rf'"{name}\1"', s) if name == "large" else s)
     d, _ = run()
     by = {s["id"]: s for s in d["sessions"]}
     a, b = by["small"], by["large"]
@@ -55,6 +56,11 @@ try:
     ok("a copy of another session is not counted again", round(m["work"][0][0] - t) == 100 and len(m["calls"]) == 4, (m["work"], m["calls"]))
     ok("requests with a picture and those typed meanwhile, and no other", [(round(a - t), w) for a, w in m["asks"]] == [(100, "look at this"), (120, "and hurry")], m["asks"])
     ok("a search without a match and what was declined are not failures", [c[3] for c in m["calls"]] == [2, 1, 2, 2], m["calls"])
+    # The same without the mark: a new file that begins with the lines of another. What it did itself is its own.
+    was = {s["id"]: len(s["calls"]) for s in run()[0]["sessions"]}
+    (P / "a-goes-on.jsonl").write_text(s + use(t + 5000, "g1", "Bash") + result(t + 5010, "g1")); d = run()[0]; m = {s["id"]: s for s in d["sessions"]}
+    ok("a copy that does not say so is not counted again either", [[round(c[0] - t), c[1]] for c in m["a-goes-on"]["calls"]] == [[5000, 10.0]] and len(m["marks"]["calls"]) == was["marks"] == 4, (m["a-goes-on"]["calls"], len(m["marks"]["calls"])))
+    (P / "a-goes-on.jsonl").unlink()
     O = T / ".claude/sessions"; O.mkdir(); held = lambda pid, status: (O / "1.json").write_text(json.dumps(dict(pid=pid, sessionId="marks", status=status)))
     late = lambda: {s["id"]: s for s in run(now=t + 160 + 5 * 3600)[0]["sessions"]}["marks"]
     held(os.getpid(), "idle"); a = late(); held(os.getpid(), "busy"); b = late(); gone = subprocess.Popen(["true"]); gone.wait(); held(gone.pid, "busy"); c = late()
