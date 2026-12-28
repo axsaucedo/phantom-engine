@@ -22,6 +22,19 @@ for long in (5, 6, 7, 12):
     jump = max(abs(int(a[x][k:k + 2], 16) - int(b[x][k:k + 2], 16)) for a, b in zip(hues, hues[1:]) for x in a if x in b for k in (1, 3, 5))
     ok("  and no place of it jumps to another colour", jump < 20, jump)
 
+# The shadow, seen in the picture itself on a green ground: beside a body that runs up it is as narrow at the thin places as at the thick ones, where it is 0.05 of a cell.
+def patches(long):
+    """How far the shadow stands out on the wider side, in cells, at each tenth of a cell from the head to the tail."""
+    t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / f"shadow-{long}.json")
+    said = t.ask("size 60x25", "wait 200", f"js g.cols = 17, g.rows = 12, g.body = Array.from({{ length: {long} }}, (_, i) => [8, 2 + i]), g.way = [0, -1], g.berry = [1, 10], ground.visible = false, light.alpha = 0, stage.background = '#00ff00', says.text = '', plate.visible = false, layout(), [field.x, field.y, k]", "wait 300")
+    x, y, k = json.loads([l for l in said if l.startswith("js: ")][0][4:]); a = t.shot(); t.end(); out = []
+    for i in range(int((long - 1.3) * 10)):
+        row = a[round(y + (3.0 + i / 10) * k), round(x + 7.6 * k):round(x + 9.4 * k)]; body = [j for j, p in enumerate(row) if max(p[0], p[2]) > 120]; dark = [j for j, p in enumerate(row) if p.max() < 90]
+        if body: out.append(max(sum(j < body[0] for j in dark), sum(j > body[-1] for j in dark)) / k)
+    return out
+for long in (5, 6, 9):
+    out = patches(long); ok(f"a snake of {long} has no black patches beside it", len(out) > 30 and max(out) < 0.08, [round(v, 2) for v in out])
+
 t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "card.json"); t.ask("wait 300", "key ArrowRight")
 seen = [json.loads(l[4:]) for _ in range(12) for l in t.ask("wait 16", "js [plate.alpha, says.text]") if l.startswith("js: ")]; t.end()
 ok("the card is gone in a tenth of a second, and is never seen empty", seen[5][0] == 0 and all(a == 0 or s for a, s in seen), seen)

@@ -93,7 +93,7 @@ const GROUND = `void mainImage(out vec4 o, in vec2 p) {
 const COLORS = [[255, 94, 135], [198, 92, 255], [150, 100, 255], [60, 140, 255], [0, 176, 255]], hue = t => { const x = clamp(t, 0, 0.999) * (COLORS.length - 1), i = Math.floor(x); return "#" + COLORS[i].map((v, k) => Math.round(mix(v, COLORS[i + 1][k], x - i)).toString(16).padStart(2, "0")).join(""); };
 const PIECES = 48, TAIL = 5;
 const field = stage.add(group({})), ground = field.add(shader({ code: GROUND, values: { cols: 1, rows: 1, hx: 0, hy: 0, fx: 0, fy: 0, rx: 0, ry: 0, age: 2, beat: 1, dead: 0 } })), frame = field.add(rect({ stroke: { type: "linear", x2: 1, y2: 1, stops: ["#00b0ff", "#ff5e87", "#a870ff"] }, strokeWidth: 3, radius: 18, glow: { size: 26, color: "#a870ff", strength: 0.5 } }));
-const world = field.add(group({})), light = world.add(path({ d: "M0 0", stroke: "#a870ff", strokeWidth: 0.5, glow: { size: 0.75, color: "#b06cff", strength: 0.75 } })), shade = world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85 })), knots = world.add(group({})), pieces = Array.from({ length: PIECES }, () => world.add(path({ d: "M0 0", visible: false }))), shine = world.add(path({ d: "M0 0", stroke: "#ffffff", alpha: 0.2 }));
+const world = field.add(group({})), light = world.add(path({ d: "M0 0", stroke: "#a870ff", strokeWidth: 0.5, glow: { size: 0.75, color: "#b06cff", strength: 0.75 } })), shade = world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85 })), thin = Array.from({ length: TAIL * 3 }, () => world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85, visible: false }))), knots = world.add(group({})), pieces = Array.from({ length: PIECES }, () => world.add(path({ d: "M0 0", visible: false }))), shine = world.add(path({ d: "M0 0", stroke: "#ffffff", alpha: 0.2 }));
 const berry = world.add(group({}, [circle({ r: 0.34, fill: "#ff5e87", glow: { size: 1, color: "#ff5e87" } }), circle({ x: -0.1, y: -0.12, r: 0.1, fill: "#ffffff", alpha: 0.75 })]));
 const spark = world.add(group({ visible: false }, [arc({ r: 0.46, start: -90, end: 270, stroke: "#00b0ff", strokeWidth: 0.07 }), polygon({ points: [[0, -0.32], [0.1, -0.1], [0.32, 0], [0.1, 0.1], [0, 0.32], [-0.1, 0.1], [-0.32, 0], [-0.1, -0.1]], fill: "#e8f7ff" })]));
 const eye = y => group({ x: 0.14, y }, [circle({ r: 0.15, fill: "#ffffff" }), circle({ r: 0.08, fill: "#12061f" })]);
@@ -137,19 +137,22 @@ function draw() {
   const n = mode === "over" && !g.won ? Math.max(0, Math.ceil(g.at - dying * Math.max(26, g.at / 1.3))) : g.body.length, lines = [];
   for (let i = g.body.length - 1; i >= 0; i--) lines[i] = pieceOf(i);
   const some = (a, b, end) => { let s = "", m = true; for (let i = b - 1; i >= a; i--) { const line = end && i === b - 1 ? pieceOf(i, true) : lines[i]; if (line && i < n) { s += d(line, m); m = false; } } return s || "M0 0"; };
-  // Light, shadow and shine end where the body begins to get thinner. They move with it, so they end inside a cell and not at its side.
+  // Light and shine end where the body begins to get thinner. They move with it, so they end inside a cell and not at its side.
   const thick = some(0, Math.max(2, g.body.length - 3), true);
-  Object.assign(light, { d: thick, visible: n > 3 }); Object.assign(shade, { d: thick, strokeWidth: 0.86, visible: n > 0, y: 0.09 }); Object.assign(shine, { d: thick, strokeWidth: 0.1, x: -0.13, y: -0.15, visible: n > 0 });
+  Object.assign(light, { d: thick, visible: n > 3 }); Object.assign(shade, { d: stretch(0, Math.min(Math.max(0.05, total() - 3.6), n - 1 + part)), strokeWidth: 0.86, visible: n > 0, y: 0.09 }); Object.assign(shine, { d: thick, strokeWidth: 0.1, x: -0.13, y: -0.15, visible: n > 0 });
   // The last cells are drawn in thirds, each a little thinner, and all before them in as many pieces as there are colours to see.
   const long = g.body.length - TAIL, per = Math.max(1, Math.ceil(long / (PIECES - TAIL * 3)));
   pieces.forEach((p, j) => {
-    const t = j - (PIECES - TAIL * 3); p.visible = false;
+    const t = j - (PIECES - TAIL * 3); p.visible = false; if (t >= 0) thin[t].visible = false;
     if (t < 0) { const a = j * per, b = Math.min(long, a + per); if (a < Math.min(n, long)) Object.assign(p, { visible: true, d: some(a, b), stroke: hue((a + part - 0.5) / Math.max(12, g.body.length)), strokeWidth: 0.76 }); return; }
     const i = long + Math.floor(t / 3), end = 1 - (t % 3) / 3, u0 = end - 1 / 3, from = i === g.body.length - 1 && !g.grow ? part : 0;
     // The cell of the head belongs to the last ones too while the snake is short, and nothing of it is in front of the head.
     const u1 = i ? end : Math.min(end, part); if (i < 0 || i >= n || u1 <= Math.max(u0, from)) return;
     const left = g.body.length - i - 1 + (u0 + u1) / 2 - (g.grow ? 0 : part);
-    Object.assign(p, { visible: true, d: d(cut(curve(i), Math.max(u0, from), u1), true), stroke: hue((i + part - u1) / Math.max(12, g.body.length)), strokeWidth: 0.76 * clamp(0.2 + left * 0.22, 0.2, 1) });
+    const wide = clamp(0.2 + left * 0.22, 0.2, 1), line = d(cut(curve(i), Math.max(u0, from), u1), true);
+    Object.assign(p, { visible: true, d: line, stroke: hue((i + part - u1) / Math.max(12, g.body.length)), strokeWidth: 0.76 * wide });
+    // Its shadow gets thinner with it. Where the body is as thick as it gets, there is the one of the body.
+    if (wide < 1) Object.assign(thin[t], { visible: true, d: line, strokeWidth: 0.86 * wide, y: 0.09 * wide });
   });
   // What was eaten runs through it as a knot: the body swells there, by strokes that get shorter and wider. It is flat in a turn, where it would look like a break, and gone before the body gets thinner.
   while (knots.children.length < bulges.length) knots.add(group({}, Array.from({ length: 6 }, () => path({ d: "M0 0" })))); while (knots.children.length > bulges.length) knots.children.at(-1).remove();
