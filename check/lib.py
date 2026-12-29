@@ -177,11 +177,12 @@ def busy():
     return int(m[1]) if m else 0
 
 def calm(seconds=90):
-    """Waits until others leave room on the graphics card, before pictures a second are counted. Gives back what to say if they do not: then nobody can tell, and the check stays red."""
-    end = time.time() + seconds
+    """Waits until others leave room on the graphics card and the processor, before pictures a second are counted. Gives back what to say if they do not: then nobody can tell, and the check stays red."""
+    end, full = time.time() + seconds, lambda: os.getloadavg()[0] / os.cpu_count() > 1.5
     while time.time() < end:
-        if max(busy() for _ in range(3) if not time.sleep(0.3)) < 60: return ""
+        if not full() and max(busy() for _ in range(3) if not time.sleep(0.3)) < 60: return ""
         time.sleep(2)
+    if full(): return "cannot tell, the processor is full: "
     return f"cannot tell, others use {busy()} % of the graphics card: "
 
 def there(pid):
