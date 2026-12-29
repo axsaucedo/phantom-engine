@@ -40,7 +40,7 @@ gallery: build ## the components of the library to look at and to try, page by p
 monitor: build ## a made build as it happens. For yours: python3 <this folder>/examples/monitor/monitor.py -j4 TARGET, in its folder
 	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/examples/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/examples/monitor/demo.mk) || :
 
-CHECKS := guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory ui map spin ground gallery
+CHECKS := clean guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory ui map spin ground gallery
 TIMED := full pace glide tears spin_ph projects dashboard snake
 EXAMPLES := monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers
 # Those of the examples run too if src/ or lib/ differs from main.
