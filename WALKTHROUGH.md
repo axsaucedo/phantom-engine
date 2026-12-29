@@ -69,6 +69,7 @@ make run A=docs/ball.js
 **A skill for agents** says when to take e2d, how to work, and what has to be true before they say "done". To give it to Claude Code, link it once:
 
 ```sh
+mkdir -p ~/.claude/skills
 ln -s "$PWD/skills/e2d" ~/.claude/skills/e2d
 ```
 
