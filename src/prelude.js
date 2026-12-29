@@ -59,7 +59,6 @@
   console.error = console.warn = console.info = console.log;
   global.readText = f => call("read", f);
   global.writeText = (f, s) => call("write", f, String(s));
-  global.exec = (...words) => call("exec", words.flat());
   const runs = new Map(), files = new Map(), folders = new Map();
   global.run = (...words) => { const how = words[0] !== null && typeof words[0] === "object" && !Array.isArray(words[0]) ? words.shift() : {}, id = ++count; call("run", id, words.flat().map(String), how.limit ?? 60000); return new Promise((done, failed) => runs.set(id, { done, failed, at: new Error() })); };
   global.onFile = (name, f) => { if (typeof f !== "function") fail("onFile needs the name of a file and a function"); if (!files.has(name)) files.set(name, []); files.get(name).push(f); const text = call("watch", name); if (text !== null) f(text); };
@@ -108,7 +107,7 @@
       return s.r === undefined ? { type: "linear", x1: x(q[0]), y1: y(q[1]), x2: x(r[0]), y2: y(r[1]), stops: s.stops } : { type: "radial", cx: x(r[0]), cy: y(r[1]), r: s.r * zoom() / Math.max(w, h), stops: s.stops }; };
     const extent = s => { const n = (s.match(/-?\d+(\.\d+)?/g) ?? [0, 0]).map(Number); let b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i + 1 < n.length; i += 2) { b[0] = Math.min(b[0], n[i]); b[1] = Math.min(b[1], n[i + 1]); b[2] = Math.max(b[2], n[i]); b[3] = Math.max(b[3], n[i + 1]); } return b; };
     const put = (type, props) => { const n = { type, alpha: c.globalAlpha, ...props }; if (c.globalCompositeOperation !== "source-over") n.blend = c.globalCompositeOperation; if (c.shadowBlur > 0) n.glow = { size: c.shadowBlur, color: c.shadowColor }; if (!Object.hasOwn(box, "children")) box.children = []; box.children.push(n); };
-    const line = () => ({ strokeWidth: c.lineWidth * zoom(), lineCap: c.lineCap, ...(dash.length ? { dash: dash.map(v => v * zoom()), dashOffset: c.lineDashOffset * zoom() } : {}) });
+    const line = () => ({ strokeWidth: c.lineWidth * zoom(), lineCap: c.lineCap, lineJoin: c.lineJoin, ...(dash.length ? { dash: dash.map(v => v * zoom()), dashOffset: c.lineDashOffset * zoom() } : {}) });
     const text = (s, x, y, how) => { const size = +(/([\d.]+)px/.exec(c.font)?.[1] ?? 10), bold = /bold|[6-9]00/.test(c.font) ? 700 : 450, w = c.textAlign === "center" ? .5 : c.textAlign === "right" || c.textAlign === "end" ? 1 : 0;
       const up = { top: 0, hanging: 0, middle: .65, bottom: 1.25 }[c.textBaseline] ?? .98, q = at2(x, y);
       put("group", { x: q[0], y: q[1], rotation: Math.atan2(m[1], m[0]) * 180 / Math.PI, scale: zoom(), children: [{ type: "text", text: String(s), x: -w * textWidth(s, size, bold), y: -up * size, fontSize: size, fontWeight: bold, ...how }] }); };
@@ -127,7 +126,7 @@
       fill() { if (d) put("path", { d, fill: paint(c.fillStyle, extent(d)) }); }, stroke() { if (d) put("path", { d, stroke: paint(c.strokeStyle, extent(d)), ...line() }); },
       fillRect(x, y, w, h) { const old = d, a = at; d = ""; c.rect(x, y, w, h); c.fill(); d = old; at = a; }, strokeRect(x, y, w, h) { const old = d, a = at; d = ""; c.rect(x, y, w, h); c.stroke(); d = old; at = a; },
       clearRect() { box.children = []; }, setLineDash(v) { dash = [...v]; }, measureText(s) { const size = +(/([\d.]+)px/.exec(c.font)?.[1] ?? 10); return { width: textWidth(s, size, /bold|[6-9]00/.test(c.font) ? 700 : 450) }; },
-      fillText(s, x, y) { const size = 20, w = textWidth(s, size); text(s, x, y, { fill: typeof c.fillStyle === "string" ? c.fillStyle : { type: "linear", x1: 0, y1: 0, x2: 1, y2: 0, stops: c.fillStyle.stops } }); }, strokeText(s, x, y) { text(s, x, y, { stroke: c.strokeStyle, strokeWidth: c.lineWidth }); },
+      fillText(s, x, y) { text(s, x, y, { fill: typeof c.fillStyle === "string" ? c.fillStyle : { type: "linear", x1: 0, y1: 0, x2: 1, y2: 0, stops: c.fillStyle.stops } }); }, strokeText(s, x, y) { text(s, x, y, { stroke: c.strokeStyle, strokeWidth: c.lineWidth }); },
       createLinearGradient(x0, y0, x1, y1) { return { a: [x0, y0], b: [x1, y1], stops: [], addColorStop(t, col) { this.stops.push([t, col]); } }; }, createRadialGradient(x0, y0, r0, x1, y1, r) { return { a: [x0, y0], b: [x1, y1], r, stops: [], addColorStop(t, col) { this.stops.push([t, col]); } }; },
     };
     return c;

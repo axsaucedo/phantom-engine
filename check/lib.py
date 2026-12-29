@@ -171,6 +171,19 @@ class Pane:
             pass
         if self.code is None: os.waitpid(self.pid, 0)
 
+def busy():
+    """How many percent of the graphics card are in use, by whoever it is."""
+    m = re.search(r'"Device Utilization %"=(\d+)', subprocess.run(["ioreg", "-r", "-d", "1", "-c", "IOAccelerator"], capture_output=True, text=True).stdout)
+    return int(m[1]) if m else 0
+
+def calm(seconds=90):
+    """Waits until others leave room on the graphics card, before pictures a second are counted. Gives back what to say if they do not: then nobody can tell, and the check stays red."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if max(busy() for _ in range(3) if not time.sleep(0.3)) < 60: return ""
+        time.sleep(2)
+    return f"cannot tell, others use {busy()} % of the graphics card: "
+
 def there(pid):
     """Whether a process is there and is not a dead one that nobody took away."""
     s = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()

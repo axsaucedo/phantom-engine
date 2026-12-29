@@ -143,7 +143,7 @@ Its limit: it works for projects in JavaScript. Monitor is a Python program, and
 - **Hidden checks count the results,** written by somebody who does not build the tools. You judge the motion blind.
 - **The bar is set before the first run:** a tool is built if agents with it solve at least a quarter more, or need half the time.
 
-**It needs your own word,** since the mandate allows 20 runs a spike.
+**It needs your own word.**
 
 ![js now, then the fair test](pictures/round-3.png)
 
@@ -252,7 +252,7 @@ Two agents made the same three things. One used our shapes, the other wrote SVG 
 # What I need from you
 
 1. **Speed:** A, B or C? I recommend A.
-2. **Tools:** A, B, C, D or E? I recommend A, which includes your yes to 60 runs on your plan.
+2. **Tools:** A, B, C, D or E? I recommend A, which includes a yes to 60 runs.
 3. **Writing:** A, B, C or D? I recommend A.
 4. **The pictures:** left or right, for each of the three pairs?
 

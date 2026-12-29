@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""apps/disk in a terminal of our own, with a scanner that takes its time: what a test cannot try, since a scan is over there before the next key."""
+"""examples/disk in a terminal of our own, with a scanner that takes its time: what a test cannot try, since a scan is over there before the next key."""
 import os, pathlib, signal, sys, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.environ.setdefault("E2D", str(ROOT / "tmp/target/release/e2d"))
 sys.path.insert(0, str(ROOT / "check"))
 from lib import *
-APP = os.environ.get("APP", str(ROOT / "apps/disk/disk.js"))
+APP = os.environ.get("APP", str(ROOT / "examples/disk/disk.js"))
 T = folder()
 pid, data = T / "pid", T / "data.json"
 export = lambda *files: "[1,2,{\"progname\":\"x\"},\n" + "[" + ",\n".join(json.dumps(f) for f in ({"name": "/a", "dsize": 0},) + files) + "]]"

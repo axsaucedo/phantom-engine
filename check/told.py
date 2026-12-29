@@ -54,8 +54,6 @@ told("a shader with a mistake", "stage.add(shader({ code: 'void mainImage(out ve
 told("a value of a shader that is no number", "stage.add(shader({ values: { a: 'x' }, code: 'void mainImage(out vec4 o, in vec2 p) { o = vec4(a); }' }));", '"values"', '"a"', "number")
 told("a shader that is too dear", "stage.add(shader({ code: 'void mainImage(out vec4 o, in vec2 p) { float s = 0.0; for (int i = 0; i < 99; i++) for (int j = 0; j < 999; j++) s = sin(s + p.x * float(j)); o = vec4(s); }' }));", "too dear", "ms", commands=(f"shot {TMP}/dear.png",))
 told("a file that cannot be loaded", "load('other.js');", "other.js", "app.js:1")
-told("a command that fails", "exec('ls', '/nothing/here');", "ls failed", "app.js:1")
-told("a command that hangs", "exec('sleep', '20');", "3 seconds", "run(")
 told("run() of what is not there", "run('no-such-program').then(() => {});", "no-such-program", "app.js:1", commands=("wait 100",))
 told("run() of what fails", "(async () => {\n  await run('sh', '-c', 'echo why >&2; exit 3');\n})();", "why", "app.js:2", commands=("wait 100",))
 told("run() over its limit", "run({ limit: 200 }, 'sleep', '9').then(() => {});", "limit", "sleep", commands=("wait 100",))
@@ -94,7 +92,7 @@ right("the canvas, promises and glides", "const c = canvas(); onFrame(t => { c.c
 here = folder()
 (here / "sub").mkdir()
 (here / "sub/part.js").write_text("const part = 'loaded';")
-app = script("load('part.js'); console.log(part, JSON.stringify(args), here, env('E2D_CHECK'), env('NOT_THERE')); console.log(readText('data.txt')); load('widgets.js'); stage.add(card([text({ text: 'hi' })]));", at=here / "sub")
+app = script("load('part.js'); console.log(part, JSON.stringify(args), here, env('E2D_CHECK'), env('NOT_THERE')); console.log(readText('data.txt')); load('ui.js'); stage.add(ui.panel([ui.label('hi')]));", at=here / "sub")
 (here / "data.txt").write_text("from the present folder")
 os.environ["E2D_CHECK"] = "seen"
 t = Test(app, "one", "--fps", "two words", cwd=here)
@@ -143,4 +141,10 @@ a = t.shot()
 u = Test(script(code + "go(); n[30].fill = { type: 'linear', stops: ['red', 'lime'] };"))
 ok("what changed gives the same picture as all of it at once", np.abs(a - u.shot()).max() <= 2 and not t.wrong(), (np.abs(a - u.shot()).max(), t.wrong()))
 t.end(); u.end()
+
+# The corners of a line on a canvas. Expected: the picture of each lineJoin in the canvas of HTML. A line 80 wide turns by a right angle: only miter fills its outer corner, and only bevel cuts it off within the round one.
+t = Test(script("const c = canvas(); c.lineWidth = 80; c.strokeStyle = '#fff'; ['miter', 'round', 'bevel'].forEach((join, i) => { c.lineJoin = join; c.beginPath(); c.moveTo(100 + i * 500, 300); c.lineTo(300 + i * 500, 300); c.lineTo(300 + i * 500, 600); c.stroke(); });"))
+a = t.shot(); lit = [[bool(a[round((300 - d) * 1.47), round((300 + i * 500 + d) * 1.47)].min() > 200) for d in (36, 25, 10)] for i in range(3)]
+ok("a canvas draws the corners that lineJoin names", lit == [[True, True, True], [False, True, True], [False, False, True]] and not t.wrong(), (lit, t.wrong())); t.end()
+told("a corner that is none", "stage.add(rect({ lineJoin: 'sharp' }));", '"lineJoin"', "sharp", "miter")
 end()

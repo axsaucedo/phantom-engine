@@ -44,7 +44,6 @@ look("SIGHUP", send(signal.SIGHUP))
 look("SIGINT", send(signal.SIGINT))
 look("after a mistake", lambda p: p.type("\x03"), code="setTimeout(() => { throw new Error('x'); }, 600); stage.add(rect({}));")
 look("during a loop without an end", send(signal.SIGTERM), code="stage.add(rect({})); setTimeout(() => { for (;;) { } }, 800);", seconds=8)
-look("during exec", send(signal.SIGTERM), code="stage.add(rect({})); setInterval(() => { try { exec('sleep', '30'); } catch (e) { } }, 900);", seconds=8)
 PROGRAM = "import os, sys, time, signal, subprocess\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nsubprocess.Popen(['sleep', '43'])\nprint('{\"children\": [{\"type\": \"rect\"}]}', flush=True)\nopen(sys.argv[1], 'w').write(str(os.getpid()))\ntime.sleep(44)\n"
 look("a program that ignores SIGTERM, by ctrl-c", lambda p: p.type("\x03"), args=lambda f: ["run", "python3", script(PROGRAM, "app.py"), str(f)])
 look("a program, by SIGHUP", send(signal.SIGHUP), args=lambda f: ["run", "python3", script(PROGRAM, "app.py"), str(f)])

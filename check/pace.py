@@ -158,10 +158,10 @@ p.size(100, 41)
 p.go(1.5)
 ok("and hears of another one, and the picture has it", b"now 1400 1200 100 40" in p.got and p.picture()[:2] == (1400, 1200), (p.got[-200:], p.picture()[:2]))
 p.type("\x03"); p.gone(); p.kill()
-p = Pane(script("stage.soft = true; stage.add(rect({}));"), cols=60, rows=20)
+p = Pane(script("stage.add(rect({}));"), flags=("--half",), cols=60, rows=20)
 p.go(8, b"\x1b_Ga=T")
 p.go(0.5)
-ok("stage.soft halves the picture", p.picture()[:2] == (420, 285), p.picture()[:2])
+ok("--half halves the picture", p.picture()[:2] == (420, 285), p.picture()[:2])
 p.type("\x03"); p.gone(); p.kill()
 py = "import sys, json\nfor l in sys.stdin:\n    e = json.loads(l)\n    print('first' if e['type'] == 'resize' else 'other', e.get('width'), file=open(sys.argv[1], 'a'), flush=True)\n    if e['type'] == 'resize': print(json.dumps({'width': e['width'], 'height': e['height'], 'children': [{'type': 'text', 'text': 'w%d' % e['width']}]}), flush=True)\n    if e['type'] == 'key': break\n"
 f = folder() / "heard"

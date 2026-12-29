@@ -1,4 +1,4 @@
-# From the root of the repository: cp apps/disk/made.json tmp/disk-made.json; e2d test apps/disk/disk.js tmp/disk-made.json < apps/disk/disk.test
+# From the root of the repository: cp examples/disk/made.json tmp/disk-made.json; e2d test examples/disk/disk.js tmp/disk-made.json < examples/disk/disk.test
 # The sizes in made.json are chosen by hand: 600 + 300 + 100 MiB, with one file of 50 MiB that has two names.
 wait 5000
 size 100x31
@@ -168,7 +168,7 @@ expect no hints
 expect rest
 
 # the path is open when a new scan finds nothing that could have one
-copy apps/disk/made.json tmp/disk-made.json
+copy examples/disk/made.json tmp/disk-made.json
 key r
 wait 3000
 write tmp/disk-made.json [{"name":"/a/nothing","dsize":0,"read_error":true}]
@@ -183,7 +183,7 @@ expect text "a name, or a part of it"
 key Escape
 
 # odd names: blank, joined, with marks of their own, not to be seen. What a folder takes itself is no file
-copy apps/disk/odd.json tmp/disk-made.json
+copy examples/disk/odd.json tmp/disk-made.json
 key r
 wait 3000
 expect text "\" \""

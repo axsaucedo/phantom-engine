@@ -34,7 +34,7 @@ make setup      # once: fetch what the build needs into tmp/
 make build      # tmp/target/release/e2d
 make gallery    # the components, page by page, in this pane
 make run A=app.js
-make test       # all checks, about ten minutes. C=guard for one
+make test       # the checks, about ten minutes. C=guard for one
 make lint       # clippy, and every warning is a mistake
 make film       # the films of the README, drawn without a screen
 ```
@@ -45,9 +45,10 @@ It builds and runs on a Mac with an Apple chip only. `make test` is timed, so a 
 
 | Folder | What is in it |
 |---|---|
-| `src/` | the engine, about 5,000 lines of Rust, and `prelude.js`, the words that a script finds |
-| `lib/` | components in JavaScript that a script loads: `ui.js`, `map.js`, `widgets.js` |
-| `apps/` | the applications, each with a README and a test |
+| `src/` | the engine, about 5,300 lines of Rust, and `prelude.js`, the words that a script finds |
+| `lib/` | components in JavaScript that a script loads: `ui.js`, `map.js` |
+| `apps/` | the dashboard, the snake and the gallery of the components |
+| `examples/` | four applications that show what can be built: disk, timeline, monitor and towers |
 | `check/` | the checks, in Python, and the pictures they compare with |
 | `docs/` | `PAGE.md`, which the program prints with `e2d page`, the pictures, and the script that draws the films |
 | `skills/e2d/` | a skill that tells an agent how to build with e2d |

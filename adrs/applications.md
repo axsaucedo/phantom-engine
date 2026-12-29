@@ -1,6 +1,6 @@
 # Applications and components
 
-Scope: `docs/PAGE.md`, `lib/`, `apps/`, `skills/`
+Scope: `docs/PAGE.md`, `lib/`, `apps/`, `examples/`, `skills/`
 
 ## One page is the whole interface
 
@@ -11,8 +11,9 @@ Scope: `docs/PAGE.md`, `lib/`, `apps/`, `skills/`
 | File | What it has | How to use it |
 |---|---|---|
 | `lib/ui.js` | button, field, list, menu, bar, panel, row, column, dialog, and a layout that follows the pane | [lib/ui.md](../lib/ui.md) |
-| `lib/map.js` | the parts of a map of sessions: session, link, orb, board, mark, waits, counts | [lib/map.md](../lib/map.md) |
-| `lib/widgets.js` | plain cards that hold any shape: card, sign, bar, link, column, row, graph, board | the file itself |
+| `lib/map.js` | the parts of a map of sessions: session, link, mark, counts | [lib/map.md](../lib/map.md) |
+
+Buttons, fields, lists, menus and dialogs stay as they are, and nothing is added to them until an application uses it.
 
 `load("ui.js")` finds them when no such file lies beside the script. `make gallery` shows every component in all its states.
 
@@ -32,9 +33,10 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 | snake | a script and a shader | its own rules, a kept game in `~/Library/Caches`, and `ph ls --json` for who waits | `make snake` |
 
 - dashboard needs ph, the terminal multiplexer for agent sessions, for live facts, and snake says who waits if it runs there. Every application but monitor also takes a made list or export, which is what the tests and the films use.
+- dashboard and snake are in `apps/`, since people have them open beside their work. The other four are in `examples/`. They are kept, since each strains the engine from another side, and their checks run when the engine or the libraries change.
 - Each application has a README with all of its keys, and a `.test` file that `e2d test` runs.
 - An application only reads what it shows. dashboard and snake change nothing in ph but the pane in front, when asked.
-- The data in `apps/*/data`, `sample.json` and `made.json` is invented. Real data of a person never goes into the repository.
+- The data in `apps/dashboard/data`, `sample.json` and `made.json` is invented. Real data of a person never goes into the repository.
 
 ## Known and left
 

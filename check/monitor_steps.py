@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Checks apps/monitor/steps.py: what a makefile does under it must be what plain make does, which is run beside it. The states are our own rule."""
+"""Checks examples/monitor/steps.py: what a makefile does under it must be what plain make does, which is run beside it. The states are our own rule."""
 import os, pathlib, shutil, subprocess, sys, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "apps/monitor")); sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "examples/monitor")); sys.dont_write_bytecode = True
 import steps
 for k in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL"): os.environ.pop(k, None)   # of make test
 os.environ.pop("MAKEFLAGS", None)   # whoever runs us may have set his own, and what runs side by side would differ
@@ -92,7 +92,7 @@ try:
     d = T / "stubborn"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@trap '' TERM; sleep 98764 & while :; do sleep 98763; done\n"); m = steps.Make([], d); time.sleep(0.6); m.end()
     ok("what does not hear is ended all the same", gone("^sleep 9876[34]"))
     d = T / "killed"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98762\n")
-    p = subprocess.Popen([sys.executable, "-c", "import sys, time; sys.path.insert(0, sys.argv[1]); import steps; m = steps.Make([], sys.argv[2]); print(m.folder, flush=True); time.sleep(60)", str(ROOT / "apps/monitor"), str(d)], stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([sys.executable, "-c", "import sys, time; sys.path.insert(0, sys.argv[1]); import steps; m = steps.Make([], sys.argv[2]); print(m.folder, flush=True); time.sleep(60)", str(ROOT / "examples/monitor"), str(d)], stdout=subprocess.PIPE, text=True)
     folder = p.stdout.readline().strip(); time.sleep(0.6); ran = not gone("^sleep 98762"); p.kill(); p.wait(); time.sleep(2.2)
     ok("when we are killed with -9 make ends too", ran and gone("^sleep 98762") and not os.path.exists(folder), (ran, folder))
     d = T / "ended"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98765 & sleep 98765\n"); m = steps.Make([], d); time.sleep(1); m.look(); m.end(); time.sleep(0.3)

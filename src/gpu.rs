@@ -149,7 +149,8 @@ impl Gpu {
             rows = rows.min(high - y);
             let work = self.queue.commandBuffer().ok_or(REST)?;
             self.draw(&work, p, key, to, (y, rows))?;
-            let took = done(&work)?;
+            // What others draw in between is in this time too, on a full card most of it. It is in that of an empty piece as well, so only what is more is the shader's own.
+            let took = done(&work)? - self.empty(to)?;
             (y, spent) = (y + rows, spent + took);
             if spent > MOST {
                 return Err(format!("the shader is too dear: a frame would take about {:.0} ms, and {MOST:.0} is the most", spent * high as f32 / y as f32));
@@ -159,6 +160,19 @@ impl Gpu {
         }
         self.plans.get_mut(key).unwrap().tried = true;
         Ok(())
+    }
+
+    /// How long the card takes just now for a piece with nothing in it.
+    fn empty(&self, to: &Texture) -> Result<f32, String> {
+        let pass = MTLRenderPassDescriptor::renderPassDescriptor();
+        // SAFETY: a pass has 8 of these.
+        let color = unsafe { pass.colorAttachments().objectAtIndexedSubscript(0) };
+        color.setTexture(Some(to));
+        color.setLoadAction(MTLLoadAction::Load);
+        color.setStoreAction(MTLStoreAction::Store);
+        let work = self.queue.commandBuffer().ok_or(REST)?;
+        work.renderCommandEncoderWithDescriptor(&pass).ok_or(REST)?.endEncoding();
+        done(&work)
     }
 
     fn draw(&self, work: &ProtocolObject<dyn MTLCommandBuffer>, p: &Pass, key: &str, to: &Texture, (y, rows): (usize, usize)) -> Result<(), String> {

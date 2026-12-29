@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Checks apps/timeline from outside with data that we make: timeline.test on its sample, then no, broken and much data, a file that changes, the
+"""Checks examples/timeline from outside with data that we make: timeline.test on its sample, then no, broken and much data, a file that changes, the
 whole way from session files to the picture, and round hours over both changes of summer time. The program is E2D or the one that make build made."""
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-APP = ROOT / "apps/timeline"
+APP = ROOT / "examples/timeline"
 bad = 0
 def ok(what, is_ok, more=""):
     global bad; bad += not is_ok

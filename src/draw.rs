@@ -171,7 +171,7 @@ impl Draw {
         ink.hash(&mut key);
         for v in [at.a, at.b, at.c, at.d, reach, w, wide.is_some() as u8 as f32, dash, q.left, q.top, q.right, q.bottom] { v.to_bits().hash(&mut key) }
         look.dash.iter().for_each(|d| d.to_bits().hash(&mut key));
-        (look.cap as u8).hash(&mut key);
+        (look.cap as u8, look.join as u8).hash(&mut key);
         let key = key.finish();
         let frame = self.frame;
         if !self.lights.contains_key(&key) {
@@ -384,7 +384,7 @@ fn pieces(c: &Canvas, l: &Laid, n: &Node, size: f32, paint: &dyn Fn(&Ink) -> Pai
 
 /// The paint of a line.
 pub fn stroke(mut p: Paint, wide: f32, look: &Look, dash: f32) -> Paint {
-    p.set_style(PaintStyle::Stroke).set_stroke_width(wide).set_stroke_cap(look.cap).set_stroke_join(PaintJoin::Round);
+    p.set_style(PaintStyle::Stroke).set_stroke_width(wide).set_stroke_cap(look.cap).set_stroke_join(look.join).set_stroke_miter(10.0);
     if !look.dash.is_empty() { p.set_path_effect(PathEffect::dash(&look.dash, dash)); }
     p
 }
@@ -398,6 +398,7 @@ pub struct Look {
     pub glow: Option<(Option<Ink>, f32, f32)>,
     pub dash: Vec<f32>,
     pub cap: PaintCap,
+    pub join: PaintJoin,
     pub blend: Option<BlendMode>,
 }
 

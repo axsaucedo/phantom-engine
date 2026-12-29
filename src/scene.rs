@@ -2,14 +2,14 @@
 use crate::draw::{self, Draw, Ink, Laid, Look, Pic, Piece};
 use crate::spin;
 use serde_json::{Map, Value};
-use skia_safe::{BlendMode, Contains, PaintCap, Path, PathBuilder, RRect, Rect};
+use skia_safe::{BlendMode, Contains, PaintCap, PaintJoin, Path, PathBuilder, RRect, Rect};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::SystemTime;
 
 const COMMON: &str = "id type x y rotation scale pivot alpha visible blend children interactive draggable glow animate transition spin data";
-const SHAPE: &str = "fill stroke strokeWidth dash dashOffset lineCap";
+const SHAPE: &str = "fill stroke strokeWidth dash dashOffset lineCap lineJoin";
 const TYPES: [(&str, &str); 13] = [
     ("group", "width height clip"),
     ("rect", "width height radius"),
@@ -26,7 +26,7 @@ const TYPES: [(&str, &str); 13] = [
     ("particles", "rate burst stretch life speed direction spread gravity size sizeEnd color colorEnd width height"),
 ];
 /// Of the root only.
-const ROOT: &str = "width height background fps soft foot typing";
+const ROOT: &str = "width height background fps foot typing";
 
 /// The numbers that "animate" and "transition" can move, by place in Node::n. A scale has two, so the last is its second.
 const MOVES: [&str; 20] = ["x", "y", "rotation", "scale", "alpha", "width", "height", "radius", "r", "rx", "ry", "strokeWidth", "dashOffset", "fontSize", "x1", "y1", "x2", "y2", "start", "end"];
@@ -176,7 +176,6 @@ pub struct Scene {
     pub fps: f32,
     /// What the line at the bottom of the pane says, in place of the time of a frame and the key that ends.
     pub foot: Option<String>,
-    pub soft: bool,
     /// Whether a text is typed, so that letters are no keys of the row below.
     pub typing: bool,
     pub background: Ink,
@@ -216,7 +215,7 @@ fn short(v: &Value) -> String {
 
 impl Scene {
     pub fn new() -> Scene {
-        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, foot: None, soft: false, typing: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new(), step: 0 }
+        Scene { nodes: vec![], ups: vec![], ends: vec![], size: (1600.0, 1000.0), pane: (1600.0, 1000.0), follows: true, fps: 0.0, foot: None, typing: false, background: draw::ink(&"#0d0718".into()).unwrap(), images: HashMap::new(), mouse: (0.0, 0.0), wrong: String::new(), step: 0 }
     }
 
     /// Takes a new scene. One with a mistake is not taken, and what is wrong is said.
@@ -262,7 +261,6 @@ impl Scene {
         self.follows = !o.contains_key("width") && !o.contains_key("height");
         self.foot = o.get("foot").and_then(Value::as_str).map(|s| s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect());
         self.fps = o.get("fps").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 60.0) as f32;
-        self.soft = o.get("soft").and_then(Value::as_bool).unwrap_or(false);
         self.typing = o.get("typing").and_then(Value::as_bool).unwrap_or(false);
         Ok(())
     }
@@ -347,10 +345,10 @@ impl Scene {
             let numbers = |x: &Value, least: usize, most: usize| x.as_array().is_some_and(|a| (least..=most).contains(&a.len()) && a.iter().all(|v| v.as_f64().is_some_and(|v| v.abs() <= MOST)));
             let want = match k.as_str() {
                 "text" => ("a text, or a list of texts and pieces", x.is_string() || x.is_array()),
-                "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "fontFamily" | "foot" => ("a text", x.is_string()),
+                "id" | "type" | "d" | "src" | "code" | "align" | "blend" | "lineCap" | "lineJoin" | "fontFamily" | "foot" => ("a text", x.is_string()),
                 "children" | "points" => ("a list", x.is_array()),
                 "dash" => ("a list of numbers from 0 to 100000, such as [12, 8], and not all 0", numbers(x, 0, 1000) && x.as_array().unwrap().iter().all(|v| v.as_f64() >= Some(0.0)) && (x.as_array().unwrap().is_empty() || x.as_array().unwrap().iter().any(|v| v.as_f64() > Some(0.0)))),
-                "visible" | "interactive" | "draggable" | "clip" | "soft" | "typing" | "spin" => ("true or false", x.is_boolean()),
+                "visible" | "interactive" | "draggable" | "clip" | "typing" | "spin" => ("true or false", x.is_boolean()),
                 "fill" | "stroke" | "background" => ("a colour or a gradient", x.is_string() || x.is_object() || x.is_number()),
                 "color" | "colorEnd" => ("a colour, since sparks have no gradient", x.is_string() || x.is_number()),
                 "scale" => ("a number or [x, y], up to 100000", x.is_number() || numbers(x, 2, 2)),
@@ -370,6 +368,7 @@ impl Scene {
         if let Some(a) = text("fontFamily").filter(|a| *a != "mono") { return Err(say(format!("\"fontFamily\" cannot be \"{a}\". It is \"mono\", for letters of one width, or left out"))) }
         if let Some(a) = text("align").filter(|a| !["left", "center", "right", "start", "middle", "end"].contains(a)) { return Err(say(format!("\"align\" cannot be \"{a}\". It is one of: left center right"))) }
         let cap = match text("lineCap") { None | Some("round") => PaintCap::Round, Some("butt") => PaintCap::Butt, Some("square") => PaintCap::Square, Some(c) => return Err(say(format!("\"lineCap\" cannot be \"{c}\". It is one of: round butt square"))) };
+        let join = match text("lineJoin") { None | Some("round") => PaintJoin::Round, Some("miter") => PaintJoin::Miter, Some("bevel") => PaintJoin::Bevel, Some(j) => return Err(say(format!("\"lineJoin\" cannot be \"{j}\". It is one of: round miter bevel"))) };
 
         // Its numbers, with those that nobody gave.
         let mut n = [f32::NAN; 21];
@@ -451,7 +450,7 @@ impl Scene {
             id: text("id").unwrap_or("").into(), v, kind, n, anims, glides: vec![], since: 0.0, path, pic, values, pieces: Rc::new(pieces), words: words.into(),
             pivot: o.get("pivot").and_then(Value::as_array).map_or((0.0, 0.0), |a| (a[0].as_f64().unwrap() as f32, a[1].as_f64().unwrap() as f32)),
             visible: is("visible").unwrap_or(true), drags: is("draggable").unwrap_or(false), hears: is("interactive").unwrap_or(false) || is("draggable").unwrap_or(false), clips: is("clip").unwrap_or(false), spins: is("spin").unwrap_or(false),
-            look: Look { fill, stroke, glow, dash, cap, blend: text("blend").map(draw::blend).transpose().map_err(say)? },
+            look: Look { fill, stroke, glow, dash, cap, join, blend: text("blend").map(draw::blend).transpose().map_err(say)? },
         })
     }
 

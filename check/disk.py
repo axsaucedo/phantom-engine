@@ -3,7 +3,7 @@
 import shutil
 from lib import *
 
-APP = ROOT / "apps/disk"
+APP = ROOT / "examples/disk"
 made = ROOT / "tmp/disk-made.json"   # the test writes to this very copy
 shutil.copy(APP / "made.json", made)
 words = (APP / "disk.test").read_text()

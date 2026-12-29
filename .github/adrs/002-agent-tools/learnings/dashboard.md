@@ -35,7 +35,7 @@ It shows your real sessions. `Tab` or `q` closes it.
 | A change every second | 5.9 | 44.1 | **38** | 32 |
 | A hand that drags the map | 20.1 | 83.7 | **64** | 39, and nothing moved |
 
-**On an ordinary day it is between the first two lines.** With 29 of your sessions open there was something new about every 30 seconds, counted over three minutes in the morning of 27 December.
+**On an ordinary day it is between the first two lines.**
 
 ### How the marks turn for so little
 
@@ -56,7 +56,7 @@ The first round is drawn whole, and the cells under the marks are kept. From the
 
 All of that is gone. Now one thing turns: the mark of who works. Everything else moves once when it changes and then rests in its colour: a new state turns its sign in, and the light round the card swells once. A new word only fades in.
 
-**How sure is this?** Each number is the middle of two turns of 20 seconds, in a real Ghostty window of 2704 by 1698 pixels, behind all others. The turns differ by 6 at most, and by 1 without the hand. The three ways that are not built were measured for 10 seconds, twice, on a busier Mac. The load of the Mac was 30 to 64, since other work was running. The list came from a file, so add about 0.5 for asking ph every two seconds.
+**How sure is this?** Each number is the middle of two turns of 20 seconds, in a real Ghostty window, behind all others. The turns differ by 6 at most, and by 1 without the hand. The three ways that are not built were measured for 10 seconds, twice, on a busier Mac. Other work was running. The list came from a file, so add about 0.5 for asking ph every two seconds.
 
 ## How fast is it there?
 

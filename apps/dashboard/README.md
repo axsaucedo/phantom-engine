@@ -14,7 +14,7 @@ The map paints no ground of its own, so the terminal's ground and its wallpaper 
 
 A session keeps its place. Only when somebody begins or ends to wait does the order change, in a glide of 200 ms.
 
-When the pane is full, first who rests becomes a slim line, then as many of one parent as the pane has no room for fold into one line ("5 rest"), which names them under the pointer and opens by a click or Enter, then all others become lines, then a question gets shorter. Room that is left after a step goes back to the first sessions from the top. 40 sessions fit so at 105x61 and 84x49. Beyond that the wheel and Page Up and Page Down move the map. A family deeper than the pane is wide goes on below its parent.
+When the pane is full, first who rests becomes a slim line, then as many of one parent as the pane has no room for fold into one line ("5 rest"), which names them under the pointer and opens by a click or Enter, then all others become lines, then a question gets shorter. Room that is left after a step goes back to the first sessions from the top. 40 sessions fit so in a pane of about 85 by 50 cells. Beyond that the wheel and Page Up and Page Down move the map. A family deeper than the pane is wide goes on below its parent.
 
 ## Start it
 

@@ -44,7 +44,7 @@ What each must do. They are written by fresh agents from the page alone.
 
 ## For every project
 
-- It is used for real, by the owner, at any size of pane: 149 by 49 cells, 211 by 60, 100 by 30, 60 by 40 and a tall narrow one. Nothing is cut off, overlaps or is too small to read at any of them. A pane that is resized or zoomed keeps the place where he is.
+- It is used for real, by the owner, at any size of pane: wide, middling, small, and tall and narrow. Nothing is cut off, overlaps or is too small to read at any of them. A pane that is resized or zoomed keeps the place where he is.
 - It works with real data of any size, with none, with broken data and with names of every kind (long, Arabic, emoji, control characters).
 - It rests when nothing happens. It never writes to what it shows.
 - It looks finished: neon on dark purple as the page says, things glide in 200 ms, and amber, green and red mean waiting, done and failed and nothing else.

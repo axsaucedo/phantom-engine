@@ -79,7 +79,7 @@ try:
     if not (T / "size").exists():
         raise SystemExit("nothing runs in the window: " + ((T / "inside.log").read_text() if (T / "inside.log").exists() else "the program never started"))
     server = int(subprocess.run(["/usr/bin/pgrep", "-x", "WindowServer"], capture_output=True, text=True).stdout.split()[0])
-    config(True); os.kill(pid, 31); time.sleep(2)   # with the shader of ph, as the owner has it
+    config(True); os.kill(pid, 31); time.sleep(2)   # with the shader of ph
     live = T / "live.json"
     (T / "left.py").write_text("import time\nfor i in range(40): print('  a line of the talk with the phantom,', i)\ntime.sleep(3000)\n")
     keys = os.open(T / "keys", os.O_RDWR | os.O_NONBLOCK)

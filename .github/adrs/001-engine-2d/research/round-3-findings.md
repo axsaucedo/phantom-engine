@@ -129,7 +129,7 @@ A shader does the same sums, but the graphics card does them for thousands of pi
 
 ## What Ghostty spends
 
-One window of our own, about the size of yours, behind it, with its own ph and config. It was open three times, one after the other, for about 8 minutes in all, and was never in front, in 873 looks at two a second. It is closed. The middle of 3 turns, at a load of 23 to 51, in percent of one core, and of the graphics card.
+One window of our own, behind the others, with its own ph and config. It was open three times, one after the other, for about 8 minutes in all, and was never in front, in 873 looks at two a second. It is closed. The middle of 3 turns, at a load of 23 to 51, in percent of one core, and of the graphics card.
 
 | | Ghostty's processor | its share of the card | the same with ph's shader |
 |---|---|---|---|

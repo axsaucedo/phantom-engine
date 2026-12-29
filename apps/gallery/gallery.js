@@ -118,30 +118,12 @@ PAGES.Link = w => sheet("Who started whom. It has the colour of what it leads to
     const next = () => { b.state = l.state = following(l.state); l.pulse(); };
     return [free(inner, 160, [l, a, b], "table"), ui.row([ui.button("Another state", { id: "next", does: next }), ui.button("Let its lights run", { id: "pulse", does: () => l.pulse() }), quiet("Drag basket")], { align: 0.5 })];
   }, 'const l = ui.link(shop, basket, {\n  state: "working" });\ngroup.add(l, shop, basket);\nbasket.to({ x: 600 });\nl.pulse();')]);
-PAGES.Orb = w => {
-  const cw = Math.floor((w - 1.5 * 5 * s()) / 6);
-  return sheet("The one that all others belong to. It stands still, and turns for a moment when something happens.", [
-    grid(w, 6, KINDS.map(state => [ui.orb({ size: Math.floor(cw / 0.8), state }), STATES[state]])),
-    pair(w, inner => {
-      const o = ui.orb({ id: "the-orb", size: 360, width: inner, state: "working", says: "Reads what the parser has written", waits: 3 });
-      return [o, ui.row([ui.button("Another mood", { id: "next", does: () => { o.state = following(o.state); o.pulse(); } }), ui.button("Let it turn", { id: "pulse", does: () => o.pulse() })])];
-    }, 'const o = ui.orb({\n  state: "working",\n  says: "Reads what is new",\n  waits: 3,\n});\no.state = "done";\no.pulse();')]);
-};
-const SHOP = [{ name: "basket", state: "blocked", age: 47 }, { name: "checkout", state: "working", says: "Writes the last page", parent: "basket" }, { name: "stock", state: "idle" }];
-PAGES.Board = w => sheet("A project, with its sessions as lines. A step to the right is one that the line above it started.", [
-  grid(w, 3, [[{ title: "shop", items: SHOP }, "at rest"], [{ title: "parser", items: [{ name: "grammar", state: "asking", age: 6 }, { name: "errors", state: "error", says: "3 errors are left", parent: "grammar" }, { name: "notes", state: "done", says: "22 examples", parent: "errors" }] }, "one below the other"], [{ title: "atlas", items: [{ name: "a-name-that-is-longer-than-the-board", state: "working" }, { name: "tiles", state: "working", says: "Cuts the map in 4096 tiles, 60 of 100 are done" }], height: 252 }, "a long text"]]
-    .map(([o, words]) => [ui.board({ width: Math.floor((w - 3 * s()) / 3), ...o }), words])),
-  pair(w, inner => {
-    const said = quiet("A click or the arrows choose a line"), it = ui.board({ id: "shop", width: inner, title: "shop", items: SHOP, onChoose: p => { said.value = p.name + " is chosen"; } });
-    return [it, ui.row([ui.button("Another state", { id: "next", does: () => { it.items = it.items.map((p, i) => i === 1 ? { ...p, state: following(p.state), says: SAID[following(p.state)], age: ages(following(p.state)) } : p); } }), said], { align: 0.5 })];
-  }, 'ui.board({ title: "shop", items: [\n  { name: "basket", state: "blocked",\n    age: 47 },\n  { name: "checkout",\n    state: "working",\n    parent: "basket" },\n], onChoose: p => open(p) });')]);
-PAGES["Mark and age"] = w => sheet("The sign of a state, and how long somebody has waited for you.", [
+PAGES.Mark = w => sheet("The sign of a state. Only the one that works turns.", [
   grid(w, 6, KINDS.map(state => [ui.mark(state, { size: s() * 2 }), STATES[state]])),
-  grid(w, 6, [[0, "less than a minute"], [6, "minutes"], [132, "hours"], [2900, "days"], ["since noon", "in your words"]].map(([age, words]) => [ui.waits(age), words])),
   pair(w, () => {
-    const it = ui.mark("working", { id: "the-mark", size: s() * 3 }), age = ui.waits(58);
-    return [ui.row([it, ui.button("Another state", { id: "next", does: () => { it.state = following(it.state); } })], { align: 0.5 }), ui.row([age, ui.button("A minute later", { id: "later", does: () => { age.age++; } })], { align: 0.5 })];
-  }, 'const m = ui.mark("working");\nm.state = "done";\n\nconst w = ui.waits(58);\nw.age = 59;')]);
+    const it = ui.mark("working", { id: "the-mark", size: s() * 3 });
+    return [ui.row([it, ui.button("Another state", { id: "next", does: () => { it.state = following(it.state); } })], { align: 0.5 })];
+  }, 'const m = ui.mark("working");\nm.state = "done";')]);
 PAGES.Counts = w => sheet("How many stand how, in one row. What nobody is in is left out.", [
   grid(w, 2, [[{ blocked: 4, asking: 1, error: 1, done: 4, working: 12, idle: 4 }, "all there are"], [{ working: 3, idle: 1 }, "nobody waits"], [{ blocked: 1 }, "only one"], [{ blocked: 128, working: 1024 }, "very many"]].map(([n, words]) => [ui.counts(n, { style: { size: Math.round(s() * 1.15) } }), words]), { room: 2 }),
   pair(w, () => {
@@ -183,7 +165,7 @@ PAGES["At a glance"] = w => {
       card("Link", [both(inner, "asking", 0.44)])]),
     line([card("Dialog", [ui.dialog(ask({ show: "rest", width: inner }))]), card("Panel and layout", [ui.row([block("Side", { width: 80 }), ui.column([block("Top", { grow: 1 }), block("The rest", { grow: 1 })], { grow: 1, gap: 10 })], { gap: 10 })]),
       card("The look", [ui.row(Object.entries(LOOKS.main).slice(1, 3).map(([name, main]) => ui.button(name, { show: "rest", main: true, grow: 1, style: { main } }))), ui.row([0, 10, 23].map(radius => ui.button("Aa", { show: "rest", grow: 1, style: { radius } })))]),
-      card("Counts", [ui.counts({ blocked: 4, done: 2, working: 5 }), ui.counts({ error: 1, idle: 3 }), ui.waits(132)])]),
+      card("Counts", [ui.counts({ blocked: 4, done: 2, working: 5 }), ui.counts({ error: 1, idle: 3 })])]),
   ], { gap })]);
 };
 const grid3 = (w, parts) => { const gap = s() * 1.5; return ui.row(parts.map(p => ui.column([p], { width: Math.floor((w - 2 * gap) / 3) })), { gap, align: 0 }); };
@@ -193,7 +175,7 @@ function pair(w, live, lines) {
   return ui.row([ui.column([ui.panel(live(Math.floor(width - 2.4 * s())), { title: "Try it", grow: 1, gap: s(), pad: s() * 1.2 })], { width }), code(lines, width)], { gap, align: 0 });
 }
 
-const GROUPS = { "For applications": ["At a glance", "Button", "Text field", "List", "Table", "Menu", "Dialog", "Panel and layout", "Label", "The look"], "For maps": ["Session", "Link", "Orb", "Board", "Mark and age", "Counts", "A map"] }, names = Object.values(GROUPS).flat();
+const GROUPS = { "For applications": ["At a glance", "Button", "Text field", "List", "Table", "Menu", "Dialog", "Panel and layout", "Label", "The look"], "For maps": ["Session", "Link", "Mark", "Counts", "A map"] }, names = Object.values(GROUPS).flat();
 const sides = Object.values(GROUPS).map((items, i) => ui.list({ id: ["pages", "map-pages"][i], items, at: i ? -1 : 0, onSelect: turn, style: { size: 22 } })), all = ui.row([], { pad: 32, gap: 40, align: 0 });
 function turn(name) { ui.focus(null); for (const l of sides) l.at = l.items.indexOf(name); if (name !== page) { page = name; build(); } }
 const step = d => turn(names[Math.max(0, Math.min(names.length - 1, names.indexOf(page) + d))]);
