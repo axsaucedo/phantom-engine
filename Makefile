@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test test-examples lint film clean install start serve tests
+.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test test-plain test-timed test-examples lint film clean install start serve tests
 
 install: setup
 start serve: run
@@ -40,22 +40,27 @@ gallery: build ## the components of the library to look at and to try, page by p
 monitor: build ## a made build as it happens. For yours: python3 <this folder>/examples/monitor/monitor.py -j4 TARGET, in its folder
 	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/examples/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/examples/monitor/demo.mk) || :
 
-CHECKS := guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory snake ui map spin ground gallery
-TIMED := full pace glide tears spin_ph projects dashboard
+CHECKS := guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory ui map spin ground gallery
+TIMED := full pace glide tears spin_ph projects dashboard snake
 EXAMPLES := monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers
+# Those of the examples run too if src/ or lib/ differs from main.
+SAME := git -C $(CURDIR) diff --quiet main -- src lib
 
-# The first list two at a time, and the second, which measures time, one by one.
-define check
-printf '%s\n' $(1) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1; \
-	for c in $(2); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done
-endef
+# Two at a time, for those that measure no time, and one by one for those that do.
+two = printf '%s\n' $(1) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1;
+one = for c in $(1); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done;
 
-test: build ## all checks, each of which drives the real program from outside, in about ten minutes: make test, or C=guard for one of them. Those of the examples run too if src/ or lib/ differs from main
-	@bad=0; $(call check,$(or $(C),$(CHECKS)),$(if $(C),,$(TIMED))); \
-	$(if $(C),,git -C $(CURDIR) diff --quiet main -- src lib || { $(call check,$(EXAMPLES),timeline); };) exit $$bad
+test: build ## all checks, each of which drives the real program from outside, in about 15 minutes: make test, or C=guard for one of them. It is test-plain and then test-timed
+	@bad=0; $(if $(C),$(call two,$(C)),$(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; $(call one,$(TIMED)) $(SAME) || { $(call one,timeline) };) exit $$bad
+
+test-plain: build ## the checks that measure no time. They can run beside other work
+	@bad=0; $(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; exit $$bad
+
+test-timed: build ## the checks that measure time, one by one. They need a quiet machine and normal priority
+	@bad=0; $(call one,$(TIMED)) $(SAME) || { $(call one,timeline) }; exit $$bad
 
 test-examples: build ## the checks of the examples
-	@bad=0; $(call check,$(EXAMPLES),timeline); exit $$bad
+	@bad=0; $(call two,$(EXAMPLES)) $(call one,timeline) exit $$bad
 
 lint: ## clippy, and every warning is a mistake
 	@sh $(CURDIR)/build.sh clippy -- -D warnings

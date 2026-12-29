@@ -22,9 +22,69 @@ for long in (5, 6, 7, 12):
     jump = max(abs(int(a[x][k:k + 2], 16) - int(b[x][k:k + 2], 16)) for a, b in zip(hues, hues[1:]) for x in a if x in b for k in (1, 3, 5))
     ok("  and no place of it jumps to another colour", jump < 20, jump)
 
+# The shadow, seen in the picture itself on a green ground: beside a body that runs up it is as narrow at the thin places as at the thick ones, where it is 0.05 of a cell.
+def patches(long):
+    """How far the shadow stands out on the wider side, in cells, at each tenth of a cell from the head to the tail."""
+    t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / f"shadow-{long}.json")
+    said = t.ask("size 60x25", "wait 200", f"js g.cols = 17, g.rows = 12, g.body = Array.from({{ length: {long} }}, (_, i) => [8, 2 + i]), g.way = [0, -1], g.berry = [1, 10], ground.visible = false, light.alpha = 0, stage.background = '#00ff00', says.text = '', plate.visible = false, layout(), [field.x, field.y, k]", "wait 300")
+    x, y, k = json.loads([l for l in said if l.startswith("js: ")][0][4:]); a = t.shot(); t.end(); out = []
+    for i in range(int((long - 1.3) * 10)):
+        row = a[round(y + (3.0 + i / 10) * k), round(x + 7.6 * k):round(x + 9.4 * k)]; body = [j for j, p in enumerate(row) if max(p[0], p[2]) > 120]; dark = [j for j, p in enumerate(row) if p.max() < 90]
+        if body: out.append(max(sum(j < body[0] for j in dark), sum(j > body[-1] for j in dark)) / k)
+    return out
+for long in (5, 6, 9):
+    out = patches(long); ok(f"a snake of {long} has no black patches beside it", len(out) > 30 and max(out) < 0.08, [round(v, 2) for v in out])
+
 t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "card.json"); t.ask("wait 300", "key ArrowRight")
 seen = [json.loads(l[4:]) for _ in range(12) for l in t.ask("wait 16", "js [plate.alpha, says.text]") if l.startswith("js: ")]; t.end()
 ok("the card is gone in a tenth of a second, and is never seen empty", seen[5][0] == 0 and all(a == 0 or s for a, s in seen), seen)
+
+# What was eaten runs through the body as a knot: towards the tail on the ground too, never wider than the body where it bends, smaller towards the tail, and gone while the body is still thick.
+KNOT = """js (() => { const n = knots.children[0], h = headAt(); if (!n || !n.visible) return [g.score, null, h[0], h[1], 0, 0]; const p = n.children?.at(-1), v = p && p.d.replace(/[MQ]/g, " ").trim().split(/[ ,]+/).map(Number);
+  return [g.score, p ? p.strokeWidth : 2 * n.r, h[0], h[1], p ? (v[0] + v.at(-2)) / 2 : n.x, p ? (v[1] + v.at(-1)) / 2 : n.y]; })()""".replace("\n", "")
+def knot(body, way, berry, frames):
+    f = d / "knot.json"; f.write_text(json.dumps({"best": 9, "game": {"cols": 30, "rows": 14, "body": body, "way": way, "score": 5, "grow": 0, "berry": berry, "spark": None, "eaten": 1}}))
+    t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", f); t.ask("wait 200", 'js mode = "ready", 1', "key " + ("ArrowUp" if way[1] else "ArrowRight"))
+    rows = [json.loads(l[4:]) for _ in range(frames) for l in t.ask("wait 16", KNOT) if l.startswith("js: ")]; t.end(); return [r for r in rows if r[0] == 6]
+rows = knot([[13 - i, 7] for i in range(13)], [1, 0], [14, 7], 130); there = [r for r in rows if r[1]]; x = [r[4] for r in there][6:]; tail = there[-1][2] - 14
+ok("a knot runs to the tail while the snake runs on", len(x) > 30 and x[0] - x[-1] > 1 and all(b < a for a, b in zip(x, x[1:])), x)
+wide = [r[1] for r in there]; top = wide.index(max(wide))
+ok("  it gets smaller, and is gone before the body gets thinner", 0.9 < max(wide) <= 1 and wide[-1] < 0.79 and all(b <= a for a, b in zip(wide[top:], wide[top + 1:])) and there[-1][4] - tail > 3.6 and rows[-1][1] is None, (max(wide), wide[-1], there[-1][4] - tail))
+# It eats on its way to the right, and the body bends twice behind it.
+rows = knot([[9, 7], [8, 7], *[[8, y] for y in range(8, 12)], *[[x, 11] for x in range(7, 0, -1)], *[[1, y] for y in range(10, 2, -1)]], [1, 0], [10, 7], 130)
+bends = [r for r in rows if r[1] and abs(r[4] - 8.5) < 0.5 and abs(r[5] - 7.5) < 0.5]; long = [r for r in rows if r[1] and abs(r[4] - 8.5) < 0.1 and 9 < r[5] < 10]
+ok("  in a turn it stays inside the body", max([r[1] for r in rows if r[1]]) > 0.9 and all(r[1] <= 0.77 for r in bends), [r[1] for r in bends])
+ok("  and is seen again behind it", max([r[1] for r in long] or [0]) > 0.85, [r[1] for r in rows])
+
+# Each arrow begins. For the one to the left nothing has moved yet, so the snake lies the other way round, and its head is where it was.
+for key, way in (("ArrowLeft", [-1, 0]), ("h", [-1, 0]), ("a", [-1, 0]), ("ArrowUp", [0, -1]), ("ArrowDown", [0, 1]), ("ArrowRight", [1, 0])):
+    (d / "begins.json").unlink(missing_ok=True); t = Test(APP / "snake.js", "--alone", "--seed", "5", "--save", d / "begins.json")
+    was, now, then = [json.loads(l[4:]) for l in t.ask("size 60x25", "wait 300", "js [mode, g.way, headAt(), g.body.length]", f"key {key}", "wait 16", "js [mode, g.way, headAt(), g.body.length]", "wait 600", "js [mode, g.way, headAt(), g.body.length]") if l.startswith("js: ")]; t.end()
+    ok(f"{key} begins", now[:2] == then[:2] == ["play", way] and now[3] == 5 and max(abs(a - b) for a, b in zip(was[2], now[2])) < 0.3 and sum((b - a) * w for a, b, w in zip(was[2], then[2], way)) > 1.5, (was, now, then))
+
+# The card hides nothing: neither what is drawn of the snake nor what is to be eaten, in every size of a pane. A body is 0.43 of a cell to each side of its middle, a head 0.52 and a berry 0.4.
+HIDDEN = """js (() => { const r = plate.children[0], s = plate.scale, on = (c, by) => { const x = field.x + (c[0] + 0.5) * k, y = field.y + (c[1] + 0.5) * k; return x + by * k > plate.x + r.x * s && x - by * k < plate.x + (r.x + r.width) * s && y + by * k > plate.y + r.y * s && y - by * k < plate.y + (r.y + r.height) * s; };
+  return [says.text, plate.alpha, g.body.filter(c => on(c, 0.43)).length, [g.body[0], g.berry, g.spark].filter(c => c && on(c, 0.52)).length, r.width * s <= stage.width]; })()""".replace("\n", "")
+SIZES = ("60x25", "60x41", "100x31", "105x45", "211x61")
+def hidden(text, seed, size, *more):
+    f = d / "hidden.json"; f.unlink(missing_ok=True)
+    if text: f.write_text(text)
+    t = Test(APP / "snake.js", "--alone", "--seed", seed, "--save", f); a = json.loads(t.ask(f"size {size}", *more, "wait 300", HIDDEN)[-1][4:]); t.end(); return a
+def winds(cols, rows, long, every):
+    """A made snake that goes to and fro in every so manieth row, as one looks after a long game."""
+    body, x, y, by = [], 1, rows - 2, 1
+    while len(body) < long:
+        body.append([x, y])
+        if (x == cols - 2 and by > 0) or (x == 1 and by < 0):
+            for _ in range(every): y -= 1; body.append([x, y])
+            by = -by
+        x += by
+    return json.dumps({"best": 30, "game": {"cols": cols, "rows": rows, "body": body[:long][::-1], "way": [body[long - 1][i] - body[long - 2][i] for i in (0, 1)], "score": 20, "grow": 0, "berry": [cols // 2, 1], "spark": None, "eaten": 20}})
+for what, rows in (("the first picture", [hidden(None, s, z) for s in "123" for z in SIZES]), ("a pause", [hidden(None, s, z, "key ArrowUp", "wait 500", "key Space") for s in "12" for z in SIZES]), ("a game that comes back", [hidden(winds(17, 13, 40, 5), "1", z) for z in SIZES])):
+    ok(f"the card hides nothing: {what}", all(r[0] and r[1] == 1 and r[2:] == [0, 0, True] for r in rows), rows)
+rows = [hidden(winds(17, 13, 80, 2), "1", z) for z in SIZES]
+ok("  and where a long body leaves no room, still not the head and the berry", all(r[3] == 0 and r[4] for r in rows), rows)
+ok("  and it goes below the field if the pane has room there", rows[1][2] == 0, rows[1])
 
 save.unlink(missing_ok=True)
 def start(*more): p = Pane(APP / "snake.js", "--alone", "--seed", "5", "--save", save, *more, cols=105, rows=46, cell=(16, 33)); p.go(8, b"\x1b_Ga=T"); p.go(0.5); return p

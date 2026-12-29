@@ -38,7 +38,6 @@ function step() {
   g.body.unshift(to);
   if (g.grow > 0) g.grow--; else g.body.pop();
   part -= 1;
-  bulges = bulges.map(b => b + 1).filter(b => b < g.body.length);
   if (g.spark && --g.spark[2] <= 0) g.spark = null;
   const ate = same(to, g.berry) ? 1 : g.spark && same(to, g.spark) ? 3 : 0;
   if (ate) {
@@ -74,7 +73,9 @@ const bow = ([a, b, c], t) => [0, 1].map(k => (1 - t) ** 2 * a[k] + 2 * t * (1 -
 const cut = ([a, b, c], t0, t1) => { const p = bow([a, b, c], t0), q = bow([a, b, c], t1); return [p, [0, 1].map(k => mix(mix(a[k], b[k], t0), mix(b[k], c[k], t0), t1)), q]; };
 const headAt = () => bow(curve(0), clamp(part, 0, 1));
 const heading = () => { const c = curve(0), a = bow(c, clamp(part - 0.03, 0, 1)), b = bow(c, clamp(part + 0.03, 0, 1)); return Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; };
-const along = d => { const i = Math.floor(d + 1 - part), t = part - d + i; return i < g.body.length ? bow(curve(i), clamp(t, 0, 1)) : null; };
+// The body between two places on it, counted in cells from the head on, and how long all of it is.
+const total = () => g.body.length - 1 + (g.grow ? part : 0);
+function stretch(a, b) { let s = "", m = true; for (let i = Math.min(g.body.length - 1, Math.ceil(b - part)); i >= 0 && i >= a - part; i--) { const t0 = clamp(part + i - b, 0, 1), t1 = clamp(part + i - a, 0, i ? 1 : part); if (t1 > t0) { s += d(cut(curve(i), t0, t1), m); m = false; } } return s || "M0 0"; }
 
 // ---- what is seen
 const GROUND = `void mainImage(out vec4 o, in vec2 p) {
@@ -92,7 +93,7 @@ const GROUND = `void mainImage(out vec4 o, in vec2 p) {
 const COLORS = [[255, 94, 135], [198, 92, 255], [150, 100, 255], [60, 140, 255], [0, 176, 255]], hue = t => { const x = clamp(t, 0, 0.999) * (COLORS.length - 1), i = Math.floor(x); return "#" + COLORS[i].map((v, k) => Math.round(mix(v, COLORS[i + 1][k], x - i)).toString(16).padStart(2, "0")).join(""); };
 const PIECES = 48, TAIL = 5;
 const field = stage.add(group({})), ground = field.add(shader({ code: GROUND, values: { cols: 1, rows: 1, hx: 0, hy: 0, fx: 0, fy: 0, rx: 0, ry: 0, age: 2, beat: 1, dead: 0 } })), frame = field.add(rect({ stroke: { type: "linear", x2: 1, y2: 1, stops: ["#00b0ff", "#ff5e87", "#a870ff"] }, strokeWidth: 3, radius: 18, glow: { size: 26, color: "#a870ff", strength: 0.5 } }));
-const world = field.add(group({})), light = world.add(path({ d: "M0 0", stroke: "#a870ff", strokeWidth: 0.5, glow: { size: 0.75, color: "#b06cff", strength: 0.75 } })), shade = world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85 })), pieces = Array.from({ length: PIECES }, () => world.add(path({ d: "M0 0", visible: false }))), knots = world.add(group({})), shine = world.add(path({ d: "M0 0", stroke: "#ffffff", alpha: 0.2 }));
+const world = field.add(group({})), light = world.add(path({ d: "M0 0", stroke: "#a870ff", strokeWidth: 0.5, glow: { size: 0.75, color: "#b06cff", strength: 0.75 } })), shade = world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85 })), thin = Array.from({ length: TAIL * 3 }, () => world.add(path({ d: "M0 0", stroke: "#06030d", alpha: 0.85, visible: false }))), knots = world.add(group({})), pieces = Array.from({ length: PIECES }, () => world.add(path({ d: "M0 0", visible: false }))), shine = world.add(path({ d: "M0 0", stroke: "#ffffff", alpha: 0.2 }));
 const berry = world.add(group({}, [circle({ r: 0.34, fill: "#ff5e87", glow: { size: 1, color: "#ff5e87" } }), circle({ x: -0.1, y: -0.12, r: 0.1, fill: "#ffffff", alpha: 0.75 })]));
 const spark = world.add(group({ visible: false }, [arc({ r: 0.46, start: -90, end: 270, stroke: "#00b0ff", strokeWidth: 0.07 }), polygon({ points: [[0, -0.32], [0.1, -0.1], [0.32, 0], [0.1, 0.1], [0, 0.32], [-0.1, 0.1], [-0.32, 0], [-0.1, -0.1]], fill: "#e8f7ff" })]));
 const eye = y => group({ x: 0.14, y }, [circle({ r: 0.15, fill: "#ffffff" }), circle({ r: 0.08, fill: "#12061f" })]);
@@ -103,13 +104,31 @@ const big = text({ text: "0", fontSize: 52, fontWeight: 700, fill: INK }), top_ 
 const plate = group({ alpha: 0 }, [rect({ x: -340, y: -70, width: 680, height: 140, radius: 20, fill: "#0d0718", alpha: 0.82, stroke: "#46307a", strokeWidth: 2 }), says, more]), asks = group({ visible: false }, [circle({ r: 13, fill: AMBER }), line({ x1: 0, y1: -6, x2: 0, y2: 1, stroke: "#160c28", strokeWidth: 4 }), circle({ y: 7, r: 2, fill: "#160c28" }), text({ x: 26, y: -17, text: "", fontSize: 26, fontWeight: 600, fill: AMBER })]);
 stage.add(big, top_, asks, plate, ring);
 
-let k = 40, age = 2, spot = [0, 0], clock = 0;
+let words = "", k = 40, age = 2, spot = [0, 0], clock = 0.5;
 function layout() {
   const W = stage.width, H = stage.height; k = Math.min((W - 40) / g.cols, (H - 108) / g.rows);
   const w = k * g.cols, h = k * g.rows; Object.assign(field, { x: (W - w) / 2, y: 84 + (H - 100 - h) / 2 });
   Object.assign(ground, { width: w, height: h }); Object.assign(frame, { x: -3, y: -3, width: w + 6, height: h + 6 }); Object.assign(ground.values, { cols: g.cols, rows: g.rows });
   world.scale = k; Object.assign(big, { x: field.x + 2, y: field.y - 72 }); Object.assign(top_, { x: field.x + w - 2, y: field.y - 48 });
-  Object.assign(plate, { x: W / 2, y: field.y + h / 2, scale: Math.min(1, (W - 20) / 700) }); draw();
+  if (says.text) place(); draw();
+}
+// The card stands where it hides nothing, as near to the middle as it can: with its words on one line, then on two, then smaller. If the body leaves no such room, it lies on as little of it as it can, and never on the head or on what is to be eaten.
+function place() {
+  const gone = mode === "over" && !g.won, dear = [...(gone ? [] : [g.body[0], next()]), g.berry, g.spark].filter(Boolean), W = stage.width, one = textWidth(words, 26);
+  const under = (list, x, y, w, h) => list.filter(c => Math.abs(c[0] + 0.5 - x) < w && Math.abs(c[1] + 0.5 - y) < h).length, steps = (size, half) => Array.from({ length: size }, (_, i) => size / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2)).filter((v, i) => !i || v > half + 0.3 && v < size - half - 0.3);
+  let at = null;
+  for (const small of [1, 0.72]) for (const text of one > 400 ? [words, textLines(words, 26, one * 0.6).map(l => words.slice(l.from, l.to).trim()).join("\n")] : [words]) {
+    if (at && !at.hides) break;
+    const lines = text.split("\n"), width = Math.max(textWidth(says.text, 40, 650), ...lines.map(l => textWidth(l, 26))) + 100, height = 106 + 34 * lines.length, scale = Math.min(small, (W - 20) / width), w = width * scale / 2 / k, h = height * scale / 2 / k;
+    // Beside and below the field there can be room too, when a game goes on in a pane of another form.
+    const left = stage.height - field.y - g.rows * k, beside = [...(field.x > width * scale + 20 ? [[-field.x / 2 / k, g.rows / 2]] : []), ...(left > height * scale + 30 ? [[g.cols / 2, g.rows + left / 2 / k]] : [])];
+    for (const [x, y] of [...steps(g.cols, w).flatMap(x => steps(g.rows, h).map(y => [x, y])), ...beside]) {
+      const hides = under(dear, x, y, w + 0.8, h + 0.8) * 1000 + (gone ? 0 : under(g.body, x, y, w + 0.6, h + 0.6)), far = 3 * Math.abs(x - g.cols / 2) + Math.abs(y - g.rows / 2);
+      if (!at || hides < at.hides || hides === at.hides && far < at.far) at = { hides, far, x, y, width, height, scale, text };
+    }
+  }
+  more.text = at.text; says.y = 22 - at.height / 2; more.y = 84 - at.height / 2;
+  Object.assign(plate.children[0], { x: -at.width / 2, y: -at.height / 2, width: at.width, height: at.height }); Object.assign(plate, { x: field.x + at.x * k, y: field.y + at.y * k, scale: at.scale });
 }
 const d = (c, move) => (move ? "M" + c[0].map(v => v.toFixed(3)) : "") + "Q" + c[1].map(v => v.toFixed(3)) + " " + c[2].map(v => v.toFixed(3));
 // The body from the head on: the first cell up to the head, the last one from where the tail is.
@@ -118,26 +137,35 @@ function draw() {
   const n = mode === "over" && !g.won ? Math.max(0, Math.ceil(g.at - dying * Math.max(26, g.at / 1.3))) : g.body.length, lines = [];
   for (let i = g.body.length - 1; i >= 0; i--) lines[i] = pieceOf(i);
   const some = (a, b, end) => { let s = "", m = true; for (let i = b - 1; i >= a; i--) { const line = end && i === b - 1 ? pieceOf(i, true) : lines[i]; if (line && i < n) { s += d(line, m); m = false; } } return s || "M0 0"; };
-  // Light, shadow and shine end where the body begins to get thinner. They move with it, so they end inside a cell and not at its side.
+  // Light and shine end where the body begins to get thinner. They move with it, so they end inside a cell and not at its side.
   const thick = some(0, Math.max(2, g.body.length - 3), true);
-  Object.assign(light, { d: thick, visible: n > 3 }); Object.assign(shade, { d: thick, strokeWidth: 0.86, visible: n > 0, y: 0.09 }); Object.assign(shine, { d: thick, strokeWidth: 0.1, x: -0.13, y: -0.15, visible: n > 0 });
+  Object.assign(light, { d: thick, visible: n > 3 }); Object.assign(shade, { d: stretch(0, Math.min(Math.max(0.05, total() - 3.6), n - 1 + part)), strokeWidth: 0.86, visible: n > 0, y: 0.09 }); Object.assign(shine, { d: thick, strokeWidth: 0.1, x: -0.13, y: -0.15, visible: n > 0 });
   // The last cells are drawn in thirds, each a little thinner, and all before them in as many pieces as there are colours to see.
   const long = g.body.length - TAIL, per = Math.max(1, Math.ceil(long / (PIECES - TAIL * 3)));
   pieces.forEach((p, j) => {
-    const t = j - (PIECES - TAIL * 3); p.visible = false;
+    const t = j - (PIECES - TAIL * 3); p.visible = false; if (t >= 0) thin[t].visible = false;
     if (t < 0) { const a = j * per, b = Math.min(long, a + per); if (a < Math.min(n, long)) Object.assign(p, { visible: true, d: some(a, b), stroke: hue((a + part - 0.5) / Math.max(12, g.body.length)), strokeWidth: 0.76 }); return; }
     const i = long + Math.floor(t / 3), end = 1 - (t % 3) / 3, u0 = end - 1 / 3, from = i === g.body.length - 1 && !g.grow ? part : 0;
     // The cell of the head belongs to the last ones too while the snake is short, and nothing of it is in front of the head.
     const u1 = i ? end : Math.min(end, part); if (i < 0 || i >= n || u1 <= Math.max(u0, from)) return;
     const left = g.body.length - i - 1 + (u0 + u1) / 2 - (g.grow ? 0 : part);
-    Object.assign(p, { visible: true, d: d(cut(curve(i), Math.max(u0, from), u1), true), stroke: hue((i + part - u1) / Math.max(12, g.body.length)), strokeWidth: 0.76 * clamp(0.2 + left * 0.22, 0.2, 1) });
+    const wide = clamp(0.2 + left * 0.22, 0.2, 1), line = d(cut(curve(i), Math.max(u0, from), u1), true);
+    Object.assign(p, { visible: true, d: line, stroke: hue((i + part - u1) / Math.max(12, g.body.length)), strokeWidth: 0.76 * wide });
+    // Its shadow gets thinner with it. Where the body is as thick as it gets, there is the one of the body.
+    if (wide < 1) Object.assign(thin[t], { visible: true, d: line, strokeWidth: 0.86 * wide, y: 0.09 * wide });
   });
-  // What was eaten goes through it as a knot.
-  while (knots.children.length < bulges.length) knots.add(circle({ r: 0.5 })); while (knots.children.length > bulges.length) knots.children.at(-1).remove();
-  bulges.forEach((b, j) => { const p = along(b + part), node = knots.children[j]; node.visible = !!p && n > b; if (p) Object.assign(node, { x: p[0], y: p[1], r: 0.38 + 0.16 * Math.max(0, 1 - (b + part) / 14), fill: hue((b + part) / Math.max(12, g.body.length)) }); });
+  // What was eaten runs through it as a knot: the body swells there, by strokes that get shorter and wider. It is flat in a turn, where it would look like a break, and gone before the body gets thinner.
+  while (knots.children.length < bulges.length) knots.add(group({}, Array.from({ length: 6 }, () => path({ d: "M0 0" })))); while (knots.children.length > bulges.length) knots.children.at(-1).remove();
+  bulges.forEach((b, j) => {
+    const node = knots.children[j], i = Math.floor(b + 1 - part), bent = c => { const p = g.body[c - 1] ?? next(), q = g.body[c + 1]; return q && g.body[c] && p[0] !== q[0] && p[1] !== q[1] ? 1 : 0; };
+    let swell = clamp(b / 0.8, 0, 1) * clamp((total() - 4.4 - b) / 3, 0, 1);
+    for (let c = Math.max(0, i - 2); c <= i + 2; c++) if (bent(c)) swell *= clamp((Math.abs(b - (part + c - 0.5)) - 0.9) / 0.8, 0, 1);
+    node.visible = swell > 0.02 && n > b + 1;
+    if (node.visible) node.children.forEach((p, l) => Object.assign(p, { d: stretch(Math.max(0, b - 0.75 * Math.cos((l + 1) / 7 * Math.PI / 2)), b + 0.75 * Math.cos((l + 1) / 7 * Math.PI / 2)), strokeWidth: 0.76 + 0.24 * swell * (l + 1) / 6, stroke: hue(b / Math.max(12, g.body.length)) }));
+  });
   const at = headAt(), turned = heading(), food = g.berry ? middle(g.berry) : at, look = Math.atan2(food[1] - at[1], food[0] - at[0]) - turned * Math.PI / 180, near = Math.hypot(food[0] - at[0], food[1] - at[1]);
   Object.assign(head, { x: at[0] + slip[0], y: at[1] + slip[1], rotation: turned, visible: n > 0, scale: near < 1.6 && mode === "play" ? 1.12 : 1 });
-  const shut = mode === "over" || clock % 4.3 < 0.12; for (const e of head.children.slice(2)) { e.scale = [1, shut ? 0.15 : 1]; Object.assign(e.children[1], { x: Math.cos(look) * 0.065, y: Math.sin(look) * 0.065 }); }
+  const shut = mode === "over" || mode === "play" && clock % 4.3 < 0.12; for (const e of head.children.slice(2)) { e.scale = [1, shut ? 0.15 : 1]; Object.assign(e.children[1], { x: Math.cos(look) * 0.065, y: Math.sin(look) * 0.065 }); }
   tongue.visible = mode === "play" && clock % 2.7 < 0.22;
   const beat = 1 + 0.14 * Math.sin(clock * 5); Object.assign(berry, { x: food[0], y: food[1], scale: beat, visible: !!g.berry });
   spark.visible = !!g.spark; if (g.spark) { Object.assign(spark, { x: g.spark[0] + 0.5, y: g.spark[1] + 0.5 }); spark.children[0].end = -90 + 360 * clamp((g.spark[2] - part) / 46, 0.01, 1); spark.children[1].rotation = clock * 90; }
@@ -159,7 +187,8 @@ function tick(t, dt) {
   if (mode === "count") { count -= dt; ring.end = -90 + 360 * clamp(1 - count / 0.9, 0.01, 1); if (count <= 0) { mode = "play"; ring.visible = false; } }
   else if (mode === "play") {
     // Right before a wall or its own body time is slow for a moment: long enough to turn, and not long enough to rest.
-    const slow = part > 0.2 && part < 0.42 && !queue.length && deadly(next()) ? 0.3 : 1; part += dt * speed() * slow;
+    const slow = part > 0.2 && part < 0.42 && !queue.length && deadly(next()) ? 0.3 : 1; const way = dt * speed() * slow; part += way;
+    bulges = bulges.map(b => b + way * 1.4).filter(b => b < total() - 4.4);
     if (part >= 1) step();
   } else if (mode === "over") {
     const was = Math.ceil(g.at - dying * Math.max(26, g.at / 1.3)); dying += dt; const now = Math.max(0, Math.ceil(g.at - dying * Math.max(26, g.at / 1.3)));
@@ -169,7 +198,7 @@ function tick(t, dt) {
   draw();
 }
 // The card goes at once when a game begins, and keeps its words until it is gone.
-function show(a, b) { if (a) { says.text = a; more.text = b; } says.y = -48; more.y = 14; plate.to({ alpha: a ? 1 : 0 }, a ? 200 : 60); }
+function show(a, b) { if (a) { says.text = a; words = b; place(); } plate.to({ alpha: a ? 1 : 0 }, a ? 200 : 60); }
 function pause() { if (mode !== "play" && mode !== "count") return; mode = "pause"; ring.visible = false; store(); show("Paused", "Space goes on. The game is kept, also when you quit"); run_(false); draw(); }
 function begin() { show("", ""); if (mode === "pause") { mode = "count"; count = 0.9; const h = headAt(); Object.assign(ring, { x: field.x + h[0] * k, y: field.y + h[1] * k, visible: true }); } else mode = "play"; run_(true); }
 function again() { fresh(); burned = 0; for (const c of [...sky.children]) c.remove(); mode = "ready"; layout(); begin(); }
@@ -177,7 +206,7 @@ on("key", e => {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, way = WAYS[key];
   if (key === "q") { if (mode === "play") pause(); store(); return quit(0); }
   if (key === "g" && asks.visible) return goTo();
-  if (way) { if (mode === "ready") { if (!same(way, [-came()[0], -came()[1]])) { begin(); turn(way); } } else if (mode === "pause") { begin(); turn(way); } else if (mode === "play" || mode === "count") turn(way); }
+  if (way) { if (mode === "ready") { if (same(way, [-1, 0])) { const [x, y] = g.body[0]; g.body = g.body.map((_, i) => [x - 1 + i, y]); g.way = way; } begin(); turn(way); } else if (mode === "pause") { begin(); turn(way); } else if (mode === "play" || mode === "count") turn(way); }
   else if (key === "Space" || key === "p" || key === "Enter") { if (mode === "play" || mode === "count") pause(); else if (mode === "over") { if (dying > 0.6) again(); } else begin(); }
 });
 
