@@ -98,9 +98,9 @@ A JavaScript file that e2d runs has all the rights of whoever runs it: it can st
 
 ## How it is checked
 
-There are 42 checks in `check/`. `make test` runs 33 of them, and the nine of the examples too when something in `src/` or `lib/` differs from main. It has two halves: `make test-plain` measures no time and can run beside other work, and `make test-timed` needs a quiet machine for some minutes. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
+There are 43 checks in `check/`. `make test` runs 34 of them, and the nine of the examples too when something in `src/` or `lib/` differs from main. It has two halves: `make test-plain` measures no time and can run beside other work, and `make test-timed` needs a quiet machine for some minutes. Each drives the real program from outside: in its test mode, in a pseudo terminal of its own, and four of them in a real ph of their own. Each says where its expected answers come from.
 
-The last full run is of 28 December 2026, with ph and phootprint there: all 42 passed, in one run of 14 minutes on a quiet machine.
+The last full run is of 28 December 2026, with ph and phootprint there: all 42 of that day passed, in one run of 14 minutes on a quiet machine.
 
 - Those of `make test-timed` can fail on a busy machine, so run them alone then.
 - `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and say "skip" without it. `disk_scan` needs phootprint.
