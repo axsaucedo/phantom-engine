@@ -56,4 +56,38 @@ js mode === "play" && g.score === 0 && g.body.length === 5
 js g.body = [[5, 5], [6, 5], [6, 6], [5, 6]], g.way = [0, 1], queue = [], g.grow = 0, !deadly(next())
 js g.grow = 1, deadly(next())
 js g.grow = 0, true
+# A key along the way it already goes is no turn, held or not, so it takes no place from the turns after it. And it is not kept for later: the snake never turns by itself
+js globalThis.lay = at => { Object.assign(g, { body: [8, 7, 6, 5, 4].map(x => [x, 7]), way: [1, 0], score: 0, grow: 0, berry: [0, 0], spark: null }); queue = []; part = at; slip = [0, 0]; return mode === "play"; }, lay(0.5)
+key ArrowRight
+key ArrowRight
+key ArrowRight
+key ArrowUp
+wait 300
+js same(g.way, [0, -1]) && same(came(), [0, -1])
+# the same early in a cell, where a turn counts at once
+js lay(0.1)
+key ArrowRight
+key ArrowUp
+wait 330
+js same(g.way, [0, -1]) && same(came(), [0, -1]) && g.body[0][0] === 8
+# nor is a turn back kept until it is none any more
+js lay(0.1)
+key ArrowLeft
+key ArrowUp
+wait 330
+js same(g.way, [0, -1]) && same(came(), [0, -1]) && g.body[0][0] === 8
+# After a held key two turns are both kept, and so are right, up and right, one right after the other
+js lay(0.5)
+key ArrowRight
+key ArrowRight
+key ArrowUp
+key ArrowLeft
+wait 450
+js same(g.way, [-1, 0]) && same(came(), [-1, 0]) && g.body[0][1] === 6
+js lay(0.1)
+key ArrowRight
+key ArrowUp
+key ArrowRight
+wait 330
+js same(g.way, [1, 0]) && same(came(), [1, 0]) && g.body[0][1] === 6
 key q

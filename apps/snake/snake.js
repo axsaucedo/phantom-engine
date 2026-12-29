@@ -30,7 +30,8 @@ function turn(w) {
   const from = came(), across = w[0] * from[0] + w[1] * from[1] === 0;
   // Early in a cell a turn still counts for this one, so that the hand is not one cell ahead of the snake.
   if (across && part < 0.42 && same(g.way, from)) { const was = headAt(); g.way = w; const is = headAt(); slip = [slip[0] + was[0] - is[0], slip[1] + was[1] - is[1]]; }
-  else if (queue.length < 2) queue.push(w);
+  // Only what goes across the way before it is a turn. A held key repeats the way that the snake already goes, and would take the place of the next turn or turn the snake later by itself.
+  else { const last = queue.at(-1) ?? g.way; if (queue.length < 2 && w[0] * last[0] + w[1] * last[1] === 0) queue.push(w); }
 }
 function step() {
   const to = next();
