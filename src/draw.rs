@@ -411,9 +411,15 @@ pub enum Pic {
 /// The most points of a picture, which is more than the largest cameras in common use make. They take 600 MB.
 const MOST: i64 = 150_000_000;
 
+/// Only of a file, since a device or a pipe that a scene names can go on for ever.
+fn bytes(file: &str) -> Result<Vec<u8>, String> {
+    if std::fs::metadata(file).is_ok_and(|m| !m.is_file()) { return Err(format!("\"src\" {file}: it is not a file")) }
+    std::fs::read(file).map_err(|e| format!("\"src\" {file}: {e}"))
+}
+
 impl Pic {
     pub fn read(file: &str) -> Result<Pic, String> {
-        let bytes = std::fs::read(file).map_err(|e| format!("\"src\" {file}: {e}"))?;
+        let bytes = bytes(file)?;
         let start = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).into_owned();
         if let Some(at) = start.find("<svg") {
             let dom = svg::Dom::from_bytes(&bytes, FontMgr::new()).map_err(|_| format!("\"src\" {file}: this SVG file cannot be read. Is it well formed?"))?;
@@ -436,7 +442,7 @@ impl Pic {
     }
     /// How large the picture in a file is. One of pixels says so at its start and is not unpacked for it.
     pub fn measure(file: &str) -> Result<(f32, f32), String> {
-        let bytes = std::fs::read(file).map_err(|e| format!("\"src\" {file}: {e}"))?;
+        let bytes = bytes(file)?;
         match Image::from_encoded(Data::new_copy(&bytes)) { Some(i) => Ok((i.width() as f32, i.height() as f32)), None => Pic::read(file).map(|p| p.size()) }
     }
     pub fn size(&self) -> (f32, f32) {

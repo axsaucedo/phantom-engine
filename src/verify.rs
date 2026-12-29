@@ -477,5 +477,7 @@ fn set(file: &str, path: &str, json: &str) -> Result<(), String> {
     *at = serde_json::from_str(json).unwrap_or_else(|_| json.into());
     // As a good program does it: nobody reads half a file.
     let new = format!("{file}.new");
+    // A link of that name, in a folder of a stranger, would be written through.
+    let _ = std::fs::remove_file(&new);
     std::fs::write(&new, serde_json::to_string_pretty(&all).unwrap()).and_then(|_| std::fs::rename(&new, file)).map_err(|e| format!("{file}: {e}"))
 }

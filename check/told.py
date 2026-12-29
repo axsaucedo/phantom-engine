@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every mistake is told, with its place. Expected: our own first law. Each case is a mistake that somebody made or that a fresh worker found, with words
 that the message must have. Then the other way round: what is right is not called wrong, and what a script finds is there."""
-import struct, time, zlib
+import json, os, struct, time, zlib
 from lib import *
 
 def told(what, code, *words, commands=("wait 50",), args=()):
@@ -163,4 +163,14 @@ t = Test(script("const c = canvas(); c.lineWidth = 80; c.strokeStyle = '#fff'; [
 a = t.shot(); lit = [[bool(a[round((300 - d) * 1.47), round((300 + i * 500 + d) * 1.47)].min() > 200) for d in (36, 25, 10)] for i in range(3)]
 ok("a canvas draws the corners that lineJoin names", lit == [[True, True, True], [False, True, True], [False, False, True]] and not t.wrong(), (lit, t.wrong())); t.end()
 told("a corner that is none", "stage.add(rect({ lineJoin: 'sharp' }));", '"lineJoin"', "sharp", "miter")
+(TMP / "kept.txt").write_text("mine")
+for name in ("set.json", "set.json.new"): (TMP / name).unlink(missing_ok=True)  # where set wrote through the link, both are links after it
+(TMP / "set.json").write_text('{"a": 1}')
+(TMP / "set.json.new").symlink_to(TMP / "kept.txt")
+test("", f"set {TMP / 'set.json'} a 2")
+ok("set writes through no link beside the file", ((TMP / "kept.txt").read_text(), json.loads((TMP / "set.json").read_text())) == ("mine", {"a": 2}), (TMP / "kept.txt").read_text())
+# The last one, since the program does not come back from it when this is wrong.
+(TMP / "pipe.png").unlink(missing_ok=True)
+os.mkfifo(TMP / "pipe.png")
+told("a picture that never ends", f"stage.add(image({{ src: '{TMP / 'pipe.png'}' }}));", "not a file", "app.js:1")
 end()
