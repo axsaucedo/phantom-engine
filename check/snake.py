@@ -106,4 +106,10 @@ for t in two: t.ask("wait 200")
 for t, best in zip(two, (50, 7)): t.ask(f"js best = {best}, store(), 1")
 for t in two: t.end()
 best = json.loads((d / "two.json").read_text())["best"]; ok("of 2 snakes at once the better best stays", best == 50, best)
+# One that only looked writes nothing over the game that the other one played meanwhile, whether it had found a game or not
+for what in ("a game that was only opened", "a snake that had not begun"):
+    f = d / "looks.json"; f.unlink(missing_ok=True); new = lambda: Test(APP / "snake.js", "--alone", "--save", f); go = ["key ArrowRight", "wait 500", "js g.score += 3, 1", "key q"]
+    if "opened" in what: t = new(); t.ask("wait 200", *go); t.end()
+    looks = new(); looks.ask("wait 200"); plays = new(); plays.ask("wait 200", "key Space", "wait 1100", *go); plays.end(); theirs = f.read_text()
+    looks.ask("key q"); looks.end(); ok(f"  and {what} leaves the other's alone", json.loads(theirs)["game"] and f.read_text() == theirs, (theirs[-60:], f.read_text()[-60:]))
 end()

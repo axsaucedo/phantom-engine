@@ -1,4 +1,7 @@
 # What is expected comes from the rules in README.md. check/snake.py starts it with a save file of its own, --alone and --seed 5.
+# Before the first key nothing is written over the game that another snake has kept since this one started
+js writeText(SAVE, JSON.stringify({ best: 0, game: { other: 1 } })), store(), JSON.parse(readText(SAVE)).game?.other === 1
+js writeText(SAVE, "{}"), true
 wait 300
 expect text "An arrow begins"
 expect no hints
