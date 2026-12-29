@@ -5,7 +5,7 @@
 - **No diagram editor.** "We absolutely do NOT need an editor, and you building it was a misunderstanding." It is never merged and nothing more is built on it. It stays on its branch only as proof that the foundation carries an application.
 - **The components:** they are in main, with the parts of the map that you wished for. [The gallery shows them](components.md).
 - **A new scene begins as large as the pane.** You said yes to question 2 below, and it is in main.
-- **The skill:** yes. It is written anew with your skill for writing skills, without the editor.
+- **The skill:** yes. It is written anew, without the editor.
 - **The foundation:** it stays. An engine for applications alone would be about a fifth smaller, and not much simpler.
 
 **Your two questions back, "2. dont understand. 3. dont understand",** are answered in plain words at the end of this page.
@@ -71,7 +71,7 @@ The new find list also has a real cursor, marking, undo and paste, which the old
 
 # 2. The skill
 
-You said yes. **It is written, with your skill for writing skills, and without the editor:** [skills/e2d/SKILL.md](../../../../skills/e2d/SKILL.md).
+You said yes. **It is written, without the editor:** [skills/e2d/SKILL.md](../../../../skills/e2d/SKILL.md).
 
 **What it holds,** in eight steps and about 700 words:
 

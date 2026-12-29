@@ -9,8 +9,8 @@ Four smaller questions go with it: how fast are we, is SVG the better way to wri
 ## What you decide here
 
 1. **The plan as a whole:** two rounds of research, then decisions, then building. My recommendation is yes.
-2. **One download,** and the use of three programs that are on this Mac already. They are listed at the end.
-3. **One window of Godot** behind yours for the comparison, never in front. Without it we compare only with a browser.
+2. **One download,** and the use of three more programs. They are listed at the end.
+3. **One window of Godot** for the comparison, never in front. Without it we compare only with a browser.
 
 ## The idea
 
@@ -81,9 +81,9 @@ At most two workers at once. Each spike has a limit of 45 minutes, after which I
 | What | Exact version and source | Why |
 |---|---|---|
 | **PixiJS,** to download | 8.24.0, one archive from `https://registry.npmjs.org/pixi.js/-/pixi.js-8.24.0.tgz`, 81 MB when unpacked, MIT licence. Only the ready file in it is used, and its install scripts are not run | The best known fast 2D engine for JavaScript, to compare speed |
-| **Godot,** on this Mac already | 4.3, in `/Applications/Godot.app` | To compare speed, and to try what it lets a program ask. It needs the one window. The newest is 4.8, and 4.3 will do for this |
-| **Chromium of Playwright,** on this Mac already | build 1255, run without a window and with an empty profile | To run PixiJS and plain canvas. Your own Chrome is not used |
-| **Python Playwright,** on this Mac already | as installed | To drive that Chromium, and to look at its recorded traces |
+| **Godot** | 4.3 | To compare speed, and to try what it lets a program ask. It needs the one window. The newest is 4.8, and 4.3 will do for this |
+| **Chromium of Playwright** | build 1255, run without a window and with an empty profile | To run PixiJS and plain canvas. No other browser is used |
+| **Python Playwright** | the one with that Chromium | To drive that Chromium, and to look at its recorded traces |
 
 Reading documentation online needs no download. If a spike needs anything else, I ask again.
 

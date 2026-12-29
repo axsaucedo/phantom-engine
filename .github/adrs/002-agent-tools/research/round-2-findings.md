@@ -1,6 +1,6 @@
 # Round 2: what we found
 
-2026-12-26. 17 runs of fresh agents on your plan, all with Sonnet 5.6, each about one to three minutes. Everything was run here. One run for each case is little, so small differences mean nothing.
+2026-12-26. 17 runs of fresh agents, all with Sonnet 5.6, each about one to three minutes. Everything was run here. One run for each case is little, so small differences mean nothing.
 
 ## In short
 

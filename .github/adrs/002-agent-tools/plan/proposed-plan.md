@@ -33,7 +33,7 @@ It has to be more complex than the four we have. You asked for "an actual game",
 3. What it finds is mended, each with a check.
 4. You play it.
 
-About 4 to 8 runs of fresh agents on your plan, at most 20. Nothing is downloaded.
+About 4 to 8 runs of fresh agents, at most 20. Nothing is downloaded.
 
 ## 5. Was `js` useful?
 

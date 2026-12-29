@@ -24,7 +24,7 @@
 
 - **Scaling.** The pictures fall on whole pixels, zoomed or not. There are no seams between rows in Ghostty.
 - **Half a frame from ph.** In no frame that was looked at did the cells name two pictures after a change had settled. ph holds a frame back until it is whole.
-- **Too few row marks** was a real fault, but not yours. We had 83 of the protocol's 297, so a picture of more than 83 rows repeated its first row below that. Your full screen has about 64. It is mended too.
+- **Too few row marks** was a real fault, but not yours. We had 83 of the protocol's 297, so a picture of more than 83 rows repeated its first row below that. A full screen mostly has fewer. It is mended too.
 
 ## The mending
 
