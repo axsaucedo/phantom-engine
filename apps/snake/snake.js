@@ -224,6 +224,6 @@ async function ask() { try { const all = JSON.parse(await run({ limit: 5000 }, P
 if (env("PH_PANE") && !args.includes("--alone")) { ask(); setInterval(ask, 3000); }
 
 stage.foot = "arrows, hjkl or wasd   space pause   q ends, the game is kept";
-on("resize", () => { layout(); if (asks.visible) Object.assign(asks, { x: big.x + 150, y: big.y + 34 }); });
+on("resize", () => { if (mode === "ready") fresh(); layout(); if (asks.visible) Object.assign(asks, { x: big.x + 150, y: big.y + 34 }); });
 if (kept()) { mode = "pause"; layout(); show("Your game is still here", "Space goes on"); } else { fresh(); layout(); show("Snake", "An arrow begins"); }
 store(true); setInterval(() => { if (mode === "play") store(); }, 1000);

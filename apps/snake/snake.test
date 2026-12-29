@@ -101,4 +101,13 @@ js Array.from({ length: 1e5 }, chance).every(n => n >= 0 && n < 1) && (dice = ke
 js mode = "pause", store(), writeText(SAVE, JSON.stringify({ best: 950000, game: { other: 1 } })), store(), best === 950000 && JSON.parse(readText(SAVE)).game.other === 1
 # On a field that is nearly full the spark finds no cell but that of the berry, and then there is none
 js fresh(), globalThis.cells = Array.from({ length: g.cols * g.rows }, (_, i) => [i % g.cols, Math.floor(i / g.cols)]), g.berry = cells[0], g.body = cells.slice(1), free() === null && (g.body.pop(), same(free(), cells.at(-1)))
+# The field is made for the pane in which the game begins, also when that changes before the first key, and then it stays
+js fresh(), mode = "ready", true
+size 60x30
+wait 100
+js g.cols === 17 && g.rows === 15
+key ArrowRight
+size 100x31
+wait 100
+js mode === "play" && g.cols === 17 && g.rows === 15
 key q
