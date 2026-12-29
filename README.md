@@ -37,6 +37,8 @@ In any terminal, a picture of a scene at several moments and sizes, with hints a
 tmp/target/release/e2d --out tmp/look.png look docs/ball.js
 ```
 
+The narrow panel of 60x41 cells stays empty here: the ball takes its place from the width at the start and does not follow a pane that shrinks.
+
 In a pane of ph in Ghostty, the real thing. Ctrl-c ends each. In tmux they start too, and show only placeholder characters:
 
 ```sh
@@ -50,7 +52,7 @@ make timeline A="--data examples/timeline/sample.json"  # what agents did over t
 make monitor                                        # a made build as it happens
 ```
 
-[WALKTHROUGH.md](WALKTHROUGH.md) explains the idea, how to write an application and how to check it, with pictures. [docs/PAGE.md](docs/PAGE.md) is the whole interface on one page, and `e2d page` prints it. [CHANGES.md](CHANGES.md) says what is gone or at another place, for whoever built on an earlier state.
+[WALKTHROUGH.md](WALKTHROUGH.md) explains the idea, how to write an application and how to check it, with pictures. [docs/PAGE.md](docs/PAGE.md) is the whole interface on one page, and `tmp/target/release/e2d page` prints it. Below, `e2d` stands for that whole path. [CHANGES.md](CHANGES.md) says what is gone or at another place, for whoever built on an earlier state.
 
 ## What is built on it
 
