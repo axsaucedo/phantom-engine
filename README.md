@@ -58,7 +58,7 @@ make monitor                                        # a made build as it happens
 
 ![A tower defence game: three towers are placed beside the road, and two waves come at double speed.](docs/towers.webp)
 
-Every picture of these films was drawn by the engine itself, without a screen, from the keys and clicks in [docs/film.py](docs/film.py). `make film` draws them again over the ones in `docs/`. That takes minutes and says nothing until the first is done. All names and numbers in them are made up.
+Every picture of these films was drawn by the engine itself, without a screen, from the keys and clicks in [docs/film.py](docs/film.py). `make film` draws them again, in some minutes, over the old ones. All names and numbers in them are made up.
 
 The dashboard and the snake are in `apps/`, with the gallery of the components. The other four are in `examples/`: they show what can be built, and each has a README and a test too.
 
