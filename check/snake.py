@@ -101,4 +101,9 @@ a = left(); ok("it comes back paused, where it was", a[0] == "pause" and a[1] ==
 p = start(); p.go(1); n = len(p.times); p.go(2); ok("  and rests until a key", len(p.times) == n, len(p.times) - n); p.type("\x03"); p.gone(); p.kill()
 for what, text in (("half a file", '{"best": 3, "game": {"co'), ("no game", '{"best": 7, "game": null}'), ("a snake in two parts", json.dumps({"best": 3, "game": {**o, "body": [[1, 1], [2, 1], [9, 9]]}})), ("a snake outside", json.dumps({"best": 3, "game": {**o, "body": [[-1, 1], [0, 1], [1, 1]]}})), ("not JSON at all", "snake")):
     a = left(text); ok(f"after {what} a new game waits", a[0] == "ready" and len(a[1]) == 5, a)
+two = [Test(APP / "snake.js", "--alone", "--save", d / "two.json") for _ in range(2)]
+for t in two: t.ask("wait 200")
+for t, best in zip(two, (50, 7)): t.ask(f"js best = {best}, store(), 1")
+for t in two: t.end()
+best = json.loads((d / "two.json").read_text())["best"]; ok("of 2 snakes at once the better best stays", best == 50, best)
 end()
