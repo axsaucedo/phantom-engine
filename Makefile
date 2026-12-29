@@ -69,4 +69,4 @@ film: build ## draw the films of the README anew, without a screen: make film, o
 	@python3 $(CURDIR)/docs/film.py $(A)
 
 clean: ## remove what build, test and film made. What make setup fetched into tmp stays
-	@rm -rf $(CURDIR)/tmp/target $(CURDIR)/tmp/check $(CURDIR)/tmp/film
+	@rm -rf "$(CURDIR)/tmp/target" "$(CURDIR)/tmp/check" "$(CURDIR)/tmp/film"
