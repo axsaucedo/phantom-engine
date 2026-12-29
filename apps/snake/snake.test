@@ -99,4 +99,6 @@ js globalThis.firsts = Array.from({ length: 100 }, (_, i) => { dice = i + 1; ret
 js Array.from({ length: 1e5 }, chance).every(n => n >= 0 && n < 1) && (dice = kept_, true)
 # A game that has not changed since it was kept writes nothing over what another one has kept meanwhile, though it learns of the better best score
 js mode = "pause", store(), writeText(SAVE, JSON.stringify({ best: 950000, game: { other: 1 } })), store(), best === 950000 && JSON.parse(readText(SAVE)).game.other === 1
+# On a field that is nearly full the spark finds no cell but that of the berry, and then there is none
+js fresh(), globalThis.cells = Array.from({ length: g.cols * g.rows }, (_, i) => [i % g.cols, Math.floor(i / g.cols)]), g.berry = cells[0], g.body = cells.slice(1), free() === null && (g.body.pop(), same(free(), cells.at(-1)))
 key q

@@ -21,7 +21,7 @@ function fresh() {
 }
 function free() {
   for (let i = 0; i < 500; i++) { const c = [Math.floor(chance() * g.cols), Math.floor(chance() * g.rows)]; if (!g.body.some(b => same(b, c)) && !(g.berry && same(g.berry, c)) && !(g.spark && same(g.spark, c)) && Math.hypot(c[0] - g.body[0][0], c[1] - g.body[0][1]) > 3) return c; }
-  for (let y = 0; y < g.rows; y++) for (let x = 0; x < g.cols; x++) if (!g.body.some(b => same(b, [x, y]))) return [x, y];
+  for (let y = 0; y < g.rows; y++) for (let x = 0; x < g.cols; x++) if (!g.body.some(b => same(b, [x, y])) && !(g.berry && same(g.berry, [x, y]))) return [x, y];
   return null;
 }
 // The last cell is left in the same moment, unless it grows.
