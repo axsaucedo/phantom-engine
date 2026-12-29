@@ -2,7 +2,7 @@
 load("widgets.js");
 load("../../../../../apps/home/orb.glsl.js");
 const INK = "#f1eaff", DIM = "#a99bc9", FAINT = "#6b5a8e", AMBER = HUES.blocked, NOW = 1798300000;
-// Half of his screen: 105 by 61 cells, with one row for the line below.
+// A pane of 105 by 61 cells, with one row for the line below.
 const W = stage.width = 1680, H = stage.height = 1980;
 stage.background = { type: "radial", cx: 0.5, cy: 0.42, r: 0.8, stops: [[0, "#170b2b"], [1, "#0a0514"]] };
 const all = JSON.parse(readText(args[0])).filter(p => p.lead || p.state !== "none"), by = new Map(all.map(p => [p.pane, p]));

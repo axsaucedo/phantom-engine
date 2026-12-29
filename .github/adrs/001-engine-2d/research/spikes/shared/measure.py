@@ -1,7 +1,7 @@
 """Drives a spike inside a real ph and measures it: python3 measure.py SECONDS RATE PROGRAM ARGS... [-- NAME=x,y ...]
 
 Starts a ph daemon of its own (own socket and HOME in ./tmp) and the real `ph attach` in a pseudo-terminal, and plays Ghostty with cells of
-16 by 33 pixels, as large as the owner's. It drags the mouse RATE times a second and looks for `@x,y@`, which each spike prints with the frame that
+16 by 33 pixels. It drags the mouse RATE times a second and looks for `@x,y@`, which each spike prints with the frame that
 shows that mouse. So the time is from the bytes of the mouse entering ph to the frame leaving ph. What Ghostty adds is not in it.
 """
 import base64, contextlib, ctypes, fcntl, os, pathlib, pty, re, shutil, statistics, struct, subprocess, sys, termios, threading, time

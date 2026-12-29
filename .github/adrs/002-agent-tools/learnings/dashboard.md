@@ -35,7 +35,7 @@ It shows your real sessions. `Tab` or `q` closes it.
 | A change every second | 5.9 | 44.1 | **38** | 32 |
 | A hand that drags the map | 20.1 | 83.7 | **64** | 39, and nothing moved |
 
-**On an ordinary day it is between the first two lines.** With many sessions open there is something new every half minute or so.
+**On an ordinary day it is between the first two lines.**
 
 ### How the marks turn for so little
 

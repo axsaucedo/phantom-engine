@@ -15,7 +15,7 @@ make -C . spike S=mouse
 
 ## How it is measured
 
-`shared/measure.py` starts a ph of its own, plays Ghostty, drags the mouse 60 times a second and waits for the frame that shows it. The pane is as large as a whole tab of yours: 147 by 47 cells, 2352 by 1518 pixels of picture. The time runs from the mouse entering ph to the frame leaving ph. **What Ghostty adds to draw it is not measured.** The machine was at a load of 8 to 16 on 10 cores.
+`shared/measure.py` starts a ph of its own, plays Ghostty, drags the mouse 60 times a second and waits for the frame that shows it. The pane is 147 by 47 cells, 2352 by 1518 pixels of picture. The time runs from the mouse entering ph to the frame leaving ph. **What Ghostty adds to draw it is not measured.** The machine was at a load of 8 to 16 on 10 cores.
 
 ## 1. Ways to draw
 

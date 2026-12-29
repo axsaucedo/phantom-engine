@@ -23,7 +23,7 @@ Each is a throwaway in `research/spikes/<name>/`, answers one question, and ends
 
 They are in Rust, share one small file for the terminal side, and stay under a few hundred lines each.
 
-**The rasteriser is `tiny-skia` 0.12.0, with `ttf-parser` 0.25.1 for letters.** Both are already in this machine's cargo cache from other projects, so nothing is downloaded. They draw shapes and read fonts, nothing more. This is for the spikes only. Whether the engine keeps them is for the ADRs.
+**The rasteriser is `tiny-skia` 0.12.0, with `ttf-parser` 0.25.1 for letters.** They draw shapes and read fonts, nothing more. This is for the spikes only. Whether the engine keeps them is for the ADRs.
 
 ## Beside the spikes
 
@@ -41,7 +41,7 @@ Everything goes under `./tmp`. Nothing is installed.
 
 I recommend yes to `resvg` and sembl, and to hold `vello_cpu` until spike 3 says whether we need it.
 
-kitbuf is left out: its Rust crate needs Rust 1.100 and you have 1.95.
+kitbuf is left out: its Rust crate needs Rust 1.100, and the engine is built with 1.95.
 
 ## When the round is done
 

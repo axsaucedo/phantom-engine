@@ -4,12 +4,12 @@
 
 **Yours to choose**
 1. **The projects** in part 4. Change the list as you like.
-2. **A yes to the whole plan lets me work through the night.** I merge to main after each part, once its checks pass and a fresh worker has tried to break it.
+2. **A yes to the whole plan lets me go on without asking.** I merge to main after each part, once its checks pass and a fresh worker has tried to break it.
 3. **Your real data:** may the finished map and disk explorer read your running ph and your folders? Read only. Until you say yes they use made-up data.
 
 **Start: what you already approved**
 - Write the three ADRs as decided, with your notes: no physics for now, JavaScript stays (models write it best and macOS has it built in, while a language of our own must be learned from the page), and a section on speed.
-- Pass the lines for ph to the phactory session, pane p8, as one short message.
+- Pass the lines for ph to the phactory session as one short message.
 - Copy this plan into the repository as `plan/proposed-plan.md`.
 
 **1. Solid engine, on a branch at once**

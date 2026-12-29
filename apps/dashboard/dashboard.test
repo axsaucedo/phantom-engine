@@ -299,7 +299,7 @@ move 1500,40
 wait 500
 js scroll === 0 && extent <= H
 
-# 40 fit without the wheel at both sizes of the owner: who rests is a line or folded, and who waits keeps the question.
+# 40 fit without the wheel at both sizes: who rests is a line or folded, and who waits keeps the question.
 copy 40.json live.json
 wait 800
 js extent <= H && apart() && level > 0 && node("stations").size === "large" && node("stations").lines >= 2

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gallery of the components. Expected: what tmp/brief-gallery.md asks for: ten pages, and the five of tmp/brief-parts.md for the parts of a map, without a mistake at three sizes, states that stand still, and one of each that lives."""
+"""The gallery of the components. Expected: ten pages, and five for the parts of a map, without a mistake at three sizes, states that stand still, and one of each that lives."""
 from lib import *
 
 PAGES = ["At a glance", "Button", "Text field", "List", "Table", "Menu", "Dialog", "Panel and layout", "Label", "The look", "Session", "Link", "Mark", "Counts", "A map"]
