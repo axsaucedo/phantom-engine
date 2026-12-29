@@ -6,7 +6,8 @@ const SAVE = option("--save") ?? (env("HOME") || ".") + "/Library/Caches/e2d-sna
 const WAYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 Object.assign(WAYS, { h: WAYS.ArrowLeft, l: WAYS.ArrowRight, k: WAYS.ArrowUp, j: WAYS.ArrowDown, a: WAYS.ArrowLeft, d: WAYS.ArrowRight, w: WAYS.ArrowUp, s: WAYS.ArrowDown });
 let dice = Number(option("--seed")) || Date.now() % 1e9;
-const chance = () => { dice = (dice * 1103515245 + 12345) % 2147483648; return dice / 2147483648; };
+// Whole steps of 32 bits, since a product of two large numbers loses its last digits here and the dice would soon repeat. This is mulberry32, which goes through all of them before it comes back.
+const chance = () => { dice = dice + 0x6d2b79f5 | 0; let n = Math.imul(dice ^ dice >>> 15, dice | 1); n = n + Math.imul(n ^ n >>> 7, n | 61) ^ n; return ((n ^ n >>> 14) >>> 0) / 4294967296; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 
 // ---- the game: cells, the head first. way is where the head leaves its cell, and part is how far it is through it.

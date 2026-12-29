@@ -90,4 +90,8 @@ key ArrowUp
 key ArrowRight
 wait 330
 js same(g.way, [1, 0]) && same(came(), [1, 0]) && g.body[0][1] === 6
+# The dice come back to no number that they had, not in a million: the snake would throw the same again. For seeds beside each other the first throws are far apart
+js globalThis.kept_ = dice, globalThis.states = new Float64Array(1e6), states.forEach((_, i) => { chance(); states[i] = dice; }), states.sort(), states.every((n, i) => !i || n !== states[i - 1])
+js globalThis.firsts = Array.from({ length: 100 }, (_, i) => { dice = i + 1; return Math.floor(chance() * 10); }), Array.from({ length: 10 }, (_, n) => firsts.filter(f => f === n).length).every(n => n >= 3 && n <= 20)
+js Array.from({ length: 1e5 }, chance).every(n => n >= 0 && n < 1) && (dice = kept_, true)
 key q
