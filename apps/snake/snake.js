@@ -52,7 +52,8 @@ function die(won) { mode = "over"; dying = 0; g.won = !!won; g.at = g.body.lengt
 
 // ---- kept at every moment, so that the pane can close and nothing is lost
 let wrote = "";
-function store() { const now = JSON.stringify({ best, game: mode === "over" || !g.score && mode === "ready" ? null : { ...g, part: 0 } }); if (now !== wrote) try { writeText(SAVE, now); wrote = now; } catch { stage.foot = "This game cannot be kept in " + SAVE; } }
+// Another snake may have kept a better best since.
+function store() { try { const b = JSON.parse(readText(SAVE)).best; if (Number.isInteger(b) && b <= 1e6) best = Math.max(best, b); } catch {} const now = JSON.stringify({ best, game: mode === "over" || !g.score && mode === "ready" ? null : { ...g, part: 0 } }); if (now !== wrote) try { writeText(SAVE, now); wrote = now; } catch { stage.foot = "This game cannot be kept in " + SAVE; } }
 function kept() {
   try {
     const d = JSON.parse(readText(SAVE)), o = d.game, whole = (n, a, b) => Number.isInteger(n) && n >= a && n <= b, cell = c => Array.isArray(c) && whole(c[0], 0, o.cols - 1) && whole(c[1], 0, o.rows - 1);
