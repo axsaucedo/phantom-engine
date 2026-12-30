@@ -17,8 +17,8 @@ An author, and above all an agent, has no eyes on the screen. So the program its
 
 - `check/lib.py` gives them e2d in its test mode, and a pseudo terminal of their own that answers as ph does, so that pictures are counted and nothing is shown anywhere.
 - Each check says at its top where its expected answers come from: a real program run live (`du`, plain `make`, a ph of its own), recorded pictures in `check/pictures/`, or only our own rule.
-- `dashboard`, `projects`, `spin_ph` and `tears` start a ph of their own, so they need `ph` in the path. They never ask the ph that somebody works in.
-- `disk_scan` needs the scanner `phootprint`.
+- `dashboard`, `projects`, `spin_ph` and `tears` start a ph of their own, so they need `ph` in the path. Without it they fail and name it. They never ask the ph that somebody works in.
+- `disk_scan` needs the scanner `phootprint`, and fails by its name without it.
 - `pace`, `memory` and `tears` measure time or memory. On a busy or slowed machine `pace` can fail.
 - Before `snake` counts pictures a second it waits up to 90 seconds until others leave room on the graphics card and the processor. If they do not, it says "cannot tell" in front of a number that is too low, and stays red.
 

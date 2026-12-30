@@ -103,7 +103,7 @@ There are 43 checks in `check/`. `make test` runs 34 of them, and the nine of th
 The last full run is of 28 December 2026, with ph and phootprint there: all 42 of that day passed, in one run of 14 minutes on a quiet machine.
 
 - Those of `make test-timed` can fail on a busy machine, so run them alone then.
-- `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and say "skip" without it. `disk_scan` needs phootprint.
+- `tears`, `projects`, `spin_ph` and the last part of `dashboard` need ph, and `disk_scan` needs phootprint. Without it they fail and name it.
 - Whether a scene looks right and whether dragging feels right, no check can say.
 - The tests of an application find what its author thought of. So each application was also tried with odd data by a reader who had not built it.
 

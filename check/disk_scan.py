@@ -3,6 +3,7 @@
 import json, os, pathlib, shutil, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCAN = [sys.executable, str(ROOT / "examples/disk/scan.py")]
+if not shutil.which(os.environ.get("PHOOTPRINT", "phootprint")): sys.exit("FAIL  phootprint is missing on this machine, so nothing was tried")
 bad = 0
 def ok(what, is_ok, more=""):
     global bad; bad += not is_ok
