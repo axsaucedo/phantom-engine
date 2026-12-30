@@ -41,4 +41,40 @@ p.cell = (16, 33); p.size(80, 25); p.go(1.5)
 ok("  the letters grow, their number stays, and the picture grows with them", p.picture()[:2] == (80 * 16, 24 * 33), p.picture()[:2])
 p.mouse("down", 1000, 700); p.mouse("up", 1000, 700); p.go(0.5); ok("  and a click is where the pointer is", re.search(rb"at (999|1000) (699|700)\.", p.got), re.findall(rb"at [\d ]+", p.got))
 n = len(p.times); p.go(1); ok("  and then it rests", len(p.times) == n, len(p.times) - n); p.type("\x03"); p.gone(); p.kill()
+
+# How large a cell is, asked at the start. Our own rules: an answer counts whenever it comes, a script hears of a new size only if it was drawn with another one,
+# and a terminal that never answers is drawn for with a guess and heard all the same.
+class Silent(Pane):
+    """Answers only when told to."""
+    def type(self, s):
+        if not s.startswith("\x1b[6;"): super().type(s)
+    def answer(self): super().type(f"\x1b[6;{self.cell[1]};{self.cell[0]}t")
+    def heard(self, word): return word in self.got
+    def bye(self): self.type("\x03"); self.gone(); self.kill()
+# What it says is shown with the next picture, so it moves something each time.
+HEARS = raw("""const r = stage.add(rect({ width: 50, height: 50, fill: "#fff" })); let n = 0, keys = ""; const say = (...a) => { r.x += 5; console.log(...a); };
+on("resize", () => say(`resized ${++n} keys ${keys}.`)); on("key", e => { keys += e.key; say(`resized ${n} keys ${keys}.`); }); on("click", e => say("at", Math.round(e.x), Math.round(e.y) + "."));""")
+PIC, RIGHT = b"\x1b_Ga=T", (80 * 16, 24 * 33)
+def silent(): return Silent(HEARS, cols=80, rows=25, cell=(16, 33))
+
+p = silent(); p.go(8, PIC); p.go(0.5); guess = p.picture()[:2]
+p.answer(); p.go(1.5)
+ok("a cell told late: drawn with a guess, and then anew in the right size", guess != RIGHT and p.picture()[:2] == RIGHT, (guess, p.picture()[:2]))
+ok("  and the script hears of it once", p.heard(b"resized 1 keys") and not p.heard(b"resized 2"), re.findall(rb"resized \d+", p.got))
+p.mouse("down", 1000, 700); p.mouse("up", 1000, 700); p.go(0.5); ok("  and a click is where the pointer is", re.search(rb"at (999|1000) (699|700)\.", p.got), re.findall(rb"at [\d ]+\.", p.got)); p.bye()
+
+p = silent(); p.go(8, b"\x1b[16t"); p.answer(); p.go(8, PIC); first = p.picture()[:2]; p.go(1); p.type("a"); p.go(0.5)
+ok("one told in time: right from the first picture", first == p.picture()[:2] == RIGHT, (first, p.picture()[:2]))
+ok("  and the script hears of no new size", p.heard(b"resized 0 keys a"), re.findall(rb"resized \d+ keys \w*", p.got)); p.bye()
+
+p = silent(); p.go(8, b"\x1b[16t"); p.type("a"); p.go(0.05); p.answer(); p.go(8, PIC); first = p.picture()[:2]; p.go(1); p.type("b"); p.go(0.5)
+ok("  also with a key before the answer", first == p.picture()[:2] == RIGHT, (first, p.picture()[:2]))
+ok("  and both keys are heard in their order", p.heard(b"resized 0 keys ab"), re.findall(rb"resized \d+ keys \w*", p.got)); p.bye()
+
+p = silent(); p.go(8, b"\x1b[16t"); p.size(60, 25); p.go(0.05); p.answer(); p.go(8, PIC); first = p.picture()[:2]; p.go(1); p.type("a"); p.go(0.5)
+ok("  also with a new size of the pane before the answer", first == p.picture()[:2] == (60 * 16, 24 * 33), (first, p.picture()[:2]))
+ok("  and that is no new size to the script, since nothing was drawn before", p.heard(b"resized 0 keys a"), re.findall(rb"resized \d+ keys \w*", p.got)); p.bye()
+
+p = silent(); p.go(8, b"\x1b[16t"); p.type("a"); p.go(8, PIC); p.go(0.5); p.type("b"); p.go(0.5)
+ok("one never told: the keys are heard, those of the first moment too", p.heard(b"resized 0 keys ab"), re.findall(rb"resized \d+ keys \w*", p.got)); p.bye()
 end()
