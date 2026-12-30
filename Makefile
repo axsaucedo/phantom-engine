@@ -9,6 +9,8 @@ help: ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
 
 E2D := $(CURDIR)/tmp/target/release/e2d
+# The real Python, looked up once and only where it is needed, since python3 can be a script that looks for a version at each start, as that of pyenv is.
+PY = $(eval PY := $(or $(shell python3 -c 'import sys; print(sys.executable)'),python3))$(PY)
 
 setup: ## look whether all is there that the build needs, and fetch once what is not: Skia, 16 MB, and the crates
 	@sh $(CURDIR)/build.sh setup
@@ -38,7 +40,7 @@ gallery: build ## the components of the library to look at and to try, page by p
 	@$(E2D) $(CURDIR)/apps/gallery/gallery.js
 
 monitor: build ## a made build as it happens. For yours: python3 <this folder>/examples/monitor/monitor.py -j4 TARGET, in its folder
-	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) python3 $(CURDIR)/examples/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/examples/monitor/demo.mk) || :
+	@env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL E2D=$(E2D) $(PY) $(CURDIR)/examples/monitor/monitor.py $(or $(A),-j3 -f $(CURDIR)/examples/monitor/demo.mk) || :
 
 CHECKS := clean guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory ui map spin ground gallery
 TIMED := full pace glide tears spin_ph projects dashboard snake
@@ -48,9 +50,11 @@ SAME := git -C $(CURDIR) diff --quiet main -- src lib
 
 # A few at a time, for those that measure no time, and one by one for those that do. RAN gets the code and the name of each, for test-all to count.
 JOBS := 2
+# Its folder comes first in the path, for the programs that start python3 by its name.
+check = PATH="$(dir $(PY)):$$PATH" $(PY) $(CURDIR)/check/$(1).py
 RAN := /dev/null
-two = printf '%s\n' $(1) | xargs -P$(JOBS) -n1 sh -c 'out=$$(python3 $(CURDIR)/check/$$1.py 2>&1); r=$$?; echo "== $$1"; echo "$$out"; echo "$$r $$1" >> "$(RAN)"; exit $$r' sh || bad=1;
-one = for c in $(1); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py; r=$$?; echo "$$r $$c" >> "$(RAN)"; [ $$r = 0 ] || bad=1; done;
+two = printf '%s\n' $(1) | xargs -P$(JOBS) -n1 sh -c 'out=$$($(call check,$$1) 2>&1); r=$$?; echo "== $$1"; echo "$$out"; echo "$$r $$1" >> "$(RAN)"; exit $$r' sh || bad=1;
+one = for c in $(1); do echo "== $$c"; $(call check,$$c); r=$$?; echo "$$r $$c" >> "$(RAN)"; [ $$r = 0 ] || bad=1; done;
 
 test: build ## all checks, each of which drives the real program from outside, in about 15 minutes: make test, or C=guard for one of them. It is test-plain and then test-timed
 	@bad=0; $(if $(C),$(call two,$(C)),$(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; $(call one,$(TIMED)) $(SAME) || { $(call one,timeline) };) exit $$bad
@@ -83,12 +87,12 @@ SHELLS := $(CURDIR)/build.sh $(CURDIR)/examples/monitor/line.sh
 lint: ## clippy, ruff and shellcheck, and every warning is a mistake
 	@bad=0; sh $(CURDIR)/build.sh clippy -- -D warnings || bad=1; \
 	if ruff --version >/dev/null 2>&1; then ruff check -q --isolated --no-cache --select E9,F --ignore F403,F405 $(PYTHON) || bad=1; \
-	else echo "ruff is missing, so Python is only parsed"; PYTHONPYCACHEPREFIX=$(CURDIR)/tmp/pycache python3 -m compileall -q $(PYTHON) || bad=1; fi; \
+	else echo "ruff is missing, so Python is only parsed"; PYTHONPYCACHEPREFIX=$(CURDIR)/tmp/pycache $(PY) -m compileall -q $(PYTHON) || bad=1; fi; \
 	if shellcheck --version >/dev/null 2>&1; then shellcheck $(SHELLS) || bad=1; \
 	else echo "shellcheck is missing, so shell is only parsed"; for f in $(SHELLS); do sh -n $$f || bad=1; done; fi; exit $$bad
 
 film: build ## draw the films of the README anew, without a screen: make film, or A=towers for one of them
-	@python3 $(CURDIR)/docs/film.py $(A)
+	@$(PY) $(CURDIR)/docs/film.py $(A)
 
 clean: ## remove what build, test and film made. What make setup fetched into tmp stays
 	@rm -rf "$(CURDIR)/tmp/target" "$(CURDIR)/tmp/check" "$(CURDIR)/tmp/film"
