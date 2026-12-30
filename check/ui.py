@@ -150,4 +150,7 @@ t = small("const put = (id, x) => stage.add(rect({ id, x, y: 300, width: 100, he
 t.ask("down a", "move 300,350", "wait 50"); js(t, "said.length = 0"); t.ask("key x", "move 500,350", "wait 50", "up 500,350", "wait 50"); tree = "\n".join(t.ask("tree"))
 ok("a drag does not go on with another node that got the id meanwhile", js(t, "[said, b.x]") == [[], 900] and re.search(r"rect a at 900", tree), (js(t, "[said, b.x]"), tree[-400:]))
 js(t, "void (said.length = 0, stage.on('pointerdown', () => { b.remove(); b = put('a', 900); b.on('click', () => said.push('new')); }))"); t.ask("click a", "wait 50"); ok("a node that is made anew with its id during the press has the click, as before", js(t, "said") == ["new"], js(t, "said")); fine(t, "  without a mistake")
+t = small("let b, made = 0; const all = () => { const i = ++made; stage.children = []; b = stage.add(rect({ id: 'a', x: 900, y: 300, width: 100, height: 100, fill: '#a870ff', draggable: true })); b.on('click', () => said.push('click ' + i)); b.on('drag', () => said.push('drag ' + i)); }; all(); stage.on('pointerdown', all);")
+t.ask("click a", "wait 50"); ok("  also if all is drawn anew by children = []", js(t, "said.splice(0)") == ["click 2"], js(t, "said"))
+t.ask("down a", "wait 50", "move 1000,350", "wait 50", "up 1000,350", "wait 50"); ok("  and a drag moves the one that is seen", js(t, "[[...new Set(said)], b.x > 900]") == [["drag 3"], True], js(t, "[said, b.x]")); fine(t, "  without a mistake")
 end()
