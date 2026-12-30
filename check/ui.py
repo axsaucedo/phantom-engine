@@ -152,5 +152,6 @@ ok("a drag does not go on with another node that got the id meanwhile", js(t, "[
 js(t, "void (said.length = 0, stage.on('pointerdown', () => { b.remove(); b = put('a', 900); b.on('click', () => said.push('new')); }))"); t.ask("click a", "wait 50"); ok("a node that is made anew with its id during the press has the click, as before", js(t, "said") == ["new"], js(t, "said")); fine(t, "  without a mistake")
 t = small("let b, made = 0; const all = () => { const i = ++made; stage.children = []; b = stage.add(rect({ id: 'a', x: 900, y: 300, width: 100, height: 100, fill: '#a870ff', draggable: true })); b.on('click', () => said.push('click ' + i)); b.on('drag', () => said.push('drag ' + i)); }; all(); stage.on('pointerdown', all);")
 t.ask("click a", "wait 50"); ok("  also if all is drawn anew by children = []", js(t, "said.splice(0)") == ["click 2"], js(t, "said"))
-t.ask("down a", "wait 50", "move 1000,350", "wait 50", "up 1000,350", "wait 50"); ok("  and a drag moves the one that is seen", js(t, "[[...new Set(said)], b.x > 900]") == [["drag 3"], True], js(t, "[said, b.x]")); fine(t, "  without a mistake")
+t.ask("down a", "wait 50", "move 1000,350", "wait 50", "up 1000,350", "wait 50"); ok("  and a drag moves the one that is seen", js(t, "[[...new Set(said)], b.x > 900]") == [["drag 3"], True], js(t, "[said, b.x]"))
+js(t, "void (said.length = 0, on('pointerdown', () => { stage.children = null; }))"); t.ask("click a", "wait 50"); ok("  and children = null is no mistake", js(t, "said") == ["click 3"], js(t, "said")); fine(t, "  without a mistake")
 end()
