@@ -44,7 +44,9 @@ monitor: build ## a made build as it happens. For yours: python3 <this folder>/e
 
 CHECKS := clean guard floor hit text letters lines pieces names world links paste told size moves ask judge apps pictures ends memory ui map spin ground gallery
 TIMED := full pace glide tears spin_ph projects dashboard snake
-EXAMPLES := monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_sessions towers
+EXAMPLES := monitor monitor_steps disk disk_pane disk_hues timeline_sessions towers
+# Two of the examples run alone: disk_scan holds the size of this folder against du, and others beside it write there. timeline measures time.
+ALONE := disk_scan timeline
 # Those of the examples run too if src/ or lib/ differs from main.
 SAME := git -C $(CURDIR) diff --quiet main -- src lib
 
@@ -60,16 +62,16 @@ two = $(call some,$(JOBS),$(1))
 one = $(call some,1,$(1))
 
 test: build ## all checks, each of which drives the real program from outside, in about 15 minutes: make test, or C=guard for one of them. It is test-plain and then test-timed
-	@bad=0; $(if $(C),$(call two,$(C)),$(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; $(call one,$(TIMED)) $(SAME) || { $(call one,timeline) };) exit $$bad
+	@bad=0; $(if $(C),$(call two,$(C)),$(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; $(call one,$(TIMED)) $(SAME) || { $(call one,$(ALONE)) };) exit $$bad
 
 test-plain: build ## the checks that measure no time. They can run beside other work
 	@bad=0; $(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; exit $$bad
 
 test-timed: build ## the checks that measure time, one by one. They need a quiet machine and normal priority
-	@bad=0; $(call one,$(TIMED)) $(SAME) || { $(call one,timeline) }; exit $$bad
+	@bad=0; $(call one,$(TIMED)) $(SAME) || { $(call one,$(ALONE)) }; exit $$bad
 
 test-examples: build ## the checks of the examples
-	@bad=0; $(call two,$(EXAMPLES)) $(call one,timeline) exit $$bad
+	@bad=0; $(call two,$(EXAMPLES)) $(call one,$(ALONE)) exit $$bad
 
 # All of check/, whatever differs from main. A file there that is in none of the lists above turns it red. The .test files are run by the check of their
 # application, and Rust has no tests of its own here. What needs ph or phootprint fails by name without it.
@@ -77,7 +79,7 @@ test-examples: build ## the checks of the examples
 test-all: JOBS := 4
 test-all: RAN := $(CURDIR)/tmp/check/ran
 test-all: build ## every check there is, with a count at the end. Those that measure time come last and alone, and need a quiet machine
-	@mkdir -p "$(CURDIR)/tmp/check"; : > "$(RAN)"; $(call two,$(CHECKS) $(EXAMPLES)) $(call one,$(TIMED) timeline) \
+	@mkdir -p "$(CURDIR)/tmp/check"; : > "$(RAN)"; $(call two,$(CHECKS) $(EXAMPLES)) $(call one,$(TIMED) $(ALONE)) \
 	for f in "$(CURDIR)"/check/*.py; do c=$$(basename "$$f" .py); [ $$c = lib ] || grep -q " $$c$$" "$(RAN)" || { echo "DID NOT RUN  $$c"; echo "- $$c" >> "$(RAN)"; }; done; \
 	awk '$$1 == "-" { no++; next } $$1 { bad++; print "FAILED  " $$2; if ($$1 > worst) worst = $$1; next } { good++ } \
 		END { printf "%d passed, %d failed, %d did not run\n", good, bad, no; exit worst ? worst : no > 0 }' "$(RAN)"
