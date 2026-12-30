@@ -13,7 +13,7 @@ An author, and above all an agent, has no eyes on the screen. So the program its
 
 ## The checks drive the real program from outside
 
-`make test` runs the files in `check/`. It has two halves: `make test-plain` has those that measure no time, two at a time, and can run beside other work. `make test-timed` has those that do, one by one, and needs a quiet machine. The nine of the examples are `make test-examples`, and `make test` runs them too when something in `src/` or `lib/` differs from main, since only then can they turn red by a change of ours. `make test C=guard` runs one. Each prints `ok` or `FAIL` a line, and ends with the number that failed.
+`make test` runs the files in `check/`. It has two halves: `make test-plain` has those that measure no time, two at a time, and can run beside other work. `make test-timed` has those that do, one by one, and needs a quiet machine. The nine of the examples are `make test-examples`, and `make test` runs them too when something in `src/` or `lib/` differs from main, since only then can they turn red by a change of ours. `make test-all` runs all of them, four at a time and then the timed ones alone, and turns red for a file in `check/` that is in no list. `make test C=guard` runs one. Each prints `ok` or `FAIL` a line, and ends with the number that failed.
 
 - `check/lib.py` gives them e2d in its test mode, and a pseudo terminal of their own that answers as ph does, so that pictures are counted and nothing is shown anywhere.
 - Each check says at its top where its expected answers come from: a real program run live (`du`, plain `make`, a ph of its own), recorded pictures in `check/pictures/`, or only our own rule.

@@ -111,6 +111,7 @@ The last full run is of 28 December 2026, with ph and phootprint there: all 42 o
 make test            # about ten minutes
 make test C=guard    # one check
 make test-examples   # those of the four examples
+make test-all        # all 43, whatever has changed, with a count at the end
 make lint            # clippy, ruff and shellcheck
 ```
 

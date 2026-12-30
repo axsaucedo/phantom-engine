@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test test-plain test-timed test-examples lint film clean install start serve tests
+.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test test-all test-plain test-timed test-examples lint film clean install start serve tests
 
 install: setup
 start serve: run
@@ -46,9 +46,11 @@ EXAMPLES := monitor monitor_steps disk disk_scan disk_pane disk_hues timeline_se
 # Those of the examples run too if src/ or lib/ differs from main.
 SAME := git -C $(CURDIR) diff --quiet main -- src lib
 
-# Two at a time, for those that measure no time, and one by one for those that do.
-two = printf '%s\n' $(1) | xargs -P2 -I% sh -c 'out=$$(python3 $(CURDIR)/check/%.py 2>&1); r=$$?; echo "== %"; echo "$$out"; exit $$r' || bad=1;
-one = for c in $(1); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py || bad=1; done;
+# A few at a time, for those that measure no time, and one by one for those that do. RAN gets the code and the name of each, for test-all to count.
+JOBS := 2
+RAN := /dev/null
+two = printf '%s\n' $(1) | xargs -P$(JOBS) -n1 sh -c 'out=$$(python3 $(CURDIR)/check/$$1.py 2>&1); r=$$?; echo "== $$1"; echo "$$out"; echo "$$r $$1" >> "$(RAN)"; exit $$r' sh || bad=1;
+one = for c in $(1); do echo "== $$c"; python3 $(CURDIR)/check/$$c.py; r=$$?; echo "$$r $$c" >> "$(RAN)"; [ $$r = 0 ] || bad=1; done;
 
 test: build ## all checks, each of which drives the real program from outside, in about 15 minutes: make test, or C=guard for one of them. It is test-plain and then test-timed
 	@bad=0; $(if $(C),$(call two,$(C)),$(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; $(call one,$(TIMED)) $(SAME) || { $(call one,timeline) };) exit $$bad
@@ -61,6 +63,17 @@ test-timed: build ## the checks that measure time, one by one. They need a quiet
 
 test-examples: build ## the checks of the examples
 	@bad=0; $(call two,$(EXAMPLES)) $(call one,timeline) exit $$bad
+
+# All of check/, whatever differs from main. A file there that is in none of the lists above turns it red. The .test files are run by the check of their
+# application, and Rust has no tests of its own here. What needs ph or phootprint fails by name without it.
+# Not in it: check.py of the spikes play and stage in .github/adrs/, which try programs of the first design round that nothing builds any more.
+test-all: JOBS := 4
+test-all: RAN := $(CURDIR)/tmp/check/ran
+test-all: build ## every check there is, with a count at the end. Those that measure time come last and alone, and need a quiet machine
+	@mkdir -p "$(CURDIR)/tmp/check"; : > "$(RAN)"; $(call two,$(CHECKS) $(EXAMPLES)) $(call one,$(TIMED) timeline) \
+	for f in "$(CURDIR)"/check/*.py; do c=$$(basename "$$f" .py); [ $$c = lib ] || grep -q " $$c$$" "$(RAN)" || { echo "DID NOT RUN  $$c"; echo "- $$c" >> "$(RAN)"; }; done; \
+	awk '$$1 == "-" { no++; next } $$1 { bad++; print "FAILED  " $$2; if ($$1 > worst) worst = $$1; next } { good++ } \
+		END { printf "%d passed, %d failed, %d did not run\n", good, bad, no; exit worst ? worst : no > 0 }' "$(RAN)"
 
 # Without cargo fmt --check: the project has never used it. It would change 465 places in all of src/, and every open branch would collide with that.
 # ruff looks for what is wrong and not for style: what does not parse, and names that are unused or unknown. F403 and F405 only say that the checks take
