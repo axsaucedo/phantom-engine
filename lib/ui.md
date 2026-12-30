@@ -35,7 +35,7 @@ Each takes `id` (for tests), `off: true` (not usable), `style` and the options o
 | `ui.list(…)` | `items` (texts, or objects with `of: item => text`), `columns: ["name", { name: "days", width: 70, align: "right", of: item => text }]` makes it a table, `at`, `empty` is said when there is nothing, `onSelect(item, i)`, `onChoose(item, i)` for a double click or Enter | `items` `at` (-1 is none) `value` (the item) `off` |
 | `ui.bar({ File: [items], Edit: () => [items] })` | a function is asked again each time | |
 | `ui.menu([items], place)` | opens at `{ x, y }` of the stage, such as an event, or under a component | `close()` |
-| `ui.dialog({ title, text, body: [parts], buttons: { Save: f, Cancel: null } })` | Enter is the first button. One whose function gives back `false` leaves it open. `width` is 560. `onClose()` comes however it is closed, also by Escape | `close()` |
+| `ui.dialog({ title, text, body: [parts], buttons: { Save: f, Cancel: null } })` | Enter is the first button. One whose function gives back `false` leaves it open. `width` is 560. `onClose()` comes however it is closed, also by Escape. Its ids are free for the next dialog at once | `close()` |
 
 An item of a menu is `"-"` or `{ text, does, key, off, chosen }`. Keys of a bar work without opening it. In a test `click menu-file` opens File and `click item-save-as` takes Save as: small letters, and `-` for all else. A row of a list has no such name: `texts` says its id, such as `n47`, and `click n47` takes it. After you have changed an object in a list, say `list.items = list.items`.
 
