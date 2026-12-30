@@ -50,6 +50,8 @@ look("a program, by SIGHUP", send(signal.SIGHUP), args=lambda f: ["run", "python
 
 # A shell between the pane and e2d, as in a script, ends first when the pane is closed. Then e2d is in the background of the terminal, and what reads or sets a terminal from there is stopped, for ever.
 app = script("stage.add(rect({}));")
+# A shell by hand reads the file that ENV names and keeps its lines in the history of whoever runs this, so it gets a history of its own.
+os.environ["HISTFILE"] = str(folder() / "history"); os.environ.pop("ENV", None)
 p = Pane("-i", program="/bin/sh")
 p.go(1)
 p.type(f"/bin/sh -c '{E2D} {app}; echo over'\n")
