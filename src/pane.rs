@@ -274,6 +274,12 @@ impl Pane {
         self.write(&format!("\x1b[?2026h{s}\x1b[?2026l"));
     }
 
+    /// Whether the pane has the size still that next() last told. ph moves what it shows as soon as the pane gets smaller.
+    pub fn same(&self) -> bool {
+        let now = size().0;
+        now.0 == 0 || now == (self.cols, self.rows)
+    }
+
     /// The line of text at the bottom.
     pub fn line(&self, text: &str) -> String {
         let text: String = text.chars().take(self.cols as usize).collect();

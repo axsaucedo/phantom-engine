@@ -8,7 +8,7 @@ import numpy as np
 SRC = (ROOT / "src/pane.rs").read_text()
 MARKS = {chr(c): i for i, c in enumerate(c for a, b in re.findall(r"\((0x\w+), (0x\w+)\)", SRC[SRC.index("const RANGES"):SRC.index("let c = RANGES")]) for c in range(int(a, 16), int(b, 16) + 1))}
 assert len(MARKS) == 297, "the protocol has 297 marks"
-PLACE, END = chr(0x10eeee), b"\x1b[?2026l"
+PLACE, END, STEP = chr(0x10eeee), b"\x1b[?2026l", b"\x1b[38;2;0;0;2m"
 TOKEN = re.compile(r"\x1b_G([^;\x1b]*);([^\x1b]*)\x1b\\|\x1b\[(\d+);(\d+)H|\x1b\[38;2;0;0;(\d+)m|\x1b\[2J|" + PLACE + "(.)(.)", re.S)
 
 class Screen(Pane):
@@ -60,6 +60,18 @@ ok("  and each of them is seen whole, with no cell of the old round", len(whole)
 at = [which(s, p.whole) for s in shown]; ok("  and all that is seen on the way is a whole picture of one moment", None not in at, at)
 round_("  then")
 p.size(80, 30); p.go(3); round_("another size")
+# The size changes just before the next step. e2d is held still for that moment, or nobody could tell whether a step was written before it or after. Our own rule:
+# from then on no cell of the ring comes until all is drawn anew, since ph moves up what it shows as soon as the pane gets smaller.
+late, again, tries = 0, 0, 8
+for i in range(tries):
+    p.go(3); n, until = len(p.got), time.time() + 5
+    while STEP not in p.got[n:] and time.time() < until: p.go(0.005)
+    p.go(0.06); os.kill(p.pid, signal.SIGSTOP); p.go(0.03); n = len(p.got)
+    p.size(80, 24 if i % 2 == 0 else 30); os.kill(p.pid, signal.SIGCONT); p.go(1)
+    before, new, _ = p.got[n:].partition(b"\x1b[2J"); late += STEP in before; again += bool(new)
+ok(f"{tries} times another size just before a step: no cell of the ring in its old place", late == 0, late)
+ok("  and all is drawn anew each time", again == tries, again)
+p.go(3); round_("  then")
 p.type("\x03"); ok("ctrl-c ends it", p.gone()); p.kill()
 
 for what, more in (("invisible", "visible: false"), ("with alpha 0", "alpha: 0")):

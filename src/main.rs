@@ -353,7 +353,8 @@ fn show(mut play: Play, floor: Option<Floor>, most: f32, rests: f32) {
                 if due.is_some_and(|d| t >= d) { break }
                 if spins && owed.is_none() && tenth(t) != spun {
                     let Some(r) = round.as_mut().filter(|r| r.whole()) else { break };
-                    if let Some(s) = r.letters(play.scene.step + 1, &mut p) { p.frame(&s); play.scene.step += 1 }
+                    // Letters for the size before would lay a piece beside what the terminal shows by then. next() tells of the new size, and all is drawn anew.
+                    if p.same() && let Some(s) = r.letters(play.scene.step + 1, &mut p) { p.frame(&s); play.scene.step += 1 }
                     spun = tenth(t);
                 }
                 let rest = resting.is_some();
