@@ -75,7 +75,8 @@ test-examples: build ## the checks of the examples
 
 # All of check/, whatever differs from main. A file there that is in none of the lists above turns it red. The .test files are run by the check of their
 # application, and Rust has no tests of its own here. What needs ph or phootprint fails by name without it.
-# Not in it: check.py of the spikes play and stage in .github/adrs/, which try programs of the first design round that nothing builds any more.
+# Not in it: the scripts of the spikes in .github/adrs/, among them check.py of stage and tears.py of ghostty, which try programs of the first design round
+# that nothing builds any more. check.py of play is in it: apps runs it on e2d.
 test-all: JOBS := 4
 test-all: RAN := $(CURDIR)/tmp/check/ran
 test-all: build ## every check there is, with a count at the end. Those that measure time come last and alone, and need a quiet machine
@@ -87,7 +88,9 @@ test-all: build ## every check there is, with a count at the end. Those that mea
 # Without cargo fmt --check: the project has never used it. It would change 465 places in all of src/, and every open branch would collide with that.
 # ruff looks for what is wrong and not for style: what does not parse, and names that are unused or unknown. F403 and F405 only say that the checks take
 # all of check/lib.py with a star, which they do on purpose.
-PYTHON := $(CURDIR)/check $(CURDIR)/docs $(CURDIR)/examples
+# Of the spikes only the two files that the checks use, since the others are a record of what was tried. JavaScript has no linter here: the checks run each application.
+SPIKES := $(CURDIR)/.github/adrs/001-engine-2d/research/spikes
+PYTHON := $(CURDIR)/check $(CURDIR)/docs $(CURDIR)/examples $(SPIKES)/play/check.py $(SPIKES)/shared/measure.py
 SHELLS := $(CURDIR)/build.sh $(CURDIR)/examples/monitor/line.sh
 lint: ## clippy, ruff and shellcheck, and every warning is a mistake
 	@bad=0; sh $(CURDIR)/build.sh clippy -- -D warnings || bad=1; \
