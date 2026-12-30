@@ -53,8 +53,11 @@ JOBS := 2
 # Its folder comes first in the path, for the programs that start python3 by its name.
 check = PATH="$(dir $(PY)):$$PATH" $(PY) $(CURDIR)/check/$(1).py
 RAN := /dev/null
-two = printf '%s\n' $(1) | xargs -P$(JOBS) -n1 sh -c 'out=$$($(call check,$$1) 2>&1); r=$$?; echo "== $$1"; echo "$$out"; echo "$$r $$1" >> "$(RAN)"; exit $$r' sh || bad=1;
-one = for c in $(1); do echo "== $$c"; $(call check,$$c); r=$$?; echo "$$r $$c" >> "$(RAN)"; [ $$r = 0 ] || bad=1; done;
+# $(1) at a time. One that ends well without a single ok has tried nothing, and is red. The last word is 0 or 1, since xargs stops at 255.
+some = printf '%s\n' $(2) | xargs -P$(1) -n1 sh -c 'out=$$($(call check,$$1) 2>&1); r=$$?; echo "== $$1"; printf "%s\n" "$$out"; \
+	[ $$r != 0 ] || printf "%s\n" "$$out" | grep -q "^ok" || { echo "FAIL  $$1 tried nothing"; r=1; }; echo "$$r $$1" >> "$(RAN)"; [ $$r = 0 ]' sh || bad=1;
+two = $(call some,$(JOBS),$(1))
+one = $(call some,1,$(1))
 
 test: build ## all checks, each of which drives the real program from outside, in about 15 minutes: make test, or C=guard for one of them. It is test-plain and then test-timed
 	@bad=0; $(if $(C),$(call two,$(C)),$(call two,$(CHECKS)) $(SAME) || { $(call two,$(EXAMPLES)) }; $(call one,$(TIMED)) $(SAME) || { $(call one,timeline) };) exit $$bad
