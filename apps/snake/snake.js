@@ -53,12 +53,12 @@ function step() {
 function die(won) { mode = "over"; dying = 0; g.won = !!won; g.at = g.body.length; store(); }
 
 // ---- kept at every moment, so that the pane can close and nothing is lost
-let wrote = "";
+let wrote = "", owed = false; // owed: the last save failed, so q tries it again
 // Another snake may have kept a better best since. And who has only paused since leaves the file alone, since the other one may have kept a newer game in it. With read it only learns what the game is at the start, so that who plays nothing writes nothing.
 function store(read) {
   let there = -1; try { const b = JSON.parse(readText(SAVE)).best; if (Number.isInteger(b) && b <= 1e6) { there = b; best = Math.max(best, b); } } catch {}
   const game = mode === "over" || !g.score && mode === "ready" ? null : { ...g, part: 0 }, now = JSON.stringify(game);
-  if (read) wrote = now; else if (now !== wrote || best > there) try { writeText(SAVE, JSON.stringify({ best, game })); wrote = now; } catch { stage.foot = "This game cannot be kept in " + SAVE; }
+  if (read) wrote = now; else if (now !== wrote || best > there) try { writeText(SAVE, JSON.stringify({ best, game })); wrote = now; owed = false; } catch { owed = true; stage.foot = "This game cannot be kept in " + SAVE; }
 }
 function kept() {
   try {
@@ -211,7 +211,7 @@ function begin() { show("", ""); if (mode === "pause") { mode = "count"; count =
 function again() { fresh(); burned = 0; for (const c of [...sky.children]) c.remove(); mode = "ready"; layout(); begin(); }
 on("key", e => {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, way = WAYS[key];
-  if (key === "q") { pause(); return quit(0); }
+  if (key === "q") { pause(); if (owed) store(); return quit(0); }
   if (key === "g" && asks.visible) return goTo();
   if (way) { if (mode === "ready") { if (same(way, [-1, 0])) { const [x, y] = g.body[0]; g.body = g.body.map((_, i) => [x - 1 + i, y]); g.way = way; } begin(); turn(way); } else if (mode === "pause") { begin(); turn(way); } else if (mode === "play" || mode === "count") turn(way); }
   else if (key === "Space" || key === "p" || key === "Enter") { if (mode === "play" || mode === "count") pause(); else if (mode === "over") { if (dying > 0.6) again(); } else begin(); }

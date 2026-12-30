@@ -112,4 +112,8 @@ for what in ("a game that was only opened", "a snake that had not begun"):
     if "opened" in what: t = new(); t.ask("wait 200", *go); t.end()
     looks = new(); looks.ask("wait 200"); plays = new(); plays.ask("wait 200", "key Space", "wait 1100", *go); plays.end(); theirs = f.read_text()
     looks.ask("key q"); looks.end(); ok(f"  and {what} leaves the other's alone", json.loads(theirs)["game"] and f.read_text() == theirs, (theirs[-60:], f.read_text()[-60:]))
+# A save that failed is tried again at q, here in a folder that comes only after the pause. And one that nobody played leaves even a file alone that it cannot read, since another one may just be writing it
+f = d / "later/save.json"; t = Test(APP / "snake.js", "--alone", "--save", f); foot = t.ask("wait 200", "key ArrowRight", "wait 500", "js g.score += 3, 1", "key Space", "js stage.foot")[-1]
+f.parent.mkdir(); t.ask("key q"); t.end(); a = json.loads(f.read_text()) if f.exists() else None; ok("a game that could not be kept is kept at q, once it can be", "cannot be kept" in foot and a and a["game"] and a["game"]["score"] >= 3, (foot, a))
+f = d / "half.json"; f.unlink(missing_ok=True); t = Test(APP / "snake.js", "--alone", "--save", f); t.ask("wait 200"); f.write_text('{"best": 3, "ga'); t.ask("key q"); t.end(); ok("  and a snake that had not begun leaves half a file alone", f.read_text() == '{"best": 3, "ga', f.read_text())
 end()
