@@ -138,7 +138,7 @@
   // What was pressed, with all that it lies in, by the ids of that moment. A click or a drag tells the id of its press, which another node may have by then.
   let press = new Map();
   // Up by the children too, since who was swept out by children = [] still names its parent.
-  const inScene = n => { for (; n?.parent; n = n.parent) if (!n.parent.children?.includes(n)) return false; return n === stage; };
+  const inScene = n => { for (; n?.parent; n = n.parent) if (!n.parent.children.includes(n)) return false; return n === stage; };
   global.__event = json => {
     const e = JSON.parse(json);
     // Who does not ask for paste gets it as keys, as from a terminal that knows nothing of it.
