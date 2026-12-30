@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The guard for shaders. A shader that may not end is only looked at here and never run: it is in a scene of which no picture is asked for, and that it
 is refused is what is checked. Expected: for each text our own reasoning, written beside it; for the sums at the end, the rules of GLSL."""
-import concurrent.futures, sys
+import concurrent.futures
 from lib import *
 
 MAIN = "void mainImage(out vec4 o, in vec2 p) { %s }"

@@ -62,8 +62,17 @@ test-timed: build ## the checks that measure time, one by one. They need a quiet
 test-examples: build ## the checks of the examples
 	@bad=0; $(call two,$(EXAMPLES)) $(call one,timeline) exit $$bad
 
-lint: ## clippy, and every warning is a mistake
-	@sh $(CURDIR)/build.sh clippy -- -D warnings
+# Without cargo fmt --check: the project has never used it. It would change 465 places in all of src/, and every open branch would collide with that.
+# ruff looks for what is wrong and not for style: what does not parse, and names that are unused or unknown. F403 and F405 only say that the checks take
+# all of check/lib.py with a star, which they do on purpose.
+PYTHON := $(CURDIR)/check $(CURDIR)/docs $(CURDIR)/examples
+SHELLS := $(CURDIR)/build.sh $(CURDIR)/examples/monitor/line.sh
+lint: ## clippy, ruff and shellcheck, and every warning is a mistake
+	@bad=0; sh $(CURDIR)/build.sh clippy -- -D warnings || bad=1; \
+	if ruff --version >/dev/null 2>&1; then ruff check -q --isolated --no-cache --select E9,F --ignore F403,F405 $(PYTHON) || bad=1; \
+	else echo "ruff is missing, so Python is only parsed"; PYTHONPYCACHEPREFIX=$(CURDIR)/tmp/pycache python3 -m compileall -q $(PYTHON) || bad=1; fi; \
+	if shellcheck --version >/dev/null 2>&1; then shellcheck $(SHELLS) || bad=1; \
+	else echo "shellcheck is missing, so shell is only parsed"; for f in $(SHELLS); do sh -n $$f || bad=1; done; fi; exit $$bad
 
 film: build ## draw the films of the README anew, without a screen: make film, or A=towers for one of them
 	@python3 $(CURDIR)/docs/film.py $(A)

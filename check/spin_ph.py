@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What spins, in a real ph of our own. The terminal is ours (tears.py) and puts together what ph sends. Expected: at every step the screen is one whole picture
 that e2d drew, to the last pixel, made from its two pictures: beside another pane, back from another tab, and with changes on the way."""
-import sys, os, time, pathlib
+import sys, time, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.argv = sys.argv[:1]
 import subprocess, tears, numpy as np

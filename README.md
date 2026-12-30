@@ -111,7 +111,7 @@ The last full run is of 28 December 2026, with ph and phootprint there: all 42 o
 make test            # about ten minutes
 make test C=guard    # one check
 make test-examples   # those of the four examples
-make lint            # clippy
+make lint            # clippy, ruff and shellcheck
 ```
 
 [adrs/](adrs/README.md) has the architecture as it is today, and [.github/adrs/](.github/adrs/README.md) the notebook of how it came to be.

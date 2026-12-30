@@ -47,7 +47,7 @@ def look(what, make, t, extra="", group=None, clip=None, n=40):
         whole = mul(m(*group), whole)
     s = Test(script(f"stage.add({code});"))
     grow = math.sqrt(abs(whole[0] * whole[3] - whole[1] * whole[2]))
-    bad, seen, commands, want = [], [0, 0], [], []
+    bad, commands, want = [], [], []
     while len(want) < n:
         # Around where the shape lies, half of them near its edge.
         u, v = random.uniform(-260, 260), random.uniform(-260, 260)

@@ -2,7 +2,7 @@
 """Shows a run of make as a graph that lights up: monitor.py [--log FILE] [arguments of make], in a terminal, or behind "e2d run python3".
 
 steps.py runs make and knows its steps, graph.py says where they stand, words.py what fits. Here is only what is seen and what the hand does."""
-import json, os, pathlib, re, select, shlex, shutil, signal, subprocess, sys, tempfile, threading, time
+import json, os, pathlib, select, shlex, shutil, signal, subprocess, sys, tempfile, threading, time
 
 sys.dont_write_bytecode = True
 import steps as facts
@@ -159,7 +159,7 @@ class Monitor:
             {"type": "group", "y": 0, "width": across, "height": TOP + self.view, "clip": True, "children": [graph, *fade]}, *self.header(), *self.output(), *self.footer()]}
 
     def cards(self):
-        out, steps, focus = [], self.make.steps, self.focus()
+        out, steps = [], self.make.steps
         room = self.across / self.scale, self.view / self.scale
         for name in self.at:
             x, y, right, low = self.box(name)

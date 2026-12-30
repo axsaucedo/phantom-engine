@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """After every way to end: the terminal is as it was, the pictures are gone, and nothing that was started runs on. Expected: what a terminal program owes."""
-import re, shutil
+import shutil
 from lib import *
 
 OFF = [b"\x1b[?1049l", b"\x1b[?25h", b"\x1b[?1003l", b"\x1b[?1006l", b"\x1b[?1016l"]
