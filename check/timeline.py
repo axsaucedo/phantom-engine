@@ -21,7 +21,8 @@ SIZES = "".join(f"size {s}\nwait 50\nexpect no hints\n" for s in ("149x50", "211
 NOW = 1792933200
 def data(name, sessions, now=NOW, days=7): f = T / name; f.write_text(json.dumps(dict(now=now, since=now - days * 86400, names=["Bash", "Read"], waits=[], sessions=sessions))); return f
 try:
-    holds("timeline.test on the sample", (APP / "timeline.test").read_text(), "--data", APP / "sample.json")
+    words = (APP / "timeline.test").read_text(); code, out = test(words, "--data", APP / "sample.json"); n = len(re.findall("^expect ", words, re.M))
+    ok(f"timeline.test on the sample, {n} expectations", code == 0 and 0 < n == len(re.findall("^ok: ", out, re.M)), "\n".join(l for l in out.splitlines() if not l.startswith("ok:")))
     ok("q ends it, and in a search it is a letter", test("key /\nkey q\nwait 100\nexpect text \"No session has these words in it\"\nkey Enter\nkey q\nwait 100\n", "--data", APP / "sample.json")[1].count("quit: 0") == 1)
     holds("no sessions", 'expect text "No session of Claude Code in the last 7 days"\nkey j\nkey n\nkey a\nkey Enter\nwheel 700,700 1\nexpect rest\n' + SIZES, "--data", data("none.json", []))
     (T / "torn.json").write_text('{"now": 17')
