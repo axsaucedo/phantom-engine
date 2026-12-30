@@ -135,6 +135,9 @@
   // The time of what comes next. At rest the last frame is long ago, and a glide that begins with a key begins at the key.
   global.__at = t => { now = t; };
   const tell = (n, e) => { for (let at = n; at; at = at.parent) { for (const f of at.handlers[e.type] ?? []) f(e, at); if (e.stopped) return; } };
+  // What was pressed, with all that it lies in, by the ids of that moment. A click or a drag tells the id of its press, which another node may have by then.
+  let press = new Map();
+  const inScene = n => { while (n?.parent) n = n.parent; return n === stage; };
   global.__event = json => {
     const e = JSON.parse(json);
     // Who does not ask for paste gets it as keys, as from a terminal that knows nothing of it.
@@ -143,7 +146,16 @@
     if (e.type === "pointerdown") pointer.down = true;
     if (e.type === "pointerup") pointer.down = false;
     e.stop = () => { e.stopped = true; };
-    const n = e.id ? find(stage, e.id) : null;
+    let n = e.id ? find(stage, e.id) : null;
+    if (e.type === "pointerdown") { press = new Map(); for (let at = n; at; at = at.parent) press.set(at.id, at); }
+    if (["click", "link", "drag", "drop"].includes(e.type)) {
+      // A script may also make its nodes anew with the same ids, and then the new one is meant.
+      const was = press.get(e.id);
+      // What is gone and has no heir has it too, such as what lay round a menu, or the click would fall through to the application.
+      if (inScene(was) || !n) n = was;
+      // The engine has moved whoever has the id now, so all is told again to put that back.
+      if (n && n.id !== e.id && (e.type === "drag" || e.type === "drop")) { told = []; return; }
+    }
     if (n) { e.target = n; if (e.type === "drag") { n.x = e.nodeX; n.y = e.nodeY; if (n.animate) { const { x, y, ...rest } = n.animate; n.animate = rest; } } if (e.on) e.on = find(stage, e.on); tell(n, e); }
     if (!e.stopped) for (const f of heard[e.type] ?? []) f(e);
     // A link that nobody listens to opens by itself, if it is an address.
