@@ -126,6 +126,23 @@ fn names(folder: &str) -> Option<Names> {
     Some(all)
 }
 
+/// Writes a file beside it and swaps that in, so that a full disk or a kill leaves what was there before. What is no plain file, a link to nothing, and a file in a folder that takes no new ones are written straight.
+fn put(file: &str, text: &str) -> std::io::Result<()> {
+    let there = std::fs::metadata(file).ok();
+    if there.as_ref().map_or(std::fs::symlink_metadata(file).is_ok(), |m| !m.is_file()) { return std::fs::write(file, text) }
+    let full = if there.is_some() { std::fs::canonicalize(file)? } else { file.into() };
+    // One that may not be written is refused, though its folder would let it be swapped.
+    if there.is_some() { std::fs::OpenOptions::new().write(true).open(&full)?; }
+    let new = full.with_file_name(format!(".{}.{}", full.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+    match std::fs::File::create(&new) {
+        Err(e) if there.is_some() && e.kind() == std::io::ErrorKind::PermissionDenied => return std::fs::write(file, text),
+        made => made?,
+    };
+    let done = std::fs::write(&new, text).and_then(|_| there.map_or(Ok(()), |m| std::fs::set_permissions(&new, m.permissions()))).and_then(|_| std::fs::rename(&new, &full));
+    if done.is_err() { let _ = std::fs::remove_file(&new); }
+    done
+}
+
 /// The script wrote this file itself, which is no news to it.
 fn own(file: &str) {
     let Ok(full) = std::fs::canonicalize(file) else { return };
@@ -370,7 +387,7 @@ extern "C" fn native(c: Ref, _: Ref, _: Ref, n: usize, args: *const Ref, _: *mut
             code.and_then(|code| std::mem::ManuallyDrop::new(Js(c)).eval(&code, &s(0)).map(|_| Value::Null))
         }
         // It is known then, so that it does not come back, but what a script says itself is no news.
-        "write" => std::fs::write(s(0), s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); own(&s(0)); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
+        "write" => put(&s(0), &s(1)).map(|_| { let news = NEWS.get(); heard(s(0), &s(1)); NEWS.set(news); own(&s(0)); Value::Null }).map_err(|e| format!("{}: {e}", s(0))),
         "width" => words_of(&a).map(|(t, p)| crate::draw::lay(&t, &p, num(1, 24.0) as f32, num(2, 450.0) as f32, None, 0.0, 1.3, 0, s(3) == "mono").width.into()),
         "letters" => Ok(json!(crate::draw::letters(&s(0), num(1, 24.0) as f32, num(2, 450.0) as f32, s(3) == "mono"))),
         "lines" => words_of(&a).map(|t| json!(crate::draw::lines(&t, num(1, 24.0) as f32, num(3, 450.0) as f32, num(2, 1e5) as f32, s(4) == "mono"))),
