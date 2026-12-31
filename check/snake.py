@@ -122,5 +122,9 @@ def full(): signal.signal(signal.SIGXFSZ, signal.SIG_IGN); resource.setrlimit(re
 at = folder(); f = at / "real.json"; f.write_text('{"best": 50, "game": null}'); (at / "save.json").symlink_to(f); play = "wait 200\nkey ArrowRight\nwait 500\njs g.score += 3, 1\nkey Space\njs stage.foot\n"
 said = lambda **more: subprocess.run([E2D, "test", APP / "snake.js", "--alone", "--save", at / "save.json"], input=play, capture_output=True, text=True, timeout=120, **more).stdout
 out = said(preexec_fn=full); ok("with a full disk the best and the game from before stay", "cannot be kept" in out and f.read_text() == '{"best": 50, "game": null}', (out[-200:], f.read_text()))
-said(); a = json.loads(f.read_text()); ok("  and with room again it is kept through the link", a["best"] == 50 and a["game"] and (at / "save.json").is_symlink() and len(list(at.iterdir())) == 2, (a, list(at.iterdir())))
+# A killed run can have left its half file, here as a link to somebody else's. The number in its name is that of the program.
+other = at / "other"; other.write_text("theirs"); f.chmod(0o600)
+said(preexec_fn=lambda: (at / f".real.json.{os.getpid()}").symlink_to(other)); a = json.loads(f.read_text())
+ok("  and with room again it is kept through the link", a["best"] == 50 and a["game"] and (at / "save.json").is_symlink(), a)
+ok("  only its owner can read it as before, and what a killed run left is gone and not written through", f.stat().st_mode & 0o777 == 0o600 and other.read_text() == "theirs" and len(list(at.iterdir())) == 3, (oct(f.stat().st_mode), list(at.iterdir())))
 end()

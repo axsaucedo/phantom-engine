@@ -5,7 +5,7 @@ use std::collections::{HashMap, VecDeque};
 use std::ffi::{CString, c_char, c_void};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
@@ -134,11 +134,14 @@ fn put(file: &str, text: &str) -> std::io::Result<()> {
     // One that may not be written is refused, though its folder would let it be swapped.
     if there.is_some() { std::fs::OpenOptions::new().write(true).open(&full)?; }
     let new = full.with_file_name(format!(".{}.{}", full.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
-    match std::fs::File::create(&new) {
+    // What a killed run left under this name, and never through a link that lies there.
+    let _ = std::fs::remove_file(&new);
+    // Nobody may read it who may not read the old one, not even for a moment.
+    let mut made = match std::fs::OpenOptions::new().write(true).create_new(true).mode(if there.is_some() { 0o600 } else { 0o666 }).open(&new) {
         Err(e) if there.is_some() && e.kind() == std::io::ErrorKind::PermissionDenied => return std::fs::write(file, text),
         made => made?,
     };
-    let done = std::fs::write(&new, text).and_then(|_| there.map_or(Ok(()), |m| std::fs::set_permissions(&new, m.permissions()))).and_then(|_| std::fs::rename(&new, &full));
+    let done = there.map_or(Ok(()), |m| made.set_permissions(m.permissions())).and_then(|_| made.write_all(text.as_bytes())).and_then(|_| std::fs::rename(&new, &full));
     if done.is_err() { let _ = std::fs::remove_file(&new); }
     done
 }
