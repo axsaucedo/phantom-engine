@@ -31,7 +31,11 @@ def say(**e):
 # A graph that is long is drawn from a place near what is seen, and this one is short enough to be drawn from its corner.
 def under(g, x, y): return (x - g[0]) / g[2], (y - g[1]) / g[2]
 def wheel(by, x=1000, y=300, across=0, **more): return say(type="wheel", id="graph", x=x, y=y, deltaX=across, deltaY=by, **more)
-say(type="resize", width=1600, height=990); time.sleep(6)
+# The first picture comes late on a slow Mac, and then the graph still has to come to rest.
+p.stdin.write(json.dumps({"type": "resize", "width": 1600, "height": 990}) + "\n"); p.stdin.flush()
+until = time.time() + 60
+while not scenes and time.time() < until: time.sleep(0.1)
+time.sleep(6)
 a = say(type="drop", id="graph", nodeX=-900, nodeY=-600)
 b = wheel(-1); near = lambda a, b, by=0.6: all(abs(i - j) < by for i, j in zip(a, b))
 ok("the wheel makes the graph of monitor larger", abs(b[2] / a[2] - 1.25) < 0.01, (a, b))
