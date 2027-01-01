@@ -30,6 +30,15 @@ Beside a pane, from any pane of ph (without PANE it is the one you are in):
 ph new --right PANE -- "$PWD/tmp/target/release/e2d" "$PWD/apps/dashboard/dashboard.js"
 ```
 
+As the map of ph, which the Phactory Floor beside the phantom opens. It is a plugin of ph, and needs a ph whose plugins can have a line `map`:
+
+```sh
+make command     # e2d in ~/.local/bin, which has to be in the PATH that ph was started with
+ph plugins add https://github.com/axsaucedo/phantom-engine apps/dashboard
+```
+
+`y` on its page is all it takes, and it stays when this folder moves.
+
 `--data FILE` shows a list from a file, such as those in `data/`. `PH_BIN` names another ph. `DASHBOARD_NOW=1798300000` is the time of the made lists.
 
 ## Keys

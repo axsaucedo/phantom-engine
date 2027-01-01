@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build run timeline dashboard disk towers snake gallery monitor test test-plain test-timed test-examples lint film clean install start serve tests
+.PHONY: help setup build command run timeline dashboard disk towers snake gallery monitor test test-plain test-timed test-examples lint film clean install start serve tests
 
 install: setup
 start serve: run
@@ -15,6 +15,9 @@ setup: ## look whether all is there that the build needs, and fetch once what is
 
 build: ## build e2d into tmp/target/release
 	@sh $(CURDIR)/build.sh build
+
+command: build ## put e2d into ~/.local/bin, for the plugin in apps/dashboard and for you
+	@mkdir -p $(HOME)/.local/bin && install -m 755 $(E2D) $(HOME)/.local/bin/e2d && echo "e2d is in ~/.local/bin"
 
 run: build ## run an application in this pane: make run A=/path/of/app.js, F="--fps 30" for flags. Without A it is the gallery of the components
 	@$(E2D) $(F) $(or $(A),$(CURDIR)/apps/gallery/gallery.js)
