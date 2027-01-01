@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build command run timeline dashboard disk towers snake gallery monitor test test-plain test-timed test-examples lint film clean install start serve tests
+.PHONY: help setup build plugin run timeline dashboard disk towers snake gallery monitor test test-plain test-timed test-examples lint film clean install start serve tests
 
 install: setup
 start serve: run
@@ -16,8 +16,9 @@ setup: ## look whether all is there that the build needs, and fetch once what is
 build: ## build e2d into tmp/target/release
 	@sh $(CURDIR)/build.sh build
 
-command: build ## put e2d into ~/.local/bin, for the plugin in apps/dashboard and for you
-	@mkdir -p $(HOME)/.local/bin && install -m 755 $(E2D) $(HOME)/.local/bin/e2d && echo "e2d is in ~/.local/bin"
+plugin: build ## the dashboard as a plugin of ph, with e2d in it, in tmp/plugin/dashboard: ph plugins add takes that folder
+	@to=$(CURDIR)/tmp/plugin/dashboard && rm -rf $$to && mkdir -p $$to && cp $(E2D) $(CURDIR)/LICENSE $(CURDIR)/apps/dashboard/plugin.conf $(CURDIR)/apps/dashboard/dashboard.js $$to/ \
+	&& git -C $$to init -q && git -C $$to add -A && git -C $$to -c user.name=e2d -c user.email=e2d@localhost commit -qm "the dashboard, built from $$(git -C $(CURDIR) rev-parse --short HEAD)" && echo "now: ph plugins add $$to"
 
 run: build ## run an application in this pane: make run A=/path/of/app.js, F="--fps 30" for flags. Without A it is the gallery of the components
 	@$(E2D) $(F) $(or $(A),$(CURDIR)/apps/gallery/gallery.js)
