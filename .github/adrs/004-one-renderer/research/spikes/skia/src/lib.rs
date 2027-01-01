@@ -50,10 +50,15 @@ fn lay(fonts: &FontCollection, text: &str, font: Font, size: f32, ink: Ink) -> P
     let first = match font { Font::Sans => "text", Font::Bold => "bold", Font::Mono => "code" };
     let mut style = TextStyle::new();
     style.set_font_size(size).set_font_families(&[first, "text", "arabic", "chinese", "emoji"]).set_color(colour(ink)).set_subpixel(true);
-    let mut b = ParagraphBuilder::new(&ParagraphStyle::new(), fonts.clone());
+    let mut line = ParagraphStyle::new();
+    // Skia does not look for the direction itself, and would put the full stop of an Arabic line on the wrong side.
+    if text.chars().find(|c| c.is_alphabetic()).is_some_and(|c| ('\u{590}'..'\u{900}').contains(&c)) { line.set_text_direction(TextDirection::RTL); }
+    let mut b = ParagraphBuilder::new(&line, fonts.clone());
     b.push_style(&style).add_text(text);
     let mut p = b.build();
     p.layout(f32::INFINITY);
+    let wide = p.max_intrinsic_width().ceil();
+    p.layout(wide);
     p
 }
 

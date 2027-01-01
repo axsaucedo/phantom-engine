@@ -14,7 +14,8 @@ env:
   RUSTUP_TOOLCHAIN: 1.95.0
 jobs:
   spike:
-    runs-on: ubuntu-24.04
+    # Ghostty asks for libadwaita 1.7, which 24.04 does not have.
+    runs-on: ${{ matrix.run == 'terminal' && 'ubuntu-26.04' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
