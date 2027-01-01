@@ -37,11 +37,15 @@ impl Js {
     pub fn run(&self, code: &str, name: &str) -> Result<String, String> {
         self.began.set(Instant::now());
         let got = self.c.with(|c| eval(&c, code, name));
-        while self.r.is_job_pending() { let _ = self.r.execute_pending_job(); }
+        while self.r.is_job_pending() { let _ = self.c.with(|c| c.drain_jobs()); }
         if self.stopped.get() { Err("2 seconds".into()) } else { got }
     }
     pub fn numbers(&self, name: &str, n: usize) -> Vec<f64> {
-        self.c.with(|c| { let a: TypedArray<f64> = c.globals().get(name).unwrap(); let b: &[f64] = a.as_ref(); b[..n].to_vec() })
+        self.c.with(|c| {
+            let a: TypedArray<f64> = c.globals().get(name).unwrap();
+            // SAFETY: nothing runs while they are copied.
+            unsafe { a.as_bytes() }.unwrap().chunks_exact(8).take(n).map(|b| f64::from_ne_bytes(b.try_into().unwrap())).collect()
+        })
     }
     pub fn tidy(&self) { self.r.run_gc() }
 }

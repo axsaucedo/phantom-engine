@@ -12,7 +12,7 @@ python3 "$here/../fonts/fetch.py" "$work/fonts" >"$out/fonts.log" 2>&1 || { cat 
 try() { # NAME FEATURES BACKEND...
     local name=$1 features=$2; shift 2
     local began=$SECONDS
-    if ! cargo build --release --manifest-path "$here/Cargo.toml" --target-dir "$work/$name" --features "$features" >"$out/build-$name.log" 2>&1; then
+    if ! cargo build --keep-going --release --manifest-path "$here/Cargo.toml" --target-dir "$work/$name" --features "$features" >"$out/build-$name.log" 2>&1; then
         echo "{\"build\":\"$name\",\"failed\":true}" | tee -a "$out/builds.jsonl"; grep -E -A6 '^error' "$out/build-$name.log" | head -40; return
     fi
     echo "{\"build\":\"$name\",\"seconds\":$((SECONDS - began)),\"bytes\":$(stat -c %s "$work/$name/release/flexible")}" | tee -a "$out/builds.jsonl"

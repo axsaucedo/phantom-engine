@@ -22,7 +22,7 @@ fn fonts(folder: &str) -> FontCollection {
         let bytes = std::fs::read(format!("{folder}/{file}.ttf")).expect(file);
         let face = system.new_from_data(Data::new_copy(&bytes), None).expect(file);
         let axis = [font_arguments::variation_position::Coordinate { axis: FourByteTag::from_chars('w', 'g', 'h', 't'), value: weight as f32 }];
-        let own = face.clone_with_arguments(&FontArguments::new().set_variation_design_position(font_arguments::VariationPosition { coordinates: &axis }));
+        let own = face.clone_with_arguments(&skia_safe::FontArguments::new().set_variation_design_position(font_arguments::VariationPosition { coordinates: &axis }));
         provider.register_typeface(own.unwrap_or(face), name);
     }
     let mut fonts = FontCollection::new();
