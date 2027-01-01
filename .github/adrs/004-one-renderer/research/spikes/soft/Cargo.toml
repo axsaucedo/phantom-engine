@@ -1,0 +1,13 @@
+[package]
+name = "soft"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+scenes = { path = "../scenes" }
+tiny-skia = "0.12"
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+unicode-script = "0.5"

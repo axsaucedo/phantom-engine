@@ -1,0 +1,22 @@
+[package]
+name = "skia"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+metal = ["skia-safe/metal", "dep:objc2", "dep:objc2-metal"]
+vulkan = ["skia-safe/vulkan", "dep:ash"]
+
+# gl and pdf are in every set of rust-skia that is built already and has laid out text. Without them it builds Skia from source.
+[dependencies]
+scenes = { path = "../scenes" }
+skia-safe = { version = "=0.159.0", default-features = false, features = ["binary-cache", "gl", "pdf", "textlayout"] }
+ash = { version = "0.38", optional = true }
+libloading = "0.8"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-metal = { version = "0.3", optional = true, default-features = false, features = ["std", "MTLDevice", "MTLCommandQueue"] }

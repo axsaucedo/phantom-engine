@@ -1,0 +1,29 @@
+[package]
+name = "flexible"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+# Each backend is a choice, so that the size of a program can be told for each.
+[features]
+metal = ["skia", "skia/metal"]
+vulkan = ["skia", "skia/vulkan"]
+skia = ["dep:skia"]
+raw = ["dep:raw"]
+soft = ["dep:soft"]
+vello = ["dep:vello"]
+vello-gpu = ["vello", "vello/gpu"]
+apple = ["dep:apple"]
+
+[dependencies]
+scenes = { path = "../scenes" }
+skia = { path = "../skia", optional = true }
+soft = { path = "../soft", optional = true }
+vello = { path = "../vello", optional = true }
+raw = { path = "../raw", optional = true }
+apple = { path = "../apple", optional = true }
+
+[profile.release]
+strip = true
