@@ -91,7 +91,8 @@ macro_rules! draw {
                         let glyphs: Vec<_> = run.positioned_glyphs().map(|g| vello_cpu::Glyph { id: g.id, x: g.x, y: g.y - base }).collect();
                         self.scene.set_transform(Affine::translate((x as f64, y as f64)));
                         let r = run.run();
-                        let _ = self.scene.glyph_run(&mut self.held, r.font()).font_size(r.font_size()).normalized_coords(r.normalized_coords()).fill_glyphs(glyphs.into_iter());
+                        let axes: Vec<i16> = r.normalized_coords().iter().map(|c| c.to_bits()).collect();
+                        let _ = self.scene.glyph_run(&mut self.held, r.font()).font_size(r.font_size()).normalized_coords(&axes).fill_glyphs(glyphs.into_iter());
                         self.scene.reset_transform();
                     }
                 }
