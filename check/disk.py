@@ -16,7 +16,7 @@ def export(*entries):
     one = lambda e: json.dumps({"name": e[0], "dsize": e[1]}) if isinstance(e, tuple) else "[" + ",\n".join([json.dumps({"name": e[0], "dsize": 0})] + [one(k) for k in e[1:]]) + "]"
     made.write_text('[1,2,{"progname":"by hand"},\n' + one(["/r", *entries]) + "]\n")
 def holds(what, *commands):
-    t = Test(APP / "disk.js", made, cwd=ROOT); out = t.ask("wait 1500", *commands); t.end(); ok(what, not t.wrong(), t.wrong())
+    t = Test(APP / "disk.js", made, cwd=ROOT); t.ask("wait 1500", *commands); t.end(); ok(what, not t.wrong(), t.wrong())
 M = 1 << 20
 export(*[(f"f{i}.js", (30 - i) * M) for i in range(12)])
 holds("a long list of finds stays under the pointer, and a click goes to what is pointed at", "key /", "key f", *["key ArrowDown"] * 11, "expect text \"12 of 12\"", "move 1100,200", "wait 100", "click 1100,200", "wait 400", "expect text /r/f4.js")

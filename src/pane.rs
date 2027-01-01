@@ -31,7 +31,7 @@ pub struct Pane {
     pub cols: u32,
     pub rows: u32,
     pub cell: (u32, u32),
-    /// Whether the terminal told us the size of a cell, or it is a guess.
+    /// Whether the size of a cell counts: the terminal told it, or the wait for it is over and the guess is in use.
     pub cell_known: bool,
     /// The pane in pixels, as it was said last.
     pixels: (u16, u16),
@@ -168,13 +168,16 @@ impl Pane {
         ((p.cols, p.rows), p.pixels) = size();
         p.write(ON);
         p.write("\x1b[16t");
-        // The answer comes in the first moments or not at all. It is no event, so next() waits on after it: a longer wait here is lost at each start.
+        // The answer comes in the first moments, but for a busy machine or a terminal that has none. It is no event, so next() waits on after it: a longer wait here is lost at each start.
         let until = Instant::now() + Duration::from_millis(400);
+        // Kept apart until then: what waits in ready is handed out before next() reads on, so the answer behind a first key would stay unread. A new size is no news yet, since nothing is drawn.
+        let mut early = vec![];
         while !p.cell_known && Instant::now() < until {
-            if let Some(e) = p.next(Duration::from_millis(2)) {
-                p.ready.push(e);
-            }
+            early.extend(p.next(Duration::from_millis(2)).filter(|e| !matches!(e.0, Event::Resize)));
         }
+        p.ready.splice(..0, early);
+        // From here on another answer is a new size, and all is drawn anew.
+        p.cell_known = true;
         p
     }
 
@@ -272,6 +275,12 @@ impl Pane {
     /// One whole frame, held back until it is all there.
     pub fn frame(&mut self, s: &str) {
         self.write(&format!("\x1b[?2026h{s}\x1b[?2026l"));
+    }
+
+    /// Whether the pane has the size still that next() last told. ph moves what it shows as soon as the pane gets smaller.
+    pub fn same(&self) -> bool {
+        let now = size().0;
+        now.0 == 0 || now == (self.cols, self.rows)
     }
 
     /// The line of text at the bottom.

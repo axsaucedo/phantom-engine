@@ -110,7 +110,7 @@ p.type("\t"); ok("  and Tab ends it, for ph to show its list of tasks in the sam
 
 # A real ph, our own: its socket, its folder and its home are in tmp.
 PH = pathlib.Path(shutil.which("ph") or pathlib.Path.home() / ".local/bin/ph")
-if not PH.exists(): print("skip  there is no ph on this machine"); end()
+if not PH.exists(): ok("ph is missing on this machine, so the last part was not tried", False); end()
 h = ROOT / f"tmp/d{os.getpid()}"; (h / "stores").mkdir(parents=True)
 del os.environ["DASHBOARD_NOW"]
 env = {"PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh", "PH_DEFAULT_CMD": "/bin/sh", "TERM": "xterm-ghostty", "HOME": str(h), "PH_SOCK": str(h / "s"), "PH_DIR": str(h), "PH_STORES": str(h / "stores"), "PH_BIN": str(PH)}

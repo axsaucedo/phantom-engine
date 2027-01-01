@@ -50,8 +50,8 @@ for seed in (1, 22, 333, 4444):
     # The numbers of a value in text lose their last digit now and then, which is no difference that anybody could see.
     near = lambda s: [re.sub(r"-?\d+\.\d{6,}", lambda m: f"{float(m[0]):.6g}", l) for l in s if not l.startswith("event")]
     odd = [(i, x, y) for i, (p, q) in enumerate(zip(a[0], b[0])) for x, y in zip(near(p), near(q)) if x != y]
-    ok(f"  each value is the same at 10 moments", not odd and len(a[0][3]) > 30, odd[:2])
-    ok(f"  and each pixel", all((p == q).all() for p, q in zip(a[1], b[1])) and any((p != a[1][0]).any() for p in a[1]), [int((p != q).any(2).sum()) for p, q in zip(a[1], b[1])])
+    ok("  each value is the same at 10 moments", not odd and len(a[0][3]) > 30, odd[:2])
+    ok("  and each pixel", all((p == q).all() for p, q in zip(a[1], b[1])) and any((p != a[1][0]).any() for p in a[1]), [int((p != q).any(2).sum()) for p, q in zip(a[1], b[1])])
 
 # What a script puts there is what a test finds, also a whole number.
 out, code = test("const r = stage.add(rect({ id: 'r', x: 1, y: 1, rotation: 1, width: 9, height: 9 })); setTimeout(() => { r.x = 5; r.y = -7.5; r.rotation = 90; }, 50);", "wait 200", "expect r x 5", "expect r y -7.5", "expect r rotation 90")

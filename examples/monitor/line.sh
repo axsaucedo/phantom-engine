@@ -24,7 +24,7 @@ if [ "$E2D_LINE" ]; then
 fi
 printf 'start\t%s\t%s\t%s\t%s\t%s\n' "$id" "$MAKELEVEL" "$PWD" "$target" "$E2D_LINE" >> "$E2D_STEPS/events"
 # A make that this line calls says so with its own lines.
-export E2D_LINE=$id E2D_LEVEL=${MAKELEVEL:-0}
+export E2D_LINE=$id E2D_LEVEL="${MAKELEVEL:-0}"
 # Of a line that is killed the shell would say so with our own name.
 exec 2>/dev/null
 "$shell" "$@" >&8 2>&9 8>&- 9>&-

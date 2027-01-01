@@ -7,7 +7,7 @@ d = folder(); save = d / "save.json"
 r = subprocess.run([E2D, "test", APP / "snake.js", "--alone", "--seed", "5", "--save", save], stdin=open(APP / "snake.test"), capture_output=True, text=True, timeout=120)
 said, asked = r.stdout.split("\n"), (APP / "snake.test").read_text().count("\njs ")
 ok("snake.test", r.returncode == 0 and not [l for l in said if l.startswith("wrong")], [l for l in said if l.startswith("wrong")] or r.stdout[-300:] + r.stderr[-300:])
-ok(f"  and all {asked} that it asked are so", said.count("js: true") == asked, [l for l in said if l.startswith("js")])
+ok(f"  and all {asked} that it asked are so", asked and said.count("js: true") == asked, [l for l in said if l.startswith("js")])
 
 # The first seconds, picture by picture, for each length that a snake begins or soon has. Nothing of the body is in front of the head, and what lies on or under it moves with it and not by whole cells.
 SEEN = """js (() => { const ends = p => { const n = p.d.replace(/[MQ]/g, " ").trim().split(/[ ,]+/).map(Number); return [n[0], n.at(-2)]; }, at = headAt()[0], on = pieces.filter(p => p.visible);
@@ -116,4 +116,15 @@ for what in ("a game that was only opened", "a snake that had not begun"):
 f = d / "later/save.json"; t = Test(APP / "snake.js", "--alone", "--save", f); foot = t.ask("wait 200", "key ArrowRight", "wait 500", "js g.score += 3, 1", "key Space", "js stage.foot")[-1]
 f.parent.mkdir(); t.ask("key q"); t.end(); a = json.loads(f.read_text()) if f.exists() else None; ok("a game that could not be kept is kept at q, once it can be", "cannot be kept" in foot and a and a["game"] and a["game"]["score"] >= 3, (foot, a))
 f = d / "half.json"; f.unlink(missing_ok=True); t = Test(APP / "snake.js", "--alone", "--save", f); t.ask("wait 200"); f.write_text('{"best": 3, "ga'); t.ask("key q"); t.end(); ok("  and a snake that had not begun leaves half a file alone", f.read_text() == '{"best": 3, "ga', f.read_text())
+# A limit on the size of a file stands in for a full disk. What was kept before stays then, also behind a link, and nothing is left beside it.
+import resource
+def full(): signal.signal(signal.SIGXFSZ, signal.SIG_IGN); resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+at = folder(); f = at / "real.json"; f.write_text('{"best": 50, "game": null}'); (at / "save.json").symlink_to(f); play = "wait 200\nkey ArrowRight\nwait 500\njs g.score += 3, 1\nkey Space\njs stage.foot\n"
+said = lambda **more: subprocess.run([E2D, "test", APP / "snake.js", "--alone", "--save", at / "save.json"], input=play, capture_output=True, text=True, timeout=120, **more).stdout
+out = said(preexec_fn=full); ok("with a full disk the best and the game from before stay", "cannot be kept" in out and f.read_text() == '{"best": 50, "game": null}', (out[-200:], f.read_text()))
+# A killed run can have left its half file, here as a link to somebody else's. The number in its name is that of the program.
+other = at / "other"; other.write_text("theirs"); f.chmod(0o600)
+said(preexec_fn=lambda: (at / f".real.json.{os.getpid()}").symlink_to(other)); a = json.loads(f.read_text())
+ok("  and with room again it is kept through the link", a["best"] == 50 and a["game"] and (at / "save.json").is_symlink(), a)
+ok("  only its owner can read it as before, and what a killed run left is gone and not written through", f.stat().st_mode & 0o777 == 0o600 and other.read_text() == "theirs" and len(list(at.iterdir())) == 3, (oct(f.stat().st_mode), list(at.iterdir())))
 end()

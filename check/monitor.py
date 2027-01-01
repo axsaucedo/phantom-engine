@@ -11,7 +11,7 @@ d = folder()
 (d / "old.txt").touch()
 r = subprocess.run([E2D, "test", "run", sys.executable, APP / "monitor.py", "-f", APP / "made.mk"], cwd=d, stdin=open(APP / "monitor.test"), capture_output=True, text=True, timeout=200)
 bad = [l for l in r.stdout.split("\n") if l and not l.startswith(("ok", "event"))]
-ok("monitor.test", r.returncode == 0 and not bad and r.stdout.count("ok: ") == (APP / "monitor.test").read_text().count("\nexpect "), bad or r.stdout[-300:] + r.stderr[-300:])
+ok("monitor.test", r.returncode == 0 and not bad and 0 < r.stdout.count("ok: ") == (APP / "monitor.test").read_text().count("\nexpect "), bad or r.stdout[-300:] + r.stderr[-300:])
 
 # A graph wider than any number that e2d takes.
 (d / "Makefile").write_text("all: t0\n" + "".join(f"t{i}: t{i + 1}\n" for i in range(900)) + "t900:\n\t@echo first\n")

@@ -35,7 +35,7 @@ make build      # tmp/target/release/e2d
 make gallery    # the components, page by page, in this pane
 make run A=app.js
 make test       # the checks, about ten minutes. C=guard for one
-make lint       # clippy, and every warning is a mistake
+make lint       # clippy, ruff and shellcheck, and every warning is a mistake
 make film       # the films of the README, drawn without a screen
 ```
 

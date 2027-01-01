@@ -49,7 +49,10 @@ class Seen(tears.Ghostty):
 bad = 0
 measure.Terminal, measure.WINDOW = Seen, (149, 51)
 for name, (argv, key) in CASES.items():
-    if names and name not in names or not pathlib.Path(argv[1]).exists(): continue
+    if names and name not in names: continue
+    # Its data too, since a project without them draws what is wrong, and that is a whole picture as well.
+    lost = [a for a in argv if isinstance(a, pathlib.Path) and not a.exists()]
+    if lost: bad += 1; print(f"FAIL  {name}: {lost[0]} is missing, so nothing was tried", flush=True); continue
     with measure.ph_window() as (ph, t, _):
         t.stamped = False
         pane = ph("new", "--", *argv)
