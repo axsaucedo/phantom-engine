@@ -54,6 +54,12 @@ def shown(n, cells):
     """What part of each quarter is there, of 1."""
     return {k: round(n.get(bytes(v), 0) / (cells * cell[0] * cell[1] / 4), 2) for k, v in {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "yellow": (255, 255, 0)}.items()}
 
+def leave(s):
+    """The terminal should have taken it away. If it has not, we do."""
+    s.close()
+    try: s.unlink()
+    except FileNotFoundError: resource_tracker.unregister(s._name, "shared_memory")
+
 def sent_off(f): os.utime(f, (0, time.time()))
 def was_read(f): return os.stat(f).st_atime > 0
 
@@ -113,8 +119,7 @@ try:
         s = shared_memory.SharedMemory(create=True, size=w * h * 4, name="e2dprobe"); s.buf[:w * h * 4] = picture(w, h)
         a1 = ask(command("s", b"/e2dprobe", 13, w, h, C, R), rb"\x1b\\"); send(places(13, 2, 1, C, R, True))
         gone = not os.path.exists("/dev/shm/e2dprobe")
-        try: s.close(); resource_tracker.unregister("/e2dprobe", "shared_memory")
-        except Exception: pass
+        leave(s)
         f = "/tmp/tty-graphics-protocol-probe"; open(f, "wb").write(picture(w, h))
         a2 = ask(command("t", f.encode(), 14, w, h, C, R), rb"\x1b\\"); send(places(14, 30, 1, C, R, True))
         return {"shared memory": a1, "memory is gone after": gone, "temporary file": a2, "file is gone after": not os.path.exists(f), "shown": shown(photo("others"), 2 * C * R)}
@@ -142,9 +147,7 @@ try:
         try: all["file, read"] = by(read)
         except Exception as e: all["file, read"] = str(e)
         def shm():
-            s = shared_memory.SharedMemory(create=True, size=len(data), name="e2dpace"); s.buf[:len(data)] = data; r = answer("s", b"/e2dpace"); s.close()
-            try: resource_tracker.unregister("/e2dpace", "shared_memory")
-            except Exception: pass
+            s = shared_memory.SharedMemory(create=True, size=len(data), name="e2dpace"); s.buf[:len(data)] = data; r = answer("s", b"/e2dpace"); leave(s)
             return r
         all["shared memory, answered"] = by(shm)
         def direct():
