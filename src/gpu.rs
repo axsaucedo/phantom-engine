@@ -147,10 +147,11 @@ impl Gpu {
         let (mut y, mut rows, mut spent) = (0, 2, 0.0);
         while y < high {
             rows = rows.min(high - y);
-            let work = self.queue.commandBuffer().ok_or(REST)?;
-            self.draw(&work, p, key, to, (y, rows))?;
-            // What others draw in between is in this time too, on a full card most of it. It is in that of an empty piece as well, so only what is more is the shader's own.
-            let took = done(&work)? - self.empty(to)?;
+            let mut took = self.piece(p, key, to, (y, rows))?;
+            // A card can stop for a moment, as for the first picture of a new shader on a virtual one. What is dear is so a second time too.
+            if spent + took > MOST {
+                took = took.min(self.piece(p, key, to, (y, rows))?);
+            }
             (y, spent) = (y + rows, spent + took);
             if spent > MOST {
                 return Err(format!("the shader is too dear: a frame would take about {:.0} ms, and {MOST:.0} is the most", spent * high as f32 / y as f32));
@@ -160,6 +161,14 @@ impl Gpu {
         }
         self.plans.get_mut(key).unwrap().tried = true;
         Ok(())
+    }
+
+    /// Draws a few rows and says how long the card took for them.
+    fn piece(&self, p: &Pass, key: &str, to: &Texture, rows: (usize, usize)) -> Result<f32, String> {
+        let work = self.queue.commandBuffer().ok_or(REST)?;
+        self.draw(&work, p, key, to, rows)?;
+        // What others draw in between is in this time too, on a full card most of it. It is in that of an empty piece as well, so only what is more is the shader's own.
+        Ok(done(&work)? - self.empty(to)?)
     }
 
     /// How long the card takes just now for a piece with nothing in it.
