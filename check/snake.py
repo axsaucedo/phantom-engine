@@ -7,7 +7,7 @@ d = folder(); save = d / "save.json"
 r = subprocess.run([E2D, "test", APP / "snake.js", "--alone", "--seed", "5", "--save", save], stdin=open(APP / "snake.test"), capture_output=True, text=True, timeout=120)
 said, asked = r.stdout.split("\n"), (APP / "snake.test").read_text().count("\njs ")
 ok("snake.test", r.returncode == 0 and not [l for l in said if l.startswith("wrong")], [l for l in said if l.startswith("wrong")] or r.stdout[-300:] + r.stderr[-300:])
-ok(f"  and all {asked} that it asked are so", said.count("js: true") == asked, [l for l in said if l.startswith("js")])
+ok(f"  and all {asked} that it asked are so", asked and said.count("js: true") == asked, [l for l in said if l.startswith("js")])
 
 # The first seconds, picture by picture, for each length that a snake begins or soon has. Nothing of the body is in front of the head, and what lies on or under it moves with it and not by whole cells.
 SEEN = """js (() => { const ends = p => { const n = p.d.replace(/[MQ]/g, " ").trim().split(/[ ,]+/).map(Number); return [n[0], n.at(-2)]; }, at = headAt()[0], on = pieces.filter(p => p.visible);

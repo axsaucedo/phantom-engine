@@ -2,7 +2,7 @@
 """What an agent judges its work with. Expected: the scenes are made with known faults, or without any, so the answers are ours by construction."""
 from lib import *
 from PIL import Image
-import json, shutil
+import json
 
 def look(code, name="app.js"):
     f = script(code, name)

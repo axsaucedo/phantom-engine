@@ -12,13 +12,13 @@ Where the expected answers come from:
   to be c by r cells of the size that the terminal gave.
 - Never far behind: our own rule. What is shown is at most a few pictures older than what the program has made.
 """
-import fcntl, os, pathlib, re, shutil, struct, sys, termios, threading, time
+import fcntl, os, pathlib, re, shutil, struct, sys, termios, time
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".github/adrs/001-engine-2d/research/spikes/shared"))
 import measure
-# The checks that import this file need a real ph too. Without one they say so and count as passed, since there is nothing they could try.
+# The checks that import this file need a real ph too. Without one they fail and say so, since nothing was tried.
 measure.PH = pathlib.Path(shutil.which("ph") or measure.PH)
-if not measure.PH.exists(): print("skip  there is no ph on this machine"); sys.exit(0)
+if not measure.PH.exists(): sys.exit("FAIL  ph is missing on this machine, so nothing was tried")
 
 PLAY = sys.argv[1] if len(sys.argv) > 1 else ROOT / "tmp/target/release/e2d"
 SKIA = sys.argv[2] if len(sys.argv) > 2 else ROOT / "tmp/skia-target/release/skia"

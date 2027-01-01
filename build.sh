@@ -5,8 +5,8 @@ root=$(dirname "$(realpath "$0")")
 got=$root/tmp
 # A worktree takes the parts of the main checkout.
 [ -d "$got/resolve/home/registry" ] || { main=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -d "$main/../tmp/resolve/home/registry" ] && got=$(realpath "$main/../tmp"); } || :
-export CARGO_HOME=$got/resolve/home
-skia=skia-binaries-3efd44b091e3bab76a56-aarch64-apple-darwin-ganesh-gl-jpegd-jpege-metal-pdf-svg-textlayout.tar.gz
+export CARGO_HOME="$got/resolve/home"
+skia="skia-binaries-3efd44b091e3bab76a56-aarch64-apple-darwin-ganesh-gl-jpegd-jpege-metal-pdf-svg-textlayout.tar.gz"
 sum=368714e779d5d5d225126afb9740a72909449ce76b80696f84bde8cc843ccb78
 verb=${1:-build}
 [ $# -gt 0 ] && shift

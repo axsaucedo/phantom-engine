@@ -4,7 +4,7 @@ Starts a ph daemon of its own (own socket and HOME in ./tmp) and the real `ph at
 16 by 33 pixels. It drags the mouse RATE times a second and looks for `@x,y@`, which each spike prints with the frame that
 shows that mouse. So the time is from the bytes of the mouse entering ph to the frame leaving ph. What Ghostty adds is not in it.
 """
-import base64, contextlib, ctypes, fcntl, os, pathlib, pty, re, shutil, statistics, struct, subprocess, sys, termios, threading, time
+import base64, contextlib, ctypes, fcntl, os, pathlib, pty, re, shutil, struct, subprocess, sys, termios, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[6]
 TMP = ROOT / f"tmp/ph-{os.getpid()}"  # short, since a socket's path can have 104 characters
