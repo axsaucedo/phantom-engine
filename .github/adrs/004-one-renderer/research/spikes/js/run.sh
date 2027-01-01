@@ -1,9 +1,9 @@
 #!/bin/bash
 # run.sh OUT TARGET ENGINE...: builds the program with each engine and writes what each says to OUT. TARGET is the folder for what is built.
 set -u
-here=$(realpath "$(dirname "$0")"); mkdir -p "$1" "$2"; out=$(realpath "$1"); target=$(realpath "$2"); shift 2
+here=$(realpath "$(dirname "$0")"); mkdir -p "$1" "$2"; bad=0; out=$(realpath "$1"); target=$(realpath "$2"); shift 2
 for e in none "$@"; do
-    cargo build -q --release --locked --manifest-path "$here/Cargo.toml" --target-dir "$target" $([ "$e" = none ] || echo --features "$e") 2>"$out/$e-build.log" || { echo "$e does not build"; tail -30 "$out/$e-build.log"; continue; }
+    cargo build -q --release --locked --manifest-path "$here/Cargo.toml" --target-dir "$target" $([ "$e" = none ] || echo --features "$e") 2>"$out/$e-build.log" || { bad=1; echo "$e does not build"; tail -30 "$out/$e-build.log"; continue; }
     js=$target/js-$e
     cp "$target/release/js" "$js"
     # macOS lets JavaScriptCore compile to machine code only in a program that says so, as build.sh of the repository does it.
@@ -18,3 +18,4 @@ for e in none "$@"; do
     for what in limits words; do $limit "$js" $what 2>>"$out/$e.log" | tee -a "$out/$e.jsonl"; done
     sort -u -o "$out/$e.log" "$out/$e.log"
 done
+exit $bad

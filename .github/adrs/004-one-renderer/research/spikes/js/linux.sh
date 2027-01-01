@@ -13,7 +13,7 @@ E
 # Without the right files V8 does not build, and the other 2 go on.
 grep -qiE 'fail|no such' "$out/v8-fetch.log" && rm -f "$work"/librusty* "$work"/src_binding*
 export RUSTY_V8_ARCHIVE=$work/librusty_v8_release_x86_64-unknown-linux-gnu.a.gz RUSTY_V8_SRC_BINDING_PATH=$work/src_binding_release_x86_64-unknown-linux-gnu.rs
-"$here/run.sh" "$out" "$work/target" jsc quickjs v8
+bad=0; "$here/run.sh" "$out" "$work/target" jsc quickjs v8 || bad=1
 lib=$(ldconfig -p | grep -o '/.*libjavascriptcoregtk-6.0.so.1$' | head -1)
 {
     lscpu | grep 'Model name'
@@ -23,3 +23,4 @@ lib=$(ldconfig -p | grep -o '/.*libjavascriptcoregtk-6.0.so.1$' | head -1)
     echo "== the names of no header"; nm -D --defined-only "$lib" | grep -E 'JSContextGroupSetExecutionTimeLimit|JSGlobalContextSetUnhandledRejectionCallback|JSSynchronousGarbageCollectForDebugging|JSObjectGetTypedArrayBytesPtr'
 } >"$out/machine.txt" 2>&1
 cat "$out/machine.txt"
+exit $bad
