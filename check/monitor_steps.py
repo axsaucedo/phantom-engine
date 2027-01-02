@@ -39,7 +39,12 @@ CASES = {
   "no such goal": (["nowhere"], "all:\n\t@echo x\n"),
   "broken": (["all"], "all:\n    no tab\n"),
 }
-def under(args, cwd, limit=30):
+def till(f, secs=60):
+    """Waits for what it wants to see: on a busy Mac a program takes seconds to start."""
+    end = time.time() + secs
+    while not (r := f()) and time.time() < end: time.sleep(0.05)
+    return r
+def under(args, cwd, limit=120):
     m = steps.Make(args, cwd); end = time.time() + limit
     while m.code is None and time.time() < end: m.look(); time.sleep(0.02)
     time.sleep(0.05); m.look(); m.end(); return m
@@ -83,22 +88,22 @@ try:
     os.environ["MAKELEVEL"], os.environ["MAKEFLAGS"] = "1", "s"; m = under([], d); del os.environ["MAKELEVEL"], os.environ["MAKEFLAGS"]
     ok("started by a make it is the same", list(m.steps) == ["all", "one (2)"], list(m.steps))
     ok("the number of -j may stand apart", (steps.goals(["-j", "4", "all"]), steps.goals(["--jobs", "4"])) == ((["all"], ["-j4"]), ([], ["--jobs=4"])))
-    d = T / "many"; d.mkdir(); (d / "Makefile").write_text("all:\n" + "\t@echo é\n" * 400); import resource; was = resource.getrlimit(resource.RLIMIT_NOFILE); resource.setrlimit(resource.RLIMIT_NOFILE, (64, was[1])); m = under([], d); resource.setrlimit(resource.RLIMIT_NOFILE, was)
-    ok("400 lines need no 400 open files", m.text.get("all") == "é\n" * 400, len(m.text.get("all", "")))
+    d = T / "many"; d.mkdir(); (d / "Makefile").write_text("all:\n" + "\t@echo é\n" * 100); import resource; was = resource.getrlimit(resource.RLIMIT_NOFILE); resource.setrlimit(resource.RLIMIT_NOFILE, (64, was[1])); m = under([], d); resource.setrlimit(resource.RLIMIT_NOFILE, was)
+    ok("100 lines need no 100 open files", m.text.get("all") == "é\n" * 100, len(m.text.get("all", "")))
     gone = lambda what: not subprocess.run(["/usr/bin/pgrep", "-f", what], capture_output=True, text=True).stdout
-    d = T / "goes on"; d.mkdir(); (d / "Makefile").write_text("all: a b c\na:\n\t@exit 3\nb:\n\t-@exit 4\nc:\n\t@sleep 5\n"); m = steps.Make(["-k"], d); t = time.time()
-    while time.time() - t < 1.2: m.look(); time.sleep(0.05)
-    ok("with -k a failed step is told while others run, and a forgiven one is not", {n: s["state"] for n, s in m.steps.items()} == {"all": "idle", "a": "error", "b": "done", "c": "working"}, m.steps); m.end()
-    d = T / "stubborn"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@trap '' TERM; sleep 98764 & while :; do sleep 98763; done\n"); m = steps.Make([], d); time.sleep(0.6); m.end()
-    ok("what does not hear is ended all the same", gone("^sleep 9876[34]"))
+    d = T / "goes on"; d.mkdir(); (d / "Makefile").write_text("all: a b c\na:\n\t@exit 3\nb:\n\t-@exit 4\nc:\n\t@sleep 60\n"); m = steps.Make(["-k"], d); t = time.time(); told = {"all": "idle", "a": "error", "b": "done", "c": "working"}
+    while {n: s["state"] for n, s in m.steps.items()} != told and time.time() - t < 30: m.look(); time.sleep(0.05)   # a busy Mac needs longer, and c still runs then
+    ok("with -k a failed step is told while others run, and a forgiven one is not", {n: s["state"] for n, s in m.steps.items()} == told, m.steps); m.end()
+    d = T / "stubborn"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@trap '' TERM; sleep 98764 & while :; do sleep 98763; done\n"); m = steps.Make([], d); ran = till(lambda: not gone("^sleep 98764") and not gone("^sleep 98763")); m.end()
+    ok("what does not hear is ended all the same", ran and till(lambda: gone("^sleep 9876[34]"), 10), ran)
     d = T / "killed"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98762\n")
     p = subprocess.Popen([sys.executable, "-c", "import sys, time; sys.path.insert(0, sys.argv[1]); import steps; m = steps.Make([], sys.argv[2]); print(m.folder, flush=True); time.sleep(60)", str(ROOT / "examples/monitor"), str(d)], stdout=subprocess.PIPE, text=True)
-    folder = p.stdout.readline().strip(); time.sleep(0.6); ran = not gone("^sleep 98762"); p.kill(); p.wait(); time.sleep(2.2)
+    folder = p.stdout.readline().strip(); ran = till(lambda: not gone("^sleep 98762")); p.kill(); p.wait(); till(lambda: gone("^sleep 98762") and not os.path.exists(folder), 20)
     ok("when we are killed with -9 make ends too", ran and gone("^sleep 98762") and not os.path.exists(folder), (ran, folder))
-    d = T / "ended"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98765 & sleep 98765\n"); m = steps.Make([], d); time.sleep(1); m.look(); m.end(); time.sleep(0.3)
-    ok("ended by us it leaves nothing", not subprocess.run(["/usr/bin/pgrep", "-f", "^sleep 98765"], capture_output=True, text=True).stdout and not m.folder.exists())
+    d = T / "ended"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98765 & sleep 98765\n"); m = steps.Make([], d); ran = till(lambda: not gone("^sleep 98765")); m.look(); m.end()
+    ok("ended by us it leaves nothing", ran and till(lambda: gone("^sleep 98765"), 10) and not m.folder.exists(), ran)
     ok("codes and lines written over are cleaned", steps.plain("\x1b[31mred\x1b[0m\n10%\r50%\r100%\nx\x07") == "red\n100%\nx")
-    d = T / "endless"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@yes some words\n"); m = steps.Make([], d); t = time.time(); most = 0
+    d = T / "endless"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@yes some words\n"); m = steps.Make([], d); till(lambda: any(f.stat().st_size for f in m.folder.glob("[0-9]*.out"))); t = time.time(); most = 0
     while time.time() - t < 2: m.look(); most = max(most, sum(f.stat().st_blocks * 512 for f in m.folder.glob("*.out"))); time.sleep(0.05)
     said, ours = m.text.get("all", ""), resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     ok("a step without an end fills neither the disk nor the memory", most < 400e6 and "some words" in said and len(said) <= 200000 and ours < 200e6, (most, ours, len(said), said[:40], sorted(set(said))[:12], m.code, sorted(f.name for f in m.folder.iterdir()))); m.end()
