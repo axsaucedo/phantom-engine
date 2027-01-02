@@ -34,6 +34,7 @@ Neon on very dark purple: purple `#a870ff`, blue `#00b0ff`, hot pink `#ff5e87`, 
 
 - dashboard needs ph, the terminal multiplexer for agent sessions, for live facts, and snake says who waits if it runs there. Every application but monitor also takes a made list or export, which is what the tests and the films use.
 - dashboard and snake are in `apps/`, since people have them open beside their work. The other four are in `examples/`. They are kept, since each strains the engine from another side, and their checks run when the engine or the libraries change.
+- dashboard is also a plugin of ph, so that it is the map beside the phantom after one yes and names no path of a clone. `make plugin` puts it, its `plugin.conf` and the built `e2d` into a small repository in `tmp/`, which `ph plugins add` takes, so the yes covers the program too. Rejected: `e2d` on the `PATH`, which the yes would not cover; and the built program in this repository.
 - Each application has a README with all of its keys, and a `.test` file that `e2d test` runs.
 - An application only reads what it shows. dashboard and snake change nothing in ph but the pane in front, when asked.
 - The data in `apps/dashboard/data`, `sample.json` and `made.json` is invented. Real data of a person never goes into the repository.
