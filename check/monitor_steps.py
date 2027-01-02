@@ -103,7 +103,7 @@ try:
     d = T / "ended"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@sleep 98765 & sleep 98765\n"); m = steps.Make([], d); ran = till(lambda: not gone("^sleep 98765")); m.look(); m.end()
     ok("ended by us it leaves nothing", ran and till(lambda: gone("^sleep 98765"), 10) and not m.folder.exists(), ran)
     ok("codes and lines written over are cleaned", steps.plain("\x1b[31mred\x1b[0m\n10%\r50%\r100%\nx\x07") == "red\n100%\nx")
-    d = T / "endless"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@yes some words\n"); m = steps.Make([], d); till(lambda: any(f.stat().st_size for f in m.folder.glob("[0-9]*.out"))); t = time.time(); most = 0
+    d = T / "endless"; d.mkdir(); (d / "Makefile").write_text("all:\n\t@yes 'some words'\n"); m = steps.Make([], d); till(lambda: any(f.stat().st_size for f in m.folder.glob("[0-9]*.out"))); t = time.time(); most = 0
     while time.time() - t < 2: m.look(); most = max(most, sum(f.stat().st_blocks * 512 for f in m.folder.glob("*.out"))); time.sleep(0.05)
     said, ours = m.text.get("all", ""), resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     ok("a step without an end fills neither the disk nor the memory", most < 400e6 and "some words" in said and len(said) <= 200000 and ours < 200e6, (most, ours, len(said), said[:40], sorted(set(said))[:12], m.code, sorted(f.name for f in m.folder.iterdir()))); m.end()
